@@ -312,7 +312,7 @@ rest of the analysis. The sections above stay the acceptance criteria; this one 
 examples for the app service.
 
 - **Production image:** ng-base-starter ships a multi-stage `Dockerfile` (deps, builder, runner on a digest-pinned
-  `node:24-alpine`, non-root `nodejs` user, `HEALTHCHECK` with busybox `wget` on `http://127.0.0.1:3000/`,
+  `node:<x.y.z>-alpine` at the newest Node security release, non-root `nodejs` user, `HEALTHCHECK` with busybox `wget` on `http://127.0.0.1:3000/`,
   `CMD ["node", ".output/server/index.mjs"]`). Keep it instead of writing another one. It builds standalone
   (`APP_DIR=.`) and in a monorepo from the repository root (`--build-arg APP_DIR=projects/app`), and it takes the
   commit as `APP_VERSION_COMMIT`; the lt-monorepo `docker-compose.yml` already passes both.

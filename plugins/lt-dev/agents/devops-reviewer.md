@@ -89,7 +89,26 @@ Generate report
 git diff <base-branch>...HEAD --name-only | grep -E "Dockerfile|docker-compose|\.env|\.dockerignore|\.gitlab-ci|\.github/workflows|Jenkinsfile|bitbucket-pipelines"
 ```
 
-If no infrastructure files changed → report "No DevOps changes detected" with 100% score.
+If no infrastructure files changed and Phase 0b finds nothing above `info` → report "No DevOps changes detected" with 100% score.
+
+### Phase 0b: Runtime Images (every image, changed or not)
+
+A pinned digest goes stale without a diff, and nothing else reads what it runs: `pnpm audit` reads
+packages, image scanners such as Trivy read OS packages, neither the Brotli, llhttp or OpenSSL
+compiled into the `node` binary. When the caller passes a runtime report (`/lt-dev:review` Phase 1.6),
+use it and do not repeat its entries. Otherwise run the check once, for the whole repository:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root> --branches
+```
+
+It resolves every `FROM` / `image:` at the registry to the runtime version the image config declares
+(Node, Bun, also inside apps such as n8n built on a Node image) and compares it with nodejs.org's
+security releases and end-of-life dates and the known-exploited runtime CVEs it lists. `urgent` on a
+deployed image (last Dockerfile stage, compose service) is Critical when the exposure it prints is
+reachable in the project, otherwise High; `action` is High; `info` (build stages, CI images, engines
+ranges) is fixed along with them. A "not resolved" entry is not checked, never current.
+
 
 ### Phase 1: Dockerfiles
 
@@ -98,7 +117,7 @@ For each Dockerfile in the diff:
 #### Production Dockerfiles
 
 - [ ] **Multi-stage build** — 3 stages: deps, build, runtime
-- [ ] **Pinned base image** — no `:latest`, pinned by digest (e.g., `node:24-alpine@sha256:<digest>`), not below the framework's `engines.node`
+- [ ] **Pinned base image** — no `:latest`, pinned by digest with the version in the tag (`node:24.22.3-alpine@sha256:<index digest>`, so a reader sees what runs), not below the framework's `engines.node` and not below the newest security release of its Node line (Phase 0b reads the real version behind the digest)
 - [ ] **Non-root user** — `USER node` in final stage
 - [ ] **Layer caching** — `COPY package*.json` before source
 - [ ] **No secrets** — no `ENV SECRET=`, no `ARG PASSWORD=`

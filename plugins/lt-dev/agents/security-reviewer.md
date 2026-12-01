@@ -689,11 +689,26 @@ cd projects/app && pnpm audit 2>/dev/null || npm audit 2>/dev/null || yarn audit
 - **Most advisories are transitive** → the remediation is a scoped override (`overrides` for npm, `pnpm.overrides` for pnpm, `resolutions` for yarn) targeting the advisory's **fixed-in** version. Flag the remediation but defer the actual change to `npm-package-maintainer` / the maintenance commands.
 - **Check existing overrides for false safety.** If a flagged package already has an override, the override target may be below the advisory's fixed-in version (e.g. pinned `11.1.0` when the fix is `11.1.1`) — report this as an unresolved finding, not a pre-existing mitigation.
 
+**The runtime binary is outside every audit.** Node and Bun compile their own Brotli, llhttp and
+OpenSSL into the binary: `pnpm audit` does not list them, and image scanners such as Trivy see only
+the OS packages (`brotli-libs`), so CVE-2026-111497 (Brotli decoder, remote code execution, on the
+CISA KEV list) went unreported in every image that pinned an old `node:` digest. When the caller
+passes a runtime report (`/lt-dev:review` Phase 1.6), use it and do not repeat its entries.
+Otherwise run the check once, whatever the diff touched:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root> --branches
+```
+
+A deployed runtime at `urgent` is Critical when the exposure the script prints is reachable here
+(for the Brotli CVE: `body-parser` 2.x, i.e. Express 5, without `inflate: false`, which is every
+nest-server API), otherwise High; `action` is High.
+
 ### Phase 7: Infrastructure Security (Docker, Env, CORS)
 
 - [ ] No secrets in Dockerfiles or docker-compose files
 - [ ] Non-root `USER` in production Dockerfiles
-- [ ] Base images pinned (no `:latest`)
+- [ ] Base images pinned by digest with the version in the tag, the runtime at the newest security release of its line (Phase 6, runtime binary)
 - [ ] `.dockerignore` excludes: `.env`, `node_modules`, `.git`
 - [ ] CORS not set to `*` — explicit origin list
 - [ ] Helmet configured (CSP, HSTS, X-Frame-Options, nosniff)

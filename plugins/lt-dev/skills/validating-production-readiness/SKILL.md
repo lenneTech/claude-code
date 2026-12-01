@@ -113,7 +113,7 @@ The k6 results from the `running-load-tests-with-k6` skill feed directly into th
 | Check | How | Severity if missing |
 |-------|-----|----------------------|
 | Dockerfile multi-stage | Builder + runtime stages; runtime image contains only built artefacts + prod deps | Major |
-| Image base pinned | `FROM node:24-alpine@sha256:<digest>` (pinned by digest, like the starter), not `node:latest`; not below the framework's `engines.node` | Major |
+| Image base pinned and current | `FROM node:<x.y.z>-alpine@sha256:<digest>` (pinned by digest with the version in the tag, like the starter), not `node:latest`; not below the framework's `engines.node`; `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root> --branches` exits 0 (every image read, nothing above `info`; exit 3 means a deployed image went unread, which is not a pass). A digest hides its version and goes stale without a diff; image scanners do not see the libraries inside the `node` binary | Critical for a deployed runtime below a known-exploited fix or end of life, Major otherwise |
 | `.dockerignore` complete | `.git`, `node_modules`, `tests/`, `.env*` excluded | Major |
 | CI builds from main with tag | Tag-triggered pipeline builds the production image; never `latest`-only | Major |
 | Build is reproducible | Lockfiles (`pnpm-lock.yaml`) committed; CI uses `--frozen-lockfile` | Major |

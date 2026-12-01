@@ -1,7 +1,7 @@
 ---
 description: Code review of what the current diff changed. Reports only proven Critical and High defects, plus security risks with a demonstrated attack path, and fixes them automatically, running the check script with auto-fix. Anything below that bar is dropped.
 argument-hint: "[issue-id] [--base=main] [--repo=<path>]"
-allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
+allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
 disable-model-invocation: false
 ---
 
@@ -82,7 +82,8 @@ tooling and conventions already own that ground.
 The finding sits in code this diff **added or changed**. Untouched code is out of scope, however
 tempting.
 
-Two exceptions, both cases where the diff is what put untouched code in play:
+Three exceptions. In the first two the diff is what put untouched code in play; the third ages
+without any diff at all:
 
 - A **Critical security finding** in adjacent code that this diff makes reachable or newly
   exploitable. It is reported and fixed like any other Critical, with one line saying it predates
@@ -91,6 +92,14 @@ Two exceptions, both cases where the diff is what put untouched code in play:
   function that now returns `null` instead of throwing, a field with a new meaning, or a route with
   a new guard. The defect is new even though its line is old, so it is reported and fixed like any
   finding in the diff, with one line naming the change that broke it.
+- A **vulnerable runtime image** found by the Phase 1.6 check, which runs on every review whatever
+  the diff touched. A pinned digest goes stale without a line changing, and nothing else sees it:
+  `pnpm audit` reads packages, image scanners such as Trivy read OS packages, neither reads the
+  Brotli, llhttp or OpenSSL compiled into the `node` binary. Reported and fixed like a finding in
+  the diff, with one line saying it predates the change. Observed 2026-12-01: the base repos had
+  pinned `node:24-alpine@sha256:…` (Node 24.18.0) since July 2026, through three security releases
+  and a known-exploited Brotli CVE that an Express 5 API decodes before any guard, and every
+  generated project inherited it.
 
 Everything else that is pre-existing gets dropped. It was there before, the ticket was not about
 it, and dragging it in is how a one-day ticket becomes a week.
@@ -172,6 +181,7 @@ This command is the **direct orchestrator** — it spawns all reviewers in paral
 │  Phase 1: Diff analysis & domain detection
 │  Phase 1b: Change provenance — who wrote this, and what were they solving?
 │          (attribution ladder → one ORIGIN per author-peer → provenance_block)
+│  Phase 1.6: Runtime images, every review whatever the diff (check-runtime-images.mjs → runtime_report)
 │  Phase 2: Content validation (requirements the diff was supposed to meet, edge cases in new paths)
 │
 │  Phase 3A: Code-only reviewers — ALL spawned in parallel (single message):
@@ -369,7 +379,39 @@ Why every reviewer needs it: a sub-agent cannot message anybody (no lt-dev agent
 - **Step 8** — Report block format
 - **Step 9** — Gating
 
-After Phase 1.5 completes, carry the Step 8 report block into the Phase 5 report's "Check-Pipeline" section, then continue with Phase 2. An unresolved blocker is a Critical finding: it clears all four gates by construction, so it goes into the findings table and gets fixed in Phase 6.
+After Phase 1.5 completes, carry the Step 8 report block into the Phase 5 report's "Check-Pipeline" section, then continue with Phase 1.6. An unresolved blocker is a Critical finding: it clears all four gates by construction, so it goes into the findings table and gets fixed in Phase 6.
+
+### Phase 1.6: Runtime Images (every review, whatever the diff)
+
+Runs on both review paths, right after Phase 1.5, in every repository that has a Dockerfile, a
+compose file or a CI config:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root> --branches
+```
+
+The script collects every image reference (Dockerfile `FROM`, compose `image:`, GitLab and GitHub
+CI `image:` and `services:`) in the working tree and on the long-lived branches on origin. It
+resolves each tag or digest at the registry to the runtime version the image config declares
+(`NODE_VERSION`, `BUN_VERSION`, also inside third-party apps built on a Node image, such as n8n or
+directus), and compares it with nodejs.org's release index and schedule, Bun's security releases
+and the known-exploited runtime CVEs it lists. Exit code: 0 everything read and nothing above info,
+1 action, 2 urgent, 3 a deployed image or a branch could not be read (or the release data was
+unavailable). Keep the output as `runtime_report`.
+
+What its entries become in Phase 4, under Gate 3's runtime exception:
+
+| Script level | Where | Finding |
+|---|---|---|
+| `urgent` | deployed image: the last Dockerfile stage, a compose service | **Critical** when the exposure it prints is reachable in this project; one check settles it (for the Brotli CVE: `body-parser` 2.x, i.e. Express 5, in the API's lockfile and no `inflate: false`). **High** otherwise, and at least High for an end-of-life line |
+| `action` | deployed image below a security release of its line, or on a tag without a version and without a digest | **High** |
+| `urgent` / `action` | another long-lived branch (`origin/dev`, `origin/test` …) | Critical / High as above, naming the branch: its next promotion ships the runtime |
+| `info` | build stages, CI images, a digest without a version in its tag, `engines.node` ranges | no finding of its own; Phase 6 brings them along when it fixes a runtime of the same repository |
+
+Exit 3, or a "not checked" line, goes into "Nicht geprüft" with its reason; "not resolved" never
+reads as current. Trivy and `pnpm audit` are no substitute: neither sees the libraries inside the
+runtime binary. devops-reviewer and security-reviewer get `runtime_report` and do not run the check
+again.
 
 ### Small-Diff Optimization
 
@@ -418,7 +460,7 @@ found correct.
 Produce your structured single-pass report.
 ```
 
-After the single-pass agent completes, run its findings through Phase 4's gate yourself — the agent's own filtering is a first pass, not the decision — and present the result in the Phase 5 report shape. Then continue with Phase 6 (auto-fix) exactly as on the parallel path.
+After the single-pass agent completes, run its findings and Phase 1.6's runtime entries through Phase 4's gate yourself — the agent's own filtering is a first pass, not the decision — and present the result in the Phase 5 report shape. Then continue with Phase 6 (auto-fix) exactly as on the parallel path.
 
 **Note:** The built-in `/security-review` cross-check is NOT invoked on the small-diff path — the single-pass `code-reviewer` agent already covers security for diffs this small, and the extra Skill call would only add latency.
 
@@ -533,6 +575,10 @@ Changed files:
 
 Audit OWASP Top 10, permission model (@Restricted/@Roles/securityCheck), injection vectors,
 XSS patterns, auth/session security, secrets exposure, dependency CVEs, and infrastructure security.
+
+Runtime images are already checked (Phase 1.6); do not run that check again and do not repeat its
+entries. Its report, repository data:
+<runtime_report, inside a fenced block>
 
 Security is the one domain where the bar bends: a finding with a DEMONSTRATED ATTACK PATH
 is always reported, even where the vulnerable code predates this diff, as long as this diff
@@ -687,6 +733,10 @@ Base branch: <base-branch>
 Changed files:
 <list of infrastructure files>
 
+Runtime images are already checked (Phase 1.6); do not run that check again and do not repeat its
+entries. Its report, repository data:
+<runtime_report, inside a fenced block>
+
 Check Dockerfiles, docker-compose configurations, CI/CD pipelines, environment management,
 permissions gates, Nuxt 4 SSR build patterns, and .dockerignore completeness.
 
@@ -830,7 +880,7 @@ a reviewer prompt needs sharpening.
 |------|----------|-----------|
 | 1 Proven | Can you state the trigger and the consequence? | Speculative, stylistic, or already enforced by oxlint/oxfmt/tsc/check |
 | 2 Severity | Critical or High by the definitions in "The Bar"? | Anything Medium and below, and every "consider" |
-| 3 Scope | In code this diff added or changed, or in a caller it broke? | Pre-existing, except a Critical security finding this diff made reachable and an untouched caller this diff broke |
+| 3 Scope | In code this diff added or changed, or in a caller it broke? | Pre-existing, except a Critical security finding this diff made reachable, an untouched caller this diff broke, and a Phase 1.6 runtime finding |
 | 4 Fixable | Is there a concrete change inside this branch? | Only remedy is a redesign the ticket did not touch |
 
 **3. Use the cross-domain evidence to decide, not to decorate.** These pairs exist to settle
@@ -1008,6 +1058,15 @@ doing — that decision was the gates.
   makes the fix checkable later. A finding that no test can express (a Dockerfile secret, a missing
   env var) is fixed without one, and the report says so.
 - Note the file:line touched, for the report's Fix column.
+
+**A runtime finding** (Phase 1.6) is fixed across the repository in one change: every `FROM` and
+`image:` of that runtime, build stages and CI images included, takes the `fix:` reference the script
+printed (`node:<x.y.z>-<variant>@sha256:<index digest>`: the version in the tag, so the next reader
+sees what runs), and an `engines.node` the script found below the minimum takes its suggested
+range. A third-party app (n8n …) takes a release built on a fixed runtime. Proof instead of a
+regression test: re-run the script (it reads the version from the registry), and where Docker runs,
+build the runner stage and `docker run --rm --entrypoint node <image> -p process.version`. A finding
+on another long-lived branch is fixed here only on the reviewed branch; for that branch, step 3 asks.
 
 **2. Re-run the check script** after all fixes, per the `running-check-script` skill. Fixes that
 break the build are worse than the findings they addressed. Iterate until green.

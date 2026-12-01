@@ -145,7 +145,7 @@ volumes:
 
 | Concern | Standard |
 |---------|----------|
-| Base image | Current Node LTS, at least the framework's `engines.node` (NestJS 12 loads its ESM-only packages through `require(esm)`, which older Node lines lack), pinned by digest like the starter: `node:24-alpine@sha256:<digest>` |
+| Base image | Current Node LTS at the newest security release of its line, at least the framework's `engines.node` (NestJS 12 loads its ESM-only packages through `require(esm)`, which older Node lines lack), pinned by digest with the version in the tag like the starter: `node:<x.y.z>-alpine@sha256:<index digest>`. A digest freezes the runtime, so it is refreshed with each Node security release; `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root>` reads the version behind every pin and prints the current reference |
 | Multi-stage | Stage 1: deps, Stage 2: build, Stage 3: runtime |
 | User | Non-root user (`node`) in final stage |
 | Layer caching | Copy package*.json first, install, then copy source |
@@ -156,7 +156,7 @@ volumes:
 ```dockerfile
 # projects/api/Dockerfile
 # ── Stage 1: Dependencies ─────────────────────────────────
-FROM node:24-alpine@sha256:<digest> AS deps
+FROM node:<x.y.z>-alpine@sha256:<digest> AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
@@ -167,7 +167,7 @@ COPY . .
 RUN pnpm run build
 
 # ── Stage 3: Runtime ──────────────────────────────────────
-FROM node:24-alpine@sha256:<digest> AS runtime
+FROM node:<x.y.z>-alpine@sha256:<digest> AS runtime
 WORKDIR /app
 
 # Non-root user (MANDATORY)
@@ -424,7 +424,7 @@ Your final message is the report the caller acts on. Write it when every phase i
 
 ```yaml
 # FORBIDDEN: :latest tag
-image: node:latest              # USE: node:24-alpine@sha256:<digest>
+image: node:latest              # USE: node:<x.y.z>-alpine@sha256:<digest>
 image: mongo:latest             # USE: mongo:7.0
 
 # FORBIDDEN: Root user in production
