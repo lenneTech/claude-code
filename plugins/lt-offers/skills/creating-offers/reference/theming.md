@@ -125,9 +125,9 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
   - "Auf Plattform zurücksetzen" — restores the platform's built-in palette regardless of the settings default.
 - Light and dark are edited in parallel side-by-side; previewing the offer respects the OS color-scheme.
 
-### Settings page (admins)
+### Settings page (tenant admins)
 
-- Route: `/app/settings/theme` — listed as a "Standardfarben" tile on `/app/settings` (only visible to admins via `useIsAdmin`).
+- Route: `/app/settings/theme` — listed as a "Standardfarben" tile on `/app/settings` (only visible to tenant admins, the membership role `owner` in the active tenant via `useActiveTenant().isOwner`; the platform role `admin` grants nothing here).
 - Reuses the same `<OfferThemeEditor>` component with `hide-toggle` and `reset-to-platform-only`. Saving calls `set_default_theme` under the hood and refreshes the cached defaults via the `useOfferThemeDefaults` composable.
 
 ## PDF Rendering
