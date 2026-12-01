@@ -70,7 +70,7 @@ Both connections use OAuth 2.1 with automatic browser-based login, and each inst
 - `delete_offer` — Delete offer permanently
 - `duplicate_offer` — Clone offer with new slug + access code (theme is carried over)
 - `generate_snippet` — Generate sharing text with link + access code (tenant admin or the document's creator, as in the app)
-- `get_default_theme` — Read the app-wide default theme that the renderer applies to offers without their own theme
+- `get_default_theme` — Read the default theme of the user's tenant, which the renderer applies to offers without their own theme
 - `get_global` — Get global block with versions
 - `get_knowledge` — Get a knowledge base entry with full content
 - `get_offer` — Get offer with all content blocks (globals auto-resolved). Returns the **effective theme** — i.e. the per-offer override when enabled, otherwise the settings default merged in transparently
@@ -97,7 +97,7 @@ Both connections use OAuth 2.1 with automatic browser-based login, and each inst
 - `${CLAUDE_SKILL_DIR}/reference/offer-model.md` — Offer model, document kinds and linked documents, status lifecycle, per-offer theme and colorMode fields
 - `${CLAUDE_SKILL_DIR}/reference/knowledge-base.md` — Knowledge base schema and categories
 - `${CLAUDE_SKILL_DIR}/reference/custom-html-guide.md` — HTML + Tailwind + NuxtUI guide (incl. WYSIWYG editor)
-- `${CLAUDE_SKILL_DIR}/reference/theming.md` — Per-offer theme override, app-wide default theme, MCP & UI workflows
+- `${CLAUDE_SKILL_DIR}/reference/theming.md` — Per-offer theme override, tenant default theme, MCP & UI workflows
 - `${CLAUDE_SKILL_DIR}/reference/best-practices.md` — Content structure and examples
 
 ## Two document kinds

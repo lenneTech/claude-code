@@ -1,6 +1,6 @@
 ---
 name: theming
-description: Per-offer and app-wide theme configuration on the offers platform — light/dark palettes, MCP tools, UI workflows, and PDF rendering rules
+description: Per-offer and per-tenant default theme configuration on the offers platform — light/dark palettes, MCP tools, UI workflows, and PDF rendering rules
 ---
 
 # Theming — Per-Offer & App-Wide
@@ -8,7 +8,7 @@ description: Per-offer and app-wide theme configuration on the offers platform �
 Two layers of theme configuration coexist:
 
 1. **Per-offer theme** — A single offer carries its own light/dark palette via `offer.theme`.
-2. **App-wide default theme** — A platform-level default in `settings.defaultTheme` that applies to every offer that does not have its own theme enabled.
+2. **Tenant default theme** — The default of the company's tenant in `settings.defaultTheme` (settings are kept per tenant) that applies to every offer that does not have its own theme enabled.
 
 Both layers use the same shape so the merge logic stays simple.
 
@@ -43,7 +43,7 @@ All 9 color slots map to NuxtUI v4 design-token families. The frontend expands e
 Order applied at render time (browser, PDF, share-preview):
 
 1. **Per-offer override**, if `offer.theme.enabled === true` and both `light` and `dark` palettes are present.
-2. **App-wide default** (`settings.defaultTheme`), otherwise.
+2. **Tenant default** (`settings.defaultTheme` of the document's tenant), otherwise.
 3. **Platform fallback** (the platform's built-in palette), if no settings default has been configured yet.
 
 The API merges the resolved theme into the offer payload before sending it down — `get_offer` and `findBySlug` both apply this. Consumers (the browser view, and the PDF printed from it) never need to read settings directly; they always see a fully resolved `theme.light` / `theme.dark`.
@@ -64,7 +64,7 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 - **`get_offer`** — Returns the **effective theme** (resolved per the rules above). The raw per-offer record is preserved on the document but the response always carries usable colors for both modes.
 - **`duplicate_offer`** — Carries the per-offer theme over verbatim.
 
-### App-wide default
+### Tenant default
 
 - **`set_default_theme`** — Writes `settings.defaultTheme = { light, dark }`. Settings belong to a tenant, so this writes the caller's tenant only. Tenant admins only (`owner`): the tool checks it like `PATCH /settings` and answers a member with an error. `enabled` is not part of the settings shape — the default is always "on" for offers without an override.
 - **`get_default_theme`** — Reads the current default. Returns `null` if no default has been configured yet (frontend then uses the platform fallback).
@@ -121,7 +121,7 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 - Card on the offer detail page (`/app/offers/[id]`).
 - A toggle "Eigene Farben verwenden" controls `theme.enabled`. When off, the picker grid collapses to keep the editor compact, but the color values **are preserved** so toggling back on does not lose work.
 - Two reset buttons:
-  - "Auf Standard zurücksetzen" — restores the **app-wide default** (or platform fallback if none configured).
+  - "Auf Standard zurücksetzen" — restores the **tenant default** (or platform fallback if none configured).
   - "Auf Plattform zurücksetzen" — restores the platform's built-in palette regardless of the settings default.
 - Light and dark are edited in parallel side-by-side; previewing the offer respects the OS color-scheme.
 
@@ -132,7 +132,7 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 
 ## PDF Rendering
 
-The PDF is printed from the rendered customer page, so it carries the same resolved theme (per-offer override merged over the app-wide default) as the browser view. Brand colors come from theme lookups rather than hardcoded hex codes (such as `#fb6500`), so a customer-specific PDF matches the on-screen experience.
+The PDF is printed from the rendered customer page, so it carries the same resolved theme (per-offer override merged over the tenant default) as the browser view. Brand colors come from theme lookups rather than hardcoded hex codes (such as `#fb6500`), so a customer-specific PDF matches the on-screen experience.
 
 **`primary` is the tone that FILLS a button or a badge; text gets a darker step derived from it.** The platform's own `#fb6500` measures 3.02:1 on white, below the 4.5:1 of WCAG AA, so a heading or a label coloured with it is unreadable to the standard — the renderer therefore uses the scale's step 700 wherever the accent carries text, online and in the PDF alike. For orange and for dark or cool brand tones there is nothing to configure: pick the tone you would put on a button, and the darker text tone is derived from it. A light primary is the exception. Mint `#10b981` still lands at 3.35:1 at step 700, and the theme editor gives no warning, so for such a brand pick a darker `primary` or measure headings and links before the offer goes out.
 
