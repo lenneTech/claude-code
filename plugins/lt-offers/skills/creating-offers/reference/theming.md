@@ -66,7 +66,7 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 
 ### App-wide default
 
-- **`set_default_theme`** — Writes `settings.defaultTheme = { light, dark }`. Admin-only on the underlying `SettingsService` (the MCP layer surfaces the 403 unchanged). `enabled` is not part of the settings shape — the default is always "on" for offers without an override.
+- **`set_default_theme`** — Writes `settings.defaultTheme = { light, dark }`. Settings belong to a tenant, so this writes the caller's tenant only. Tenant admins only (`owner`): the tool checks it like `PATCH /settings` and answers a member with an error. `enabled` is not part of the settings shape — the default is always "on" for offers without an override.
 - **`get_default_theme`** — Reads the current default. Returns `null` if no default has been configured yet (frontend then uses the platform fallback).
 
 ### Example — create with theme
@@ -165,6 +165,6 @@ Because the CSS scope is data-attribute-driven, the offer page can opt in/out at
 
 - **Setting only `light` without `dark`** — the API rejects partial palettes. Always send both.
 - **Forgetting `enabled: true`** — colors land in the document but the renderer ignores them and falls back to the default. This is by design (so users can stash a palette without applying it).
-- **Calling `set_default_theme` as non-admin** — the request returns 403. The MCP tool does not pre-check the role; rely on the API response.
+- **Calling `set_default_theme` as a member** — the tool refuses it with an error, because only tenant admins may change the tenant's settings. Ask a tenant admin instead of retrying. An MCP tool never allows more than the same action in the app.
 - **Expecting `get_offer` to return the raw override** — it returns the effective theme. Read the offer document directly only if the distinction matters (rare).
 - **Stale MCP tool definitions** — a long-lived session keeps the tool schemas from its handshake. If `create_offer` / `update_offer` do not accept `theme`, reconnect the MCP server so the client re-handshakes.

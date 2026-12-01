@@ -69,12 +69,12 @@ Both connections use OAuth 2.1 with automatic browser-based login, and each inst
 - `delete_knowledge` — Delete a knowledge base entry
 - `delete_offer` — Delete offer permanently
 - `duplicate_offer` — Clone offer with new slug + access code (theme is carried over)
-- `generate_snippet` — Generate sharing text with link + access code
+- `generate_snippet` — Generate sharing text with link + access code (tenant admin or the document's creator, as in the app)
 - `get_default_theme` — Read the app-wide default theme that the renderer applies to offers without their own theme
 - `get_global` — Get global block with versions
 - `get_knowledge` — Get a knowledge base entry with full content
 - `get_offer` — Get offer with all content blocks (globals auto-resolved). Returns the **effective theme** — i.e. the per-offer override when enabled, otherwise the settings default merged in transparently
-- `get_offer_analytics` — Get offer analytics (views, downloads, scroll depth, dwell time)
+- `get_offer_analytics` — Get offer analytics (views, downloads, scroll depth, dwell time); tenant admin or the document's creator, as in the app
 - `get_offer_context` — Get full AI context (knowledge + globals + optional offer/sources)
 - `get_offer_sources` — Get all sources for an offer
 - `list_globals` — List reusable global content blocks
@@ -84,7 +84,7 @@ Both connections use OAuth 2.1 with automatic browser-based login, and each inst
 - `mark_draft` — Reset to draft (sent → draft)
 - `mark_sent` — Mark offer as sent (draft → sent)
 - `remove_offer_source` — Remove a source from an offer
-- `set_default_theme` — Configure the app-wide default theme (light/dark hex palettes). Admin-only on the underlying SettingsService
+- `set_default_theme` — Configure the default theme of the user's tenant (light/dark hex palettes). Tenant admins only, as `PATCH /settings`: a member gets an error
 - `update_knowledge` — Update a knowledge base entry
 - `update_lottie_animation` — Replace the Lottie JSON of an existing block (keeps the block ID + position; resets first-frame snapshot)
 - `update_offer` — Update offer fields and content blocks. Accepts an optional `theme` to set/clear the per-offer palette and an optional `colorMode` ('system'/'light'/'dark')

@@ -44,11 +44,11 @@ to the offer for the implementation. The platform links these documents to each 
 - A `lottie` block prints its `previewFileId`, which the first PDF fills with the animation's first frame when it is
   empty. Upload a preview image of your own when the motif matters.
 - **Use the sharing text the platform renders.** `generate_snippet` returns the finished text in `snippet`, next to
-  `link` (on the concept domain), `accessCode`, `title` and `kind`. The text comes from the template an admin
+  `link` (on the concept domain), `accessCode`, `title` and `kind`. The text comes from the template a tenant admin
   maintains per document kind (Einstellungen → Anschreiben-Vorlagen) and is the same text the platform's own
   interface copies, so use it unchanged: a reworded version makes the two differ again. For a concept folder it reads
   „deine Konzeptmappe … ist bereit". If it calls the folder an „Angebot", the concept template is empty and the offer
-  template filled in; tell the user to have an admin fill the concept template instead of rewording the text. The
+  template filled in; tell the user to have a tenant admin fill the concept template instead of rewording the text. The
   template also sets du or Sie. It may differ from the folder's own form of address on purpose: the sharing text and
   the platform's pages follow the organization's interface wording, the folder is the author's text. Leave it as it
   is. Never assemble the link by hand.
