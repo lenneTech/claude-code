@@ -51,8 +51,10 @@ document.
 4. **Categorize hunks:** clean pick, conflict, not applicable, plus added or removed entry points
 5. **Present the curation proposal** for human approval
 6. **Apply approved changes** (1:1 mapping, no import is rewritten)
-7. **Re-derive the `tsconfig.json` paths** from the core's `ng-package.json` files, and point stylesheet
-   imports at `src/core/`
+7. **Re-derive the `tsconfig.json` paths** from the core's record of its entry points, and point stylesheet
+   imports at `src/core/`. A target without `ng-package.json` files (22.2.0 on, or an unreleased `--ref` past the
+   layout change) first writes `src/core/ng-base.exports.json` from its `package.json#exports` and drops the
+   `ng-package.json` files of the older layout; a target that still has them keeps them as the record
 8. **Sync npm dependencies:** at least the versions the upstream library declares; wire-critical peers such as
    `better-auth` only together with the API; then, unless `--no-maintain`, `/lt-dev:maintenance:maintain`
 9. **Validate** with the app's `check` script, looped with auto-fix up to 10 times

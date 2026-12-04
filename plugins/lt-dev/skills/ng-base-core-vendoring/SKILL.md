@@ -14,11 +14,14 @@ description: 'Knowledge base for Angular apps that vendored @lenne.tech/ng-base 
 - **No import is rewritten.** The app imports `@lenne.tech/ng-base` and `@lenne.tech/ng-base/<entry>` in both
   modes; `tsconfig.json` `compilerOptions.paths` maps every specifier onto `src/core/`. A project file that
   imports a relative path into `src/core/` works only in vendor mode and breaks the way back to npm.
-- **The mapping follows the entry points and is derived, never hand-written.** One key per `ng-package.json`
-  (its `lib.entryFile`), nested entries included (`@lenne.tech/ng-base/ui/provide`,
-  `@lenne.tech/ng-base/files/ui`). After every sync run
+- **The mapping follows the entry points and is derived, never hand-written.** One key per entry point the
+  core declares, nested entries included (`@lenne.tech/ng-base/ui/provide`, `@lenne.tech/ng-base/files/ui`).
+  From ng-base 22.2.0 the declaration is `src/core/ng-base.exports.json` (`{ "exports", "package", "version" }`,
+  the library's `package.json#exports` verbatim); up to 22.1.x it is one `ng-package.json` per entry point (its
+  `lib.entryFile`). The record wins when both are present. After every sync run
   `node "${CLAUDE_PLUGIN_ROOT}/scripts/ng-base-paths.mjs" <app> --check`; a missing key is a TS2307 on every
-  import of that entry. Keep every `ng-package.json` in the copy: without it the mapping cannot be derived.
+  import of that entry. Keep the record in the copy (`ng-base.exports.json`, or every `ng-package.json` up to
+  22.1.x): without it the mapping cannot be derived.
 - **Tags carry a `v`, the npm version does not:** tag `v22.0.0`, package `22.0.0`. The MAJOR digit is the
   Angular major, so a major sync is an Angular upgrade, not a core sync.
 - **Stylesheets are imported relative to `src/core/` in vendor mode** (the theme is
@@ -74,7 +77,9 @@ release and with `main`); if it does, adopt it with `/lt-dev:frontend:update-ng-
 | --- | --- |
 | `projects/ng-base/` (the `ng g library` layout) | `src/core/` |
 | `projects/ng-base/src/public-api.ts` | `src/core/src/public-api.ts` → `@lenne.tech/ng-base` |
-| `projects/ng-base/<entry>/ng-package.json` + `src/public-api.ts` | `src/core/<entry>/...` → `@lenne.tech/ng-base/<entry>` |
+| `projects/ng-base/<entry>/src/public-api.ts` | `src/core/<entry>/...` → `@lenne.tech/ng-base/<entry>` |
+| `projects/ng-base/package.json#exports` (22.2.0 on) | `src/core/ng-base.exports.json`, the exports verbatim with `package` and `version` |
+| `projects/ng-base/<entry>/ng-package.json` (up to 22.1.x) | `src/core/<entry>/ng-package.json` |
 | `*.spec.ts`, `package.json`, `tsconfig*.json`, `test-setup.ts`, karma/vitest config, `README.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/`, `dist/`, `node_modules/` | not copied |
 | (none) | `src/core/VENDOR.md`: baseline, sync history, local changes |
 

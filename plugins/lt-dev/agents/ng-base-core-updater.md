@@ -52,8 +52,12 @@ For an app that consumes `@lenne.tech/ng-base` from npm, raise the exact pin ins
    The app imports the package specifiers in both modes; `tsconfig.json` maps them onto `src/core/`.
 4. **Library-only files stay out:** the vendor copy carries no `package.json`, `tsconfig*.json`, `*.spec.ts`,
    `test-setup.ts`, `karma.conf*`, `vitest.config*`, `README.md`, `CLAUDE.md`, `AGENTS.md`, and no `.claude/`,
-   `dist/` or `node_modules/`. It keeps every `ng-package.json`, because the tsconfig mapping is derived from
-   them. A sync never brings an excluded file into `src/core/`.
+   `dist/` or `node_modules/`. A sync never brings an excluded file into `src/core/`. The tsconfig mapping is
+   derived from the core's record of its entry points, which depends on the version: up to 22.1.x every
+   `ng-package.json` (the copy keeps them); from 22.2.0 the library declares its entry points in
+   `projects/ng-base/package.json#exports`, and since the copy takes no `package.json`, the core carries
+   `src/core/ng-base.exports.json` instead (`{ "exports", "package", "version" }`, the exports verbatim) and
+   no `ng-package.json` at all. The lt CLI reads and writes the same file (from 1.61.3).
 5. **Local patches survive:** anything in VENDOR.md's local changes table is preserved unless the user
    explicitly discards it.
 6. **Dependency parity:** after adopting core changes, the app's packages are at least what the upstream
@@ -203,10 +207,26 @@ run directory it keeps for the resumed run. Accept:
 ### Phase 7: Apply Approved Changes
 
 Map `projects/ng-base/<path>` to `src/core/<path>` and apply each approved hunk. A new entry point arrives as a
-whole directory with its `ng-package.json`; a removed one goes away with it. Copy only files the vendor copy
-carries (Operating Principle 4) and never follow a symlink in the upstream tree.
+whole directory (below 22.2.0 with its `ng-package.json`); a removed one goes away with it. Copy only files the
+vendor copy carries (Operating Principle 4) and never follow a symlink in the upstream tree.
 
 ### Phase 7b: Re-derive tsconfig Paths and Stylesheet Imports
+
+**A target in the exports layout** records its entry points first: every target whose
+`<run-dir>/target/projects/ng-base/` holds no `ng-package.json` (22.2.0 on, and a `--ref` past the layout change,
+whose manifest still names 22.1.x because ng-base raises the version only in its release commit). Decide by the
+tree, never by the version. The script writes `src/core/ng-base.exports.json` from the target's library manifest,
+exactly as the lt CLI writes it, and removes every `ng-package.json` left in `src/core/` (the files of the 22.1.x
+layout, which upstream no longer has):
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/ng-base-paths.mjs" . --write-exports <run-dir>/target/projects/ng-base/package.json
+```
+
+It refuses (exit 4) a manifest whose exports map no file present in `src/core/`: then a hunk of Phase 7 is
+missing, not the record. A target that still has `ng-package.json` files (up to 22.1.x) keeps them; skip this
+step. Its manifest carries an `exports` map too, but only the `./ui/styles/*` and `./i18n/*` patterns, which the
+script refuses with exit 4. A later sync of a 22.2.0 core rewrites the record the same way, so its `version` names the synced tag.
 
 The mapping in the app's `tsconfig.json` follows the entry points, so it is re-derived, never edited by hand:
 

@@ -100,7 +100,8 @@ ls projects/app/app/core/runtime/composables/ projects/app/app/core/runtime/comp
   ls projects/app/node_modules/@lenne.tech/nuxt-extensions/dist/runtime/composables/
 
 # Angular frontend — every entry point ng-base ships (vendored, else npm), then list the one you need
-find projects/app/src/core -name ng-package.json 2>/dev/null || \
+node -p 'Object.keys(require("./projects/app/src/core/ng-base.exports.json").exports).join("\n")' 2>/dev/null || \
+  find projects/app/src/core -name ng-package.json 2>/dev/null | grep . || \
   node -p 'Object.keys(require("./projects/app/node_modules/@lenne.tech/ng-base/package.json").exports).join("\n")'
 
 # and what is already wired up in THIS project

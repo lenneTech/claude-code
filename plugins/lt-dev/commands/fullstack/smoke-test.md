@@ -171,7 +171,8 @@ blocks, and a bare `git commit` would then fail the step with "nothing to commit
 The three checks run before anything else, because `lt fullstack init` only warns and continues in npm mode when
 the frontend vendor conversion fails, and a CLI without the ng-base vendor conversion leaves no `src/core/` at
 all. Either one is a `cli` finding; the run never goes on in npm mode. `ng-base-paths.mjs --check` exits 1 with
-the missing, stale or wrong `paths` keys, which the CLI derives from every `ng-package.json` in the core.
+the missing, stale or wrong `paths` keys, which the CLI derives from the core's `ng-base.exports.json` (ng-base
+22.2.0 on) or its `ng-package.json` files (up to 22.1.x).
 
 ### Phase 2 — Local validation (error ⇒ base-repo fix, then continue)
 

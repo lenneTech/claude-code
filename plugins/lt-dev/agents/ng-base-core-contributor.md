@@ -50,7 +50,12 @@ the substantial, generally useful ones as upstream PR drafts for `github.com/len
    when the commit message does not say so.
 5. **Project-specific stays local.** Customer names, business rules, proprietary integrations, branding.
 6. **1:1 path mapping, nothing to un-flatten:** `src/core/<path>` in the app is `projects/ng-base/<path>`
-   upstream. Imports are package specifiers in both places, so a change carries over as it is.
+   upstream. Imports are package specifiers in both places, so a change carries over as it is. One file has no
+   counterpart: `src/core/ng-base.exports.json` (cores from 22.2.0) is the vendored record of
+   `projects/ng-base/package.json#exports`. A local change to its `exports` (an entry point added or moved)
+   goes upstream as the same change to that `package.json#exports`, never as a file; a change only to its
+   `version` is a sync artifact. A core up to 22.1.x declares its entry points in `ng-package.json` files,
+   which map 1:1 like any other file.
 7. **Bring the tests the library needs.** The vendor copy carries no `*.spec.ts`, but upstream does: a
    behavior change contributed without its spec fails upstream review. Write or adapt the spec in the
    upstream clone, next to the file it covers.
@@ -150,6 +155,10 @@ for file in $CANDIDATE_FILES; do
 done
 ```
 
+For `src/core/ng-base.exports.json`, compare its `exports` with upstream's
+`<head-dir>/projects/ng-base/package.json#exports` instead
+(`node -e 'const a=require(process.argv[1]).exports,b=require(process.argv[2]).exports;console.log(JSON.stringify(a)===JSON.stringify(b)?"SAME":"DIFFERENT")' "$PWD/src/core/ng-base.exports.json" <head-dir>/projects/ng-base/package.json`).
+
 A change already upstream is marked "already applied" and skipped. Also check the open PRs:
 `gh pr list --repo lenneTech/ng-base --state open --search "<file or topic>"`.
 
@@ -170,8 +179,9 @@ git -C <head-dir> checkout -b "$BRANCH" main
 
 Apply each candidate's `src/core/` diff to `projects/ng-base/` (1:1, Principle 6). Add or adapt the spec next
 to each changed file (Principle 7) and run the repo's gate in the clone (`pnpm install && pnpm run check`)
-before you call the branch ready. A new entry point needs its `ng-package.json` and its export in the
-library's public API; the CHANGELOG entry goes under `## [Unreleased]` if the repo keeps one, otherwise it is
+before you call the branch ready. A new entry point needs its declaration, in the layout the upstream branch
+has: its key in `projects/ng-base/package.json#exports` when upstream has no `projects/ng-base/ng-package.json`
+(22.2.0 on), otherwise its `ng-package.json`; plus its export in the library's public API; the CHANGELOG entry goes under `## [Unreleased]` if the repo keeps one, otherwise it is
 left to the maintainer's release commit.
 
 ### Phase 7: Generate PR Drafts
