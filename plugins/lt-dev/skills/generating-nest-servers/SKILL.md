@@ -371,6 +371,21 @@ against `/meta.commit` to detect a drifted / stale deployment.
   versions the starter resolves the commit from `process.env` itself.
 - When adding build/deploy config, pass `APP_VERSION_COMMIT` (= CI commit SHA) as
   a Docker build arg to the API image, else `/meta.commit` stays `'unknown'`.
+- `@lenne.tech/nest-server >= 12.14.0` adds `getBuild()` and `composeVersion()`:
+  with `APP_VERSION_BUILD` set, `/health-check` and the starter's `/meta` report
+  `build` and `version` as `<Major>.<Minor>.<Build>`. The Dockerfile needs
+  `ARG APP_VERSION_BUILD=` + `ENV APP_VERSION_BUILD=$APP_VERSION_BUILD` next to the commit.
+
+**Version for people: `<Major>.<Minor>.<Build>`.** Next to the commit, the image carries the build
+number `APP_VERSION_BUILD` (the project's CI pipeline counter, which the pipeline passes as a Docker build arg; the
+lt-monorepo CI does so on TurboOps). Major.Minor come from the API's **`src/meta.json`** (the
+starter's `config.env.ts` sets `IServerOptions.version` from it, and `MetaService` reads it for
+`GET /meta`; `package.json` counts only where no config version is set) and are raised **by
+hand, in the MR that warrants it**: Minor when users get something noticeably new (a new area, a
+new kind of content or workflow), Major for a relaunch or a break with what users knew. Bug fixes
+and small changes raise nothing; the build number grows anyway. Never add a release tool that
+commits the version back (semantic-release with `@semantic-release/git`): the bot commit breaks
+promotions dev → test → main and needs a token with write access.
 
 ## Workflow (7 Phases)
 

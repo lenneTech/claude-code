@@ -183,6 +183,20 @@ and detect a drifted / stale deployment (App vs. API on different commits):
   and may legitimately differ. `'unknown'` commits never trigger the warning.
 - The Docker build must pass `APP_VERSION_COMMIT` (= CI commit SHA) *before*
   `nuxt build`, because `runtimeConfig.public` is frozen at build time.
+- The build number (`APP_VERSION_BUILD`, runner stage, injected as
+  `NUXT_PUBLIC_APP_BUILD` with the same platform-proof fallback as the commit) turns
+  `appVersion` into `<Major>.<Minor>.<Build>` (`shared/utils/build-version.ts`,
+  `composeVersion`). `/api/build-identity` answers `{ build, commit, version }`.
+  `NUXT_PUBLIC_APP_BUILD` arrives as a NUMBER through `destr()`: read it as `unknown`.
+
+**Version for people: `<Major>.<Minor>.<Build>`.** Next to the commit, the image carries the build
+number `APP_VERSION_BUILD` (the project's CI pipeline counter, which the pipeline passes as a Docker build arg; the
+lt-monorepo CI does so on TurboOps). Major.Minor come from `package.json` and are raised **by
+hand, in the MR that warrants it**: Minor when users get something noticeably new (a new area, a
+new kind of content or workflow), Major for a relaunch or a break with what users knew. Bug fixes
+and small changes raise nothing; the build number grows anyway. Never add a release tool that
+commits the version back (semantic-release with `@semantic-release/git`): the bot commit breaks
+promotions dev → test → main and needs a token with write access.
 
 ## TDD for Frontend
 

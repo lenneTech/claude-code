@@ -48,6 +48,9 @@ CI commit SHA → IMAGE_TAG (.gitlab-ci.yml)
              → APP_VERSION_COMMIT build arg (docker-compose.yml)
              → ENV baked into each image (Dockerfile)
              → GET /meta (api) + runtimeConfig.public.appCommit (app)
+CI pipeline counter → BUILD_NUMBER (.gitlab-ci.yml: $CI_PIPELINE_IID)
+             → APP_VERSION_BUILD build arg (docker-compose.yml)
+             → version <Major>.<Minor>.<Build> in GET /meta + /app/admin/system
 ```
 
 ### `.turboops.json` (repo root)
@@ -298,7 +301,8 @@ present in the deploy command.
   root loads over HTTPS with a valid cert.
 - **Build drift:** the app's `/admin/system` page shows matching App and API
   commits (no drift warning). `GET https://api.<root>/meta` `commit` equals the
-  deployed CI SHA.
+  deployed CI SHA, and `build` the pipeline counter of the pipeline that built it
+  (a PROMOTE stage shows the number of the stage it was promoted from).
 
 ## Root Cause + Fix: uploading the compose is what makes a stage multi-service
 
