@@ -1,6 +1,6 @@
 {
   "name": "lenne-tech",
-  "version": "8.42.3",
+  "version": "8.43.0",
   "description": "Official lenne.Tech plugins for Claude Code - Frontend (Nuxt 4), Backend (NestJS), TDD and CLI Tools",
   "owner": {
     "name": "lenne.Tech GmbH",
