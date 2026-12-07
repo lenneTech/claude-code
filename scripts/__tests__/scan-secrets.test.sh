@@ -149,6 +149,20 @@ TS
   scan --staged
   assert_contains "$OUT" "internen Sperrliste" "without --print the file still applies"
   assert_eq "$(cat "$INTERNAL/public-denylist.txt")" "$(printf '# file list\nzyxfile')" "the file is left untouched"
+  # bun reads bunfig.toml (preload) and .env from its working directory. Started in the scanned
+  # repository, a checked-out branch that plants them ran its own code with the committer's rights
+  # and could read the private list; the generator has to run in its own repository.
+  printf 'require("fs").writeFileSync("%s", "ran")\n' "$TMP/preload-ran" >evil.ts
+  printf 'preload = ["./evil.ts"]\n' >bunfig.toml
+  printf 'LT_DENY_EXTRA=zyxenv\n' >.env
+  cat >"$INTERNAL/scripts/build-public-denylist.ts" <<'TS'
+if (process.argv.includes('--print')) { console.log('zyxfile'); console.log(process.env.LT_DENY_EXTRA ?? 'zyxlive'); }
+TS
+  stage_line "The Zyxlive generator walks the diagram data."
+  scan --staged
+  assert_contains "$OUT" "internen Sperrliste" "a .env in the scanned repository does not reach the generator"
+  assert_eq "$(test -e "$TMP/preload-ran" && echo ran || echo not-run)" "not-run" "a bunfig.toml preload in the scanned repository does not run"
+  rm -f evil.ts bunfig.toml .env
   git reset -q docs/new.md && rm docs/new.md
   rm -rf "$INTERNAL"
 else

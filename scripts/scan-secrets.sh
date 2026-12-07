@@ -76,7 +76,9 @@ if [[ -r "$DENYLIST" ]]; then
   # Datei neu und gibt seine Statuszeile aus, die dann als „Muster" die Prüfung lautlos aushebelt.
   if [[ -z "${LT_PUBLIC_DENYLIST:-}" && -f "$DENY_GEN" ]] && grep -q -- "'--print'" "$DENY_GEN" \
       && command -v bun >/dev/null 2>&1; then
-    DENY_RE=$(bun "$DENY_GEN" --print | grep -vE '^[[:space:]]*(#|$)' | paste -sd'|' -)
+    # bun liest bunfig.toml (preload) und .env aus dem Arbeitsverzeichnis: Im geprüften Repo startete
+    # ein ausgecheckter fremder Branch damit eigenen Code und konnte die private Liste lesen.
+    DENY_RE=$( (cd "$(dirname "$DENY_GEN")/.." && bun "$DENY_GEN" --print) | grep -vE '^[[:space:]]*(#|$)' | paste -sd'|' -)
   fi
   [[ -z "$DENY_RE" ]] && DENY_RE=$(grep -vE '^[[:space:]]*(#|$)' "$DENYLIST" | paste -sd'|' -)
 fi
