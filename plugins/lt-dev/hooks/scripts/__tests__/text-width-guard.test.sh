@@ -57,7 +57,7 @@ run_write() {
 PAGE=/project/app/pages/presse.vue
 
 WRAPPED='        <div class="flex max-w-3xl flex-col gap-4">
-          <h2 id="logos-title">Das passende Logo für deinen Beitrag</h2>
+          <h2 id="logos-title">Logos und Bildmaterial zum Herunterladen</h2>
           <p class="sm:text-lg!">
             Hier findest du das Logo.
           </p>
@@ -65,7 +65,7 @@ WRAPPED='        <div class="flex max-w-3xl flex-col gap-4">
 
 echo "Case 1: the cap moves from the wrapper onto the paragraph"
 MOVED='        <div class="flex flex-col gap-4">
-          <h2 id="logos-title">Das passende Logo für deinen Beitrag</h2>
+          <h2 id="logos-title">Logos und Bildmaterial zum Herunterladen</h2>
           <p class="max-w-3xl sm:text-lg!">
             Hier findest du das Logo.
           </p>
@@ -77,7 +77,7 @@ assert_contains "$out" 'remove the cap instead of moving it' "says to remove, no
 
 echo "Case 2: the cap is removed"
 REMOVED='        <div class="flex flex-col gap-4">
-          <h2 id="logos-title">Das passende Logo für deinen Beitrag</h2>
+          <h2 id="logos-title">Logos und Bildmaterial zum Herunterladen</h2>
           <p class="sm:text-lg!">
             Hier findest du das Logo.
           </p>
@@ -105,6 +105,20 @@ NEW_KEEP='        <div class="mx-auto max-w-2xl text-center">
           <p class="text-lg">Neu</p>'
 assert_silent "$(run_edit "$PAGE" "$OLD_KEEP" "$NEW_KEEP")" "silent when the cap was already there"
 
+echo "Case 4b: another class on an already capped element changes"
+assert_silent "$(run_edit "$PAGE" '<p class="mb-2 max-w-3xl text-lg">Text</p>' '<p class="mb-4 max-w-3xl text-lg">Text</p>')" \
+  "silent when a class in front of the paragraph's cap changes"
+OLD_GAP='        <div class="flex max-w-3xl flex-col gap-4">
+          <h2 id="logos-title">Logos</h2>'
+NEW_GAP='        <div class="flex max-w-3xl flex-col gap-6">
+          <h2 id="logos-title">Logos</h2>'
+assert_silent "$(run_edit "$PAGE" "$OLD_GAP" "$NEW_GAP")" "silent when a class after the wrapper's cap changes"
+OLD_H2='        <div class="mx-auto max-w-2xl text-center">
+          <h2>Titel</h2>'
+NEW_H2='        <div class="mx-auto max-w-2xl text-center">
+          <h2 class="text-3xl">Titel</h2>'
+assert_silent "$(run_edit "$PAGE" "$OLD_H2" "$NEW_H2")" "silent when the wrapper's first heading gets a class"
+
 echo "Case 5: a new page with a section intro wrapper cap"
 PAGE_NEW='<template>
   <section class="py-16">
@@ -131,6 +145,16 @@ PAGE_OK='<template>
   </div>
 </template>'
 assert_silent "$(run_write "$PAGE" "$PAGE_OK")" "silent for container, images and modal"
+
+PAGE_SELF_CLOSING='<template>
+  <div class="grid gap-6 md:grid-cols-3">
+    <NuxtImg src="/team.jpg" alt="Team" class="max-w-xs rounded-full" />
+    <h3 class="text-xl">Name</h3>
+    <UInput v-model="email" class="max-w-sm" />
+    <p class="text-sm">Wir antworten innerhalb eines Tages.</p>
+  </div>
+</template>'
+assert_silent "$(run_write "$PAGE" "$PAGE_SELF_CLOSING")" "silent for a capped image or input followed by a heading or paragraph"
 
 echo "Case 7: multi-line tags and arbitrary values"
 MULTI='<p

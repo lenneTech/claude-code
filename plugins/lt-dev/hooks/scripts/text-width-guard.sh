@@ -44,7 +44,8 @@ OLD_TEXT=$(printf '%s' "$INPUT" | jq -r '.tool_input.old_string // empty' 2>/dev
 CAP='max-w-(prose|xs|sm|md|lg|xl|2xl|3xl|4xl|\[[^]]*\])'
 # A cap on the text element itself, or on an element whose first child is a heading or paragraph.
 TEXT_CAP_RE="<(p|h[1-6])[[:space:]][^>]*${CAP}"
-WRAPPER_CAP_RE="${CAP}[^>]*>[[:space:]]*(<!--[^>]*-->[[:space:]]*)?<(p|h[1-6])[[:space:]>]"
+# [^/]> skips self-closing tags: an image or modal followed by a heading is not a wrapper around it.
+WRAPPER_CAP_RE="${CAP}[^>]*[^/]>[[:space:]]*(<!--[^>]*-->[[:space:]]*)?<(p|h[1-6])[[:space:]>]"
 
 # Tags span lines, so match on the flattened text. A hit is the whole capped <p>/<h*> tag, or the
 # wrapper's classes from the cap up to its first child.
@@ -54,14 +55,14 @@ hits_in() {
     | sed -E 's/[[:space:]]+/ /g'
 }
 
-# Old and new hits are compared by key: a capped tag up to its cap, so changing another class on an
-# already capped paragraph stays silent, while a cap that moved from the wrapper onto the paragraph
-# is a new key. Keys are counted, not just collected: three intros that each get the cap one
-# paragraph elsewhere already had are three new caps.
+# Old and new hits are compared by key: the kind of element and its cap (`p:max-w-3xl`, `h2:max-w-2xl`,
+# `wrap:max-w-3xl`), so changing another class or attribute on an already capped element stays silent, while a cap
+# that moved from the wrapper onto the paragraph is a new key. Keys are counted, not just collected: three intros
+# that each get the cap one paragraph elsewhere already had are three new caps.
 key_of() {
   case "$1" in
-    "<"*) printf '%s\n' "$1" | sed -E "s/(${CAP}).*/\1/" ;;
-    *) printf '%s\n' "$1" ;;
+    "<"*) printf '%s:%s\n' "$(printf '%s' "$1" | sed -E 's/^<([a-z0-9]+).*/\1/')" "$(printf '%s' "$1" | grep -oE "$CAP" | head -1)" ;;
+    *) printf 'wrap:%s\n' "$(printf '%s' "$1" | grep -oE "^$CAP")" ;;
   esac
 }
 
