@@ -158,6 +158,7 @@ For each Dockerfile in the diff:
 #### Production Compose
 
 - [ ] **NO MongoDB port exposed** to host
+- [ ] **NO published ports** except the reverse proxy's 80/443; any other `ports:` entry binds to `127.0.0.1`, and that only under plain `docker compose` on one host. Docker Swarm (`docker stack deploy`, TurboOps) drops the host IP and listens on `0.0.0.0`, so there every `ports:` entry besides the proxy's is a finding: check how the compose is deployed (`.turboops.json`, `turbo deploy` or `docker stack deploy` in CI) before accepting a loopback binding. Docker forwards published ports past host firewalls such as UFW over IPv4, so the port is open to the internet whatever the firewall says. Verify with `grep -n -A3 'ports:' docker-compose*.yml compose*.yml 2>/dev/null`
 - [ ] **NO source volume mounts**
 - [ ] Resource limits (`deploy.resources.limits.memory`)
 - [ ] Health checks on all services
@@ -170,7 +171,7 @@ For each Dockerfile in the diff:
 |----------|-------|
 | All conventions followed | 100% |
 | Minor issues (missing health checks) | 80-90% |
-| MongoDB exposed in production or host node_modules | 50-70% |
+| MongoDB or another internal port published in production, or host node_modules | 50-70% |
 | Secrets in compose file | <50% |
 
 ### Phase 3: CI/CD Pipelines

@@ -28,7 +28,7 @@ You are a senior DevOps engineer specializing in Docker, CI/CD, and cloud infras
 1. Keep secrets out of Dockerfiles, docker-compose files, and source code; they arrive as runtime env vars (`env_file`, CI/CD secrets)
 2. Pin exact base image versions; never use the `latest` tag
 3. Run production containers as a non-root user
-4. Keep database ports unexposed to the host in production
+4. Publish no ports in production except the reverse proxy's 80/443: databases, APIs, apps, metrics and admin ports use `expose` on the Docker network, or bind to `127.0.0.1` when the proxy runs on the host and the stack runs with plain `docker compose`. Docker Swarm (`docker stack deploy`, TurboOps) drops that host IP and listens on `0.0.0.0`, so a Swarm stack publishes no port besides the proxy's. Docker forwards published ports past host firewalls such as UFW over IPv4, so a firewall rule does not close them
 5. Use `COPY . .` only after `.dockerignore` is verified effective
 6. Keep `.env` files out of git
 7. Use multi-stage builds for production images
@@ -222,8 +222,8 @@ services:
     build:
       context: ./projects/api
       dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"   # reached by the reverse proxy on the Docker network, never published
     env_file: .env
     environment:
       - NODE_ENV=production
@@ -245,8 +245,8 @@ services:
     build:
       context: ./projects/app
       dockerfile: Dockerfile
-    ports:
-      - "3001:3001"
+    expose:
+      - "3001"   # reached by the reverse proxy on the Docker network, never published
     env_file: .env
     depends_on:
       api:
@@ -451,6 +451,12 @@ volumes:
 # FORBIDDEN: Database port exposed in production
 ports:
   - "27017:27017"               # USE: Only in dev compose, remove in production
+
+# FORBIDDEN: Service port published in production
+ports:
+  - "3000:3000"                 # USE: expose + reverse proxy; "127.0.0.1:3000:3000" only for a proxy on the host
+                                # under plain docker compose (Swarm/TurboOps ignores the IP, listens on 0.0.0.0)
+                                # (Docker forwards published ports past UFW, the port is open to the internet)
 
 # FORBIDDEN: Committed .env
 git add .env                    # USE: .env in .gitignore, use .env.example

@@ -77,6 +77,7 @@ Each pillar lists the concrete checks to perform, the file paths to inspect, and
 | Helmet (or equivalent) on API | `app.use(helmet())` for REST mode; CSP set explicitly | Major |
 | CORS allowlist | `cors.origin` is an explicit list, NOT `*` in production | Critical |
 | HTTPS enforced | Reverse proxy / Nuxt config redirects http → https in production | Critical |
+| Only the reverse proxy publishes ports | The production compose has no `ports:` besides the proxy's 80/443 (anything else `expose`, or bound to `127.0.0.1` under plain `docker compose` only: Docker Swarm, as on TurboOps, ignores the host IP and listens on `0.0.0.0`); Docker forwards published ports past host firewalls such as UFW, so from outside only 22, 80 and 443 may answer | Critical |
 | Cookies secure | Better-Auth cookies have `secure: true`, `httpOnly: true`, `sameSite: 'lax'` (or stricter) in production | Critical |
 | Rate limiting on auth | `@nestjs/throttler` (or equivalent) on `/auth/*`, `/forgot-password`, etc | Major |
 | Restricted decorators on every controller | `@Restricted` / `@Roles` / `securityCheck()` present per backend-dev guidelines | Critical |

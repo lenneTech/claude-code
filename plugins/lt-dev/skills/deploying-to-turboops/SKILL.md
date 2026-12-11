@@ -90,6 +90,12 @@ stages:
 | `api`   | `${IMAGE_NAME}/api:${IMAGE_TAG}` | expose 3000 | `GET /health-check` |
 | `app`   | `${IMAGE_NAME}/app:${IMAGE_TAG}` | expose 3000 | `GET /` |
 
+- **No `ports:` in the deployed compose.** Traefik reaches `api` and `app` over the
+  swarm network, so `expose` is all they need. A published port listens on every
+  interface of the server, and Docker forwards it past a host firewall such as UFW
+  over IPv4, so a firewall rule on the host does not close it. The same goes for
+  MongoDB, metrics and admin ports: from outside, a server answers on 22, 80 and 443
+  only.
 - `IMAGE_NAME=registry.turbo-ops.de/${TURBOOPS_PROJECT}`
 - `IMAGE_TAG=${CI_COMMIT_SHA}`
 - `APP_VERSION_COMMIT` build arg is set to `IMAGE_TAG` for **both** images →
