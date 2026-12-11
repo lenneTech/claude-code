@@ -74,6 +74,13 @@ came from another model or more than one route. Group further with `--group conf
   and Qwen3.8 reasons at `xhigh` by default (33 s instead of 3 s). Probe a new model's switch
   before the run: two models added in 2026-11 honoured a top-level `reasoning_effort: "none"`, so
   the application needed no change; `low` doubled one of them's time for about two points.
+- **Sampling settings are measured, not copied.** A provider's recommended temperature is tuned
+  for open-ended text; structured extraction may want the opposite. Make temperature a dimension
+  of its own and run a non-zero value at least twice, since one pass is one draw. Observed: a
+  provider advised 0.7 instead of 0 for a model family because greedy decoding could repeat
+  itself; at 0.7 no route got better, the production vision model started crossing two columns
+  on layouts it never crossed at 0.1 (on different layouts in each pass), and no measurement at
+  0 hit the feared repetition.
 - **A model's capabilities limit its routes.** A text-only model is a candidate for the text
   routes (text layer, the analysis after OCR) and for text tasks, never for the image route; set
   up only the configurations it can serve.
@@ -126,6 +133,11 @@ is worse than an empty field, because the empty field is visible and the swapped
 Classify the masked deviations: same shape with different content is a reading error, two fields
 of one row with crossed values a swap, extra units or spacing a format difference, an empty value
 a miss. A configuration that wins on the score may win on fewer swaps, not on better reading.
+The reverse holds too: a candidate that reads as well as production can lose on swaps alone, so
+the score without swaps is a diagnosis, never the ranking. Observed: two new models in a row, a
+month apart, read almost every value right and crossed the customer's and the supplier's article
+number on several layouts in every setting tried (resolution, reasoning, temperature), while
+the production model crossed none.
 
 Report per usage: the table, the recommendation, the margin, the bias, and every configuration
 whose rows came from another model or route. A one-case difference is noise; say when a
