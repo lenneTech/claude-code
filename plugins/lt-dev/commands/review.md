@@ -442,6 +442,9 @@ Cover all quality dimensions: content, security, code quality, tests, documentat
 
 ADR conflicts (your Phase 2 step 7) are not findings under the bar below: return them in your
 "ADR Conflicts" section whatever the bar drops; the orchestrator asks the developer about them.
+The same holds for an own MCP server the diff adds or changes beside nest-server's `/ai/mcp`
+(`@modelcontextprotocol/sdk` server, transport or `OAuthServerProvider` outside `src/core/`;
+generating-nest-servers/reference/mcp-integration.md): list it there as "Framework duplicate".
 
 REPORTING BAR — apply it to your own report before returning it:
 <paste the full "The Bar" section from this command here, verbatim>
@@ -686,6 +689,10 @@ Under the bar above, the backend findings that survive are almost always one of 
 Convention adherence with no defect behind it is dropped: property ordering, naming, DTO
 style, bilingual descriptions, "should extend CrudService", code-quality opinions, formatting.
 Those belong to the check script and the repo conventions, not to a review report.
+
+An own MCP server the diff adds or changes (your Phase 6d) is not a finding under the bar:
+return it in your "Framework Duplicates" section whatever the bar drops; the orchestrator
+asks the developer about it.
 
 Produce your report: surviving findings, then "Verified correct".
 ```
@@ -983,10 +990,13 @@ not fixed — the user decides whether the reason holds.>
 
 ### Architekturentscheidungen
 
-<Omit unless the diff touches the ADR log or Phase 2 step 7 found a conflict. One line per item:
-"ADR-015 neu: <Entscheidung>", "Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab
-(<eine Zeile>), beauftragt in <ID>", or "Konflikt K1: <Datei:Zeile> widerspricht ADR-004 (<was die
-ADR festlegt>), Entscheidung in Phase 6".>
+<Omit unless the diff touches the ADR log, Phase 2 step 7 found a conflict, or a reviewer returned a
+framework duplicate (backend-reviewer's "Framework Duplicates" section, or on the small-diff path a
+"Framework duplicate" entry in code-reviewer's "ADR Conflicts" section). One line per item: "ADR-015 neu: <Entscheidung>", "Ändert eine
+Architekturentscheidung: ADR-015 löst ADR-004 ab (<eine Zeile>), beauftragt in <ID>", "Konflikt K1:
+<Datei:Zeile> widerspricht ADR-004 (<was die ADR festlegt>), Entscheidung in Phase 6", or
+"Framework-Duplikat D1: <Datei:Zeile> baut einen eigenen MCP-Server neben `/ai/mcp`
+(mcp-integration.md), Entscheidung in Phase 6".>
 
 ### Geprüft und in Ordnung
 
@@ -1084,6 +1094,9 @@ you do:
   joins the diff), or a scoped exception (an ADR that partially supersedes it). Only the
   developer's explicit approval changes a recorded decision; in a `/lt-dev:ticket-cycle --autopilot`
   run the cycle parks the ticket with the brief instead of asking.
+  A **framework duplicate** (an own MCP server beside `/ai/mcp`, from backend-reviewer's "Framework
+  Duplicates" or, on the small-diff path, code-reviewer's "ADR Conflicts") is asked the same way: move it to `/ai/mcp` in this branch, keep it for a reason the appendix of
+  `generating-nest-servers/reference/mcp-integration.md` names, or move it later.
 - **The fix is in another session's unfinished code.** Do not edit it. Send that author one
   `SOLVED` message with the diagnosis (the expensive part, and it transfers perfectly), and report
   the finding as handed back. Exception: a trivial self-contained fix that cannot collide — a

@@ -598,6 +598,36 @@ non-trivial `securityCheck` or role-restricted fields, otherwise no finding. An 
 or pool of its own High (Critical on MySQL / MariaDB with a tenant-scoped table). Findings go into the report's Security & Permissions section. Rules:
 `generating-nest-servers` → `reference/choosing-a-database.md` ("Code on a SQL database").
 
+### Phase 6d: Own MCP Server (conditional — skip when the diff touches no MCP code and adds no MCP dependency)
+
+nest-server ships a complete MCP server in its AI module (`/ai/mcp`, nest-server 11.26.0+): Streamable HTTP
+transport, OAuth 2.1 with consent page, `ai.mcp.roles`, tool roles from the `AiToolRegistry`, audit. A project
+that runs its own server beside it carries a second door with its own auth and role checks, which the framework
+neither maintains nor tests. From the API root:
+
+```bash
+# MCP SDK or an own OAuth provider in project code; the framework's copy under src/core/ is excluded
+grep -rlnE "@modelcontextprotocol/sdk|McpServer|StreamableHTTPServerTransport|OAuthServerProvider|mcpAuthRouter" src/ --include="*.ts" \
+  | grep -v "/core/" | grep -v "\.spec\.ts$"
+```
+
+A hit the diff added or changed is a **framework duplicate**: a file under `modules/mcp/`, a tool registered on an
+own `McpServer`, an own `OAuthServerProvider`, or `@modelcontextprotocol/sdk` added to `package.json` while
+`config.env.ts` sets no `ai.mcp`. Name it with file:line and point to
+`generating-nest-servers/reference/mcp-integration.md`: "What you DO NOT do" lists the built-in that replaces each
+piece, and "Appendix: Building MCP from scratch" the three cases where an own server is legitimate. The remedy is
+the tools in the `AiToolRegistry` plus `ai.mcp` (`ai.mcp.oauth` for generic clients). Not a duplicate: an endpoint
+served with `@nestjs/mcp` whose tokens `CoreAiMcpOAuthService.createMcpTokenVerifier()` checks, the one supported
+second endpoint. An own server the diff does not touch is not reported.
+
+**Under a REPORTING BAR** a framework duplicate is not dropped as a convention deviation: return it in a section
+**Framework Duplicates** whatever the bar drops, one line per hit (file:line, what it builds, the built-in that
+covers it, and the appendix reason when the code or the ticket names one). As with an ADR conflict, the way it
+goes is the developer's decision (move to `/ai/mcp` in this branch, keep it for a named appendix reason, or move
+later), so the orchestrator asks. Without a bar it is High. Observed 2026-12-09: the Offers platform had run its
+own `modules/mcp/` (SDK `McpServer`, own OAuth provider) since March 2026, and a ticket run (DEV-4453) proposed
+extending it without reading the reference, while `/ai/mcp` covered the same ground.
+
 ### Phase 7: Test Coverage (Static Analysis Only)
 
 **Note:** Test execution is handled by `test-reviewer`. This phase only validates test file existence and coverage patterns statically.
@@ -816,6 +846,10 @@ presigned downloads — or "N/A: no file module"]
 
 ### 6. Performance
 [Findings with N+1, memory leaks, async, pagination]
+
+### Framework Duplicates
+[Phase 6d: an own MCP server the diff added or changed, with file:line and the built-in that covers it — or
+"N/A: no MCP code in this diff"]
 
 ### 7. Test Coverage
 [Test file existence, coverage patterns — static analysis only]

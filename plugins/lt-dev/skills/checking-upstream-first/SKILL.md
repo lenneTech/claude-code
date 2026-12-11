@@ -88,7 +88,17 @@ is authoritative.
 
 Run it whenever the plan is a mechanism rather than a screen or a business rule: upload,
 progress, resumability, auth, permissions, queueing, caching, realtime, file storage, search,
-import/export, rate limiting.
+import/export, rate limiting, AI tools and chat, an MCP server.
+
+**MCP and AI tools:** nest-server's AI module (`src/core/modules/ai/`, 11.26.0+) serves the
+project's tools at `/ai/mcp`, with OAuth 2.1, consent page, role filter and audit. Read
+`generating-nest-servers/reference/mcp-integration.md` before any MCP work, and check whether the
+project already runs a server of its own beside it:
+`grep -rlE "@modelcontextprotocol/sdk|OAuthServerProvider" projects/api/src --include="*.ts" | grep -v /core/`.
+When it does, extending that server and moving its tools to `/ai/mcp` are both options, and the
+second one has to be named. Observed 2026-12-09 (DEV-4453): a ticket run proposed extending the
+Offers platform's own MCP module, which it had run since March 2026, without reading the
+reference.
 
 ```bash
 # backend — every module the framework ships (vendored, else npm)

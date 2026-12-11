@@ -49,6 +49,13 @@
   ],
   "phrases": [
     {
+      "name": "/lt-dev:review reads backend-reviewer's Framework Duplicates section outside its bar and asks about it",
+      "phrase": "\"Framework Duplicates\" section",
+      "files": [
+        "commands/review.md"
+      ]
+    },
+    {
       "name": "the duplicate search before a ticket is created uses several distinct phrases, for user-requested and AI-proposed tickets alike",
       "phrase": "three to five distinct search phrases",
       "files": [
@@ -712,6 +719,12 @@
       "provider": "commands/publish.md",
       "consumers": ["commands/maintenance/maintain-stack.md"],
       "terms": ["## Choosing the version"]
+    },
+    {
+      "name": "backend-reviewer returns an own MCP server beside /ai/mcp in its Framework Duplicates section, which /lt-dev:review passes on and asks",
+      "provider": "agents/backend-reviewer.md",
+      "consumers": ["commands/review.md"],
+      "terms": ["### Framework Duplicates"]
     }
   ]
 }
