@@ -3,6 +3,7 @@
 ## Table of Contents
 
 - [Rule: No Implicit any](#rule-no-implicit-any)
+- [`any` is the last resort](#any-is-the-last-resort)
 - [Variables](#variables)
 - [Functions](#functions)
 - [Vue Composition API](#vue-composition-api)
@@ -15,6 +16,44 @@
 ## Rule: No Implicit `any`
 
 Every variable, parameter, and return value has an explicit type.
+
+## `any` is the last resort
+
+An explicit type never means `: any`. `any` switches the type checker off for everything it touches, and it spreads:
+one `data: any` makes every `.map((x: any) => …)` after it untyped as well. When you do not know a type, find it
+(generated type, component's own props, framework export), or write `unknown` and narrow it.
+
+**No `any` in code you write:** not `: any`, `as any`, `any[]`, `Record<string, any>`, `Promise<any>` or `<any>`.
+What to write instead:
+
+| Situation | Instead of `any` |
+|---|---|
+| API data | The generated type from `types.gen.ts` (`SeasonDto`), never `any` and never a hand-written interface |
+| A form input, `modelValue?: any` | A generic component, `<script setup lang="ts" generic="T">` with `modelValue?: T`, or the concrete union |
+| Form initial values, `initialValues: props.company as any` | The schema's type (`InferInput<typeof schema>` for valibot), mapped from the DTO field by field |
+| A dictionary or dynamic JSON, `Record<string, any>`, `[key: string]: any` | `Record<string, unknown>`, or the concrete value type |
+| An API error or anything from outside (`localStorage`, `postMessage`, a third-party callback) | `unknown`, then a type guard; `parseError()` / `translateError()` for backend errors |
+| `catch (error: any)` | `catch (error)` (it is `unknown`), then `error instanceof Error ? error.message : String(error)` |
+| A DOM event, `(event: any)` | `Event`, `MouseEvent`, `KeyboardEvent`, `InputEvent`, narrowed with `event.target instanceof HTMLInputElement` |
+| A callback, `items.map((x: any) => …)` | Type the source (`ref<SeasonDto[]>`); the parameter is inferred |
+| A global, `(window as any).foo` | `declare global { interface Window { foo?: Foo } }` in a `.d.ts` |
+| A sort by a dynamic key, `(a as any)[prop]` | `prop: keyof SeasonDto`, so `a[prop]` is typed |
+
+**Where `any` stays:** the vendored framework core (`app/core/`) and generated files, which are not edited here; a
+third-party API whose types are missing or wrong, where a correct type costs more than the code it guards. Each one
+carries the narrow suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (the rule name as the
+project's lint config spells it, e.g. `@typescript-eslint/no-explicit-any`), so lint stays green under
+`--deny-warnings`, a reviewer can judge it and a later session can remove it. In nuxt-extensions and ng-base, and in a
+project composable or component built for reuse, flexibility for the consumer comes first: an `any` at an extension
+point stays. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong or needlessly loose
+assumption, kept (and the code flexible) where it shows a real need.
+The rules and the measurement behind them, backend included: `generating-nest-servers` →
+`reference/typescript-conventions.md`, "`any` is the last resort".
+
+**Suppression comments follow the same rule** (same file, "Suppression comments are the last resort too"): fix the
+cause first; where a suppression is right, `-next-line` with the one rule named, `@ts-expect-error` instead of
+`@ts-ignore`, and the reason after `--` on the same line. A `vue/no-v-html` suppression needs sanitized content
+(DOMPurify) and says so, because unsanitized `v-html` is an XSS path.
 
 ## Variables
 

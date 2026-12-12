@@ -73,6 +73,11 @@ this skill does not repeat or reword them. Where a project has no such file, the
   `npx @angular/cli@latest mcp`: it answers best practices and documentation for the version the app runs.
 - **UI language and copy as in the Nuxt line:** detect the language from the project, never bulk-translate; UI text
   the task did not spell out follows the `unslop` rules.
+- **Types and logging as in the Nuxt line:** no `any` (the generated hey-api type, `unknown` with narrowing,
+  `HttpRequest<unknown>` in interceptors; the rare exception carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`), and no raw `console.*` left
+  from debugging; real failures go to `LtBugReportService.reportError()` or `console.error`. The table:
+  `developing-lt-frontend` → `reference/typescript.md`, "`any` is the last resort". `TODO` / `FIXME` markers and rule
+  violations in a file you change are resolved in the same task when the solution is fully at hand.
 
 ## Framework Mode
 

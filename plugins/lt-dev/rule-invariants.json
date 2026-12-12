@@ -49,6 +49,47 @@
   ],
   "phrases": [
     {
+      "name": "markers and rule violations in touched files are resolved in the same task when everything to solve them is there (Kai, 2026-12-12)",
+      "phrase": "solution is fully at hand",
+      "files": [
+        "commands/review.md",
+        "agents/backend-dev.md",
+        "agents/frontend-dev.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/developing-lt-frontend/SKILL.md",
+        "skills/developing-lt-angular-frontend/SKILL.md"
+      ]
+    },
+    {
+      "name": "the in-task cleanup of markers and rule violations is bounded to hand-edited files and 20 items, so a mechanical sweep never turns one task into a project-wide retyping",
+      "phrase": "20 such",
+      "files": [
+        "commands/review.md",
+        "agents/backend-dev.md",
+        "agents/frontend-dev.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/running-check-script/SKILL.md"
+      ]
+    },
+    {
+      "name": "an any that cannot be typed carries its reason as the narrow lint suppression, so it stays green under --deny-warnings and writers, reviewers and the check loop recognise the same exception",
+      "phrase": "typescript/no-explicit-any -- <reason>",
+      "files": [
+        "skills/generating-nest-servers/reference/typescript-conventions.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/developing-lt-frontend/reference/typescript.md",
+        "skills/developing-lt-frontend/SKILL.md",
+        "skills/developing-lt-angular-frontend/SKILL.md",
+        "skills/running-check-script/SKILL.md",
+        "agents/backend-dev.md",
+        "agents/frontend-dev.md",
+        "agents/backend-reviewer.md",
+        "agents/code-reviewer.md",
+        "agents/frontend-reviewer.md",
+        "commands/review.md"
+      ]
+    },
+    {
       "name": "/lt-dev:review reads backend-reviewer's Framework Duplicates section outside its bar and asks about it",
       "phrase": "\"Framework Duplicates\" section",
       "files": [

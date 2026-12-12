@@ -1,5 +1,68 @@
 # TypeScript Conventions
 
+## `any` is the last resort
+
+`any` switches the type checker off for everything it touches, and it spreads: one `res: any` makes every
+`.map((u: any) => …)` after it untyped as well. The rule "every value has an explicit type" never means `: any`. When
+you do not know a type, find it (model, generated type, framework export), or write `unknown` and narrow it.
+
+**No `any` in code you write:** not `: any`, `as any`, `any[]`, `Record<string, any>`, `Promise<any>` or `<any>`.
+What to write instead:
+
+| Situation | Instead of `any` |
+|---|---|
+| A field that exists at runtime but not on the model, `(offer as any).tenantId` | Declare it on the model (`@UnifiedField`), or type the value as `Offer & { tenantId: string }` |
+| Mongoose results from `toObject()`, `lean()`, `exec()` | `doc.toObject<Offer>()`, `.lean<Offer[]>()`, the model class as the return type |
+| A query filter, `const where: any = {}` | `QueryFilter<Offer>` (Mongoose 9; `FilterQuery<Offer>` in 8) or the ORM's where type, built up typed |
+| A partial write, `update(id, { contentBlocks } as any, so)` | The service's input type, or `Partial<OfferInput>` where the service accepts it |
+| `serviceOptions \|\| ({} as any)` | `serviceOptions ?? {}` with the parameter typed `ServiceOptions` |
+| `(serviceOptions.currentUser as any)?.id` | `serviceOptions.currentUser?.id` is typed already (`id`, `roles`); for the project's own user fields, type it as the project's `User` |
+| A dictionary or dynamic JSON, `Record<string, any>` | `Record<string, unknown>`, or the concrete value type |
+| Data from outside (request body without DTO, webhook, file, LLM output) | `unknown`, then a type guard or validation (class-validator, valibot), then the narrowed type |
+| `catch (error: any)` | `catch (error: unknown)`, then `error instanceof Error ? error.message : String(error)`. Write the `unknown`: the starter compiles with `strict: false`, where a bare `catch (error)` is still `any` |
+| Request extras, `(req as any).cookies` | The Express `Request` type with the middleware's typings (`cookie-parser`), or a framework decorator |
+| A callback, `items.map((u: any) => …)` | Type the source; the parameter is inferred |
+| A private member in a test or script, `(svc as any).buildHtml()` | `svc['buildHtml']()` keeps the types; better, test through the public API |
+| An API test, `const res: any = await testHelper.rest(…)` | The expected shape: `const res: User = await testHelper.rest(…)`, `const res: { items: User[]; totalCount: number } = …`; an error answer as `{ message: string; statusCode: number }`. `TestHelper.rest()` and `graphQl()` return `Promise<any>`, so the annotation is the only thing that types the rest of the test |
+| A test double, `mockResolvedValue({ … } as any)` | The real type for a complete object, otherwise a minimal object `as unknown as SentMessageInfo` (test files only, the narrowest escape) |
+
+**Where `any` stays:** the vendored framework cores (`src/core/`, `app/core/`) and generated files, which are not
+edited here; a third-party API whose types are missing or wrong, where a correct type costs more than the code it
+guards; a generic constraint that needs it, such as `(...args: any[]) => unknown`. Each one carries the narrow
+suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, so lint stays green under
+`--deny-warnings`, a reviewer can judge it and a later session can remove it. The rule name follows the project's lint
+config (`@typescript-eslint/no-explicit-any` where it is spelled that way).
+
+**Framework libraries and reusable modules put flexibility first.** In nest-server, nuxt-extensions and ng-base, and in
+a project module built to be reused and overridden the same way, the consumer's freedom to extend ranks above this
+rule. An `any` at an extension point stays when a narrower type would stop a consumer from extending or overriding it:
+a generic default such as `T = any`, a signature projects override, a `map()` input that accepts any shape. Narrow one
+only where nothing outside the library depends on its looseness. When a test breaks, settle what is right instead of
+reverting by reflex: a test that pinned a wrong or needlessly loose assumption is adjusted, one that shows a real
+consumer need keeps the code flexible. These libraries do not lint `no-explicit-any`, so their `any` needs no
+suppression comment. Everywhere else, in ordinary project code, `any` stays almost never.
+
+Measured on 2026-12-12 over 61 local lenne.Tech repositories, outside the vendored cores and generated files: about
+9,500 explicit `any` in tests, 3,200 in backend and 1,500 in frontend code. The most common forms were casts to reach a
+field the model does not declare, `Record<string, any>` for dynamic data, untyped `testHelper` results with the
+untyped callbacks they cause, and `catch (error: any)`. Almost every one had a type at hand.
+
+## Suppression comments are the last resort too
+
+`eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck` silence a check instead of
+satisfying it. Measured on 2026-12-12 in the same repositories: about 510 of them outside the vendored cores, 87 %
+without a reason. The rules silenced most were `require()` imports (161), `no-console` (104) and `no-explicit-any` (52),
+and each of those has a fix that needs no comment: an `import`, Nest's `Logger`, the type.
+
+- **Fix the cause first.** A suppression is right only where the cause lies outside the project and a fix costs more
+  than the code it guards: a library's missing or wrong types, a control character a regex matches on purpose.
+- **The narrowest form:** `-next-line` with the one rule named, never a file-wide or rule-less disable, never
+  `@ts-nocheck`.
+- **`@ts-expect-error`, not `@ts-ignore`:** it fails once the error is gone, so the comment cannot outlive its reason.
+- **The reason on the same line:** `// oxlint-disable-next-line no-control-regex -- strips terminal escape codes`,
+  `// @ts-expect-error -- undici's dispatcher option is missing from the fetch types`.
+- **Never to turn a red `check` green.** In the check loop a suppression is no fix (`running-check-script`, Step 6).
+
 ## Options Object Pattern for Optional Parameters
 
 **Always use an options object for optional parameters instead of positional parameters:**

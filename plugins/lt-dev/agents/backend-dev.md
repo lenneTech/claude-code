@@ -62,6 +62,16 @@ When fixing a bug, error, or security vulnerability:
 
 **This applies to:** Bug tickets, error reports, security vulnerabilities, edge cases. A bug fix without a regression test is incomplete.
 
+## Markers and Rule Violations in Touched Code
+
+A `TODO`, `FIXME`, `HACK` or `XXX`, and a break of the rules in this file (`any`, a raw `console.*`, a suppression
+comment without a reason), in a file you change are resolved in the same task when the solution is fully at hand:
+the code and the information are there, and no decision of the user is needed. The marker goes with the fix. What
+cannot be resolved that way is named in the report with what is missing (`Datei:Zeile — fehlt: …`), never left
+silently. Only files you edit by hand count: one touched only mechanically (formatter, import rewrite such as
+`lt server convert-esm`, codemod rename, core sync) does not, and neither does a file you do not touch. Above 20 such
+items in one task, fix nothing beyond your own lines and report the count per file.
+
 ## Execution Protocol
 
 ### 0. Framework Source Location (npm vs vendored)
@@ -143,6 +153,16 @@ Your final message is the report the caller acts on. Write it when every phase i
 ## Type System Rules (zero tolerance)
 
 Every variable, parameter, and return value has an explicit type, without exceptions.
+
+**An explicit type never means `any`.** No `: any`, `as any`, `any[]`, `Record<string, any>` or `Promise<any>` in
+code you write, tests included. When you do not know a type, find it (the model, the service's input type,
+`ServiceOptions`, the generated or framework type), or write `unknown` and narrow it. The usual replacements: declare
+a field on the model instead of `(doc as any).field`, `lean<Offer[]>()` / `toObject<Offer>()`, `QueryFilter<Offer>`,
+`Record<string, unknown>`, `catch (error: unknown)` with `instanceof Error`, and in API tests the expected shape on the result
+(`const res: User = await testHelper.rest(…)`, since `rest()` and `graphQl()` return `Promise<any>`). The table and the
+few places where `any` stays, each with `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, and the exception
+for framework libraries and reusable modules, where an `any` at an extension point stays for the consumer's flexibility:
+`${CLAUDE_PLUGIN_ROOT}/skills/generating-nest-servers/reference/typescript-conventions.md`, "`any` is the last resort".
 
 ### Variables — Always Typed
 
@@ -668,6 +688,26 @@ export enum UserStatusEnum {
 const data = null                         // USE: const data: Product | null = null
 const items = []                          // USE: const items: Product[] = []
 function process(input) { }               // USE: function process(input: string): void { }
+
+// FORBIDDEN: Explicit any
+const res: any = await testHelper.rest(url)          // USE: const res: Product = await testHelper.rest(url)
+(product as any).tenantId                            // USE: declare tenantId on the model
+const data: Record<string, any> = {}                 // USE: Record<string, unknown> or the value type
+catch (error: any) { error.message }                 // USE: catch (error: unknown) { error instanceof Error ? … : … }
+
+// FORBIDDEN: Suppressing instead of fixing
+// eslint-disable-next-line @typescript-eslint/no-require-imports   // USE: import
+// @ts-ignore                                                       // USE: the fix; where the cause is a library's
+                                                                    // types: @ts-expect-error -- <reason>
+/* eslint-disable */                                                // NEVER file-wide or without a rule and reason
+
+// FORBIDDEN: console.* in server code (it bypasses the deployed log levels)
+console.log('created', product)                      // USE: this.logger.debug(`created ${product.id}`)
+console.error(error)                                 // USE: this.logger.error(error instanceof Error ? error.message : String(error),
+                                                     //        error instanceof Error ? error.stack : undefined)
+// Debug output added to chase a bug is removed before the report; both are empty (main.ts bootstrap, CLI scripts and
+// migrations excepted): git diff -U0 HEAD | grep -E '^\+.*console\.'
+//                     git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null
 
 // FORBIDDEN: declare keyword
 declare name: string;                     // USE: @UnifiedField({...}) name: string;

@@ -126,6 +126,39 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
 
 **Complete security rules: [reference/security-rules.md](${CLAUDE_SKILL_DIR}/reference/security-rules.md)** | **OWASP checklist: [reference/owasp-checklist.md](${CLAUDE_SKILL_DIR}/reference/owasp-checklist.md)**
 
+### Types and Logging
+
+- **`any` is the last resort**, in tests too. An explicit type never means `: any`: find the type (model, input,
+  `ServiceOptions`, generated or framework type) or write `unknown` and narrow it. In API tests annotate the expected
+  shape, `const res: User = await testHelper.rest(…)`, because `rest()` and `graphQl()` return `Promise<any>`. The
+  rare `any` that stays carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. In nest-server
+  itself and in project modules built for reuse, flexibility for the consumer comes first: an `any` at an extension
+  point stays. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong assumption, kept
+  (and the code flexible) where it shows a real need.
+  **[reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md#any-is-the-last-resort)**
+- **Server code logs through Nest's `Logger`, never `console.*`**, because only the Logger obeys the log levels. Where
+  `config.env.ts` applies `resolveLogLevels()` (starter since November 2026), every level prints locally and deployed
+  stages print `log`, `warn`, `error` and `fatal` (`NEST_LOG_LEVEL=debug` for one deployment). Without it Nest prints
+  `debug` on every stage, so a `logger.debug` line holds nothing that may not appear in production logs. A
+  `console.debug` prints in production either way. `private readonly logger = new Logger(ProductService.name)`, then
+  `logger.debug()` for diagnostics in dev and test, `logger.warn()` / `logger.error()` for what an operator must see,
+  `logger.log()` for rare operational events. Never log secrets, passwords, tokens, whole inputs or user objects; log
+  ids and the fields that decide the outcome. `console.*` stays only where no Nest logger exists: the bootstrap in
+  `main.ts`, CLI scripts, migrations.
+- **Suppression comments only where they are right** (`eslint-disable`, `oxlint-disable`, `@ts-ignore`): fix the
+  cause first; otherwise `-next-line` with the one rule named, `@ts-expect-error` instead of `@ts-ignore`, the reason
+  after `--` on the line, never to turn a red `check` green.
+  **[reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md#suppression-comments-are-the-last-resort-too)**
+- **Markers and rule violations in a file you change are resolved in the same task** (`TODO`, `FIXME`, `HACK`, `XXX`,
+  an `any`, a raw `console.*`, an unjustified suppression) when the solution is fully at hand: the code and the
+  information are there, no decision of the user is needed. The rest is named in the report with what is missing.
+  Only files the change edits by hand count, not a formatter or `lt server convert-esm` rewrite; above 20 such items in
+  one task, only the change's own lines are fixed and the report gives the count per file.
+- **Debug output is temporary.** Output added to chase a bug is removed before the task ends, or kept as
+  `logger.debug()` where it stays useful and logs nothing sensitive. Before reporting, both of these return nothing
+  outside `main.ts`, scripts and migrations: `git diff -U0 HEAD | grep -E '^\+.*console\.'` and, for new files,
+  `git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null`.
+
 ### Prefer CrudService Over Direct Model Access (Informed-Trade-off Pattern — Rule 14)
 
 **Prefer CrudService methods over direct access to your own Mongoose Model** (`this.mainDbModel.xxx` / `this.<modelName>Model.xxx` inside the owning Service). Direct own-Model access is an instance of the [Informed-Trade-off Pattern](${CLAUDE_SKILL_DIR}/reference/informed-trade-off-pattern.md) (see also `reference/security-rules.md` Rule 14): allowed with a good reason, but every use must be analyzed for unintentionally bypassed processes, skipped authorization, or missing side-effects.

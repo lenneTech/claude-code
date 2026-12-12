@@ -291,7 +291,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Return generic error to client
     response.status(status).json({
       statusCode: status,
-      message: status >= 500 ? 'Internal server error' : (exception as any).message,
+      message: status >= 500 || !(exception instanceof Error) ? 'Internal server error' : exception.message,
       timestamp: new Date().toISOString()
     });
   }

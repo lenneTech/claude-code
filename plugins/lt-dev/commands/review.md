@@ -415,7 +415,7 @@ again.
 
 ### Small-Diff Optimization
 
-If the diff is small (**< 20 changed lines AND <= 2 changed files**), skip Phases 2-5 and spawn the single-pass `code-reviewer` agent instead. Phase 2 step 7 (Architecture Decisions) still runs here, in this command: a two-line diff can contradict an ADR as well as a large one, and its result goes to the report and Phase 6 outside the bar.
+If the diff is small (**< 20 changed lines AND <= 2 changed files**), skip Phases 2-5 and spawn the single-pass `code-reviewer` agent instead. Phase 2 step 7 (Architecture Decisions) still runs here, in this command: a two-line diff can contradict an ADR as well as a large one, and its result goes to the report and Phase 6 outside the bar. So does step 6 (Cleanup Check): a two-line diff is exactly where a stray `console.*` or `any` slips through.
 
 ```
 Agent tool with subagent_type "lt-dev:code-reviewer":
@@ -497,13 +497,36 @@ finding.
    (4xx/5xx for API, user-facing messages for UI), null guards, graceful degradation. Same rule —
    name the failure that reaches a user, or drop it.
 
-6. **Cleanup Check:**
+6. **Cleanup Check:** what the diff added and leaves behind.
    ```bash
-   grep -rn "TODO\|FIXME\|HACK\|XXX\|console\.log\|debugger" $(git diff <base-branch>...HEAD --name-only) 2>/dev/null
+   git diff -U0 <base-branch>...HEAD | grep -nE '^\+.*(TODO|FIXME|HACK|XXX|console\.|debugger|:\s*any\b|\bas any\b|any\[\]|<any>|eslint-disable|oxlint-disable|@ts-ignore|@ts-nocheck|@ts-expect-error)'
    ```
    A `console.log` or `debugger` **added by this diff** is a High finding (it ships noise or a
-   breakpoint to production). A pre-existing one, or a `TODO` that documents a known limitation,
-   is not a finding — it fails Gate 3.
+   breakpoint to production). So is any other `console.*` the diff adds to server code: server
+   code logs through Nest's `Logger`, the only path the deployed log levels filter, so a
+   `console.debug` there prints in production too. Not findings: `console.error` / `console.warn`
+   for a real failure in app code, the bootstrap in `main.ts`, CLI scripts, migrations, tests.
+   In a framework library (nest-server, nuxt-extensions, ng-base) and in a project module built for
+   reuse, an `any` at an extension point is intended flexibility and is left alone. Elsewhere:
+   an `any` the diff adds without its narrow suppression and reason
+   (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`) is no finding under the bar either, and
+   still does not stay: Phase 6 replaces it with the type (`generating-nest-servers` →
+   `reference/typescript-conventions.md`, `developing-lt-frontend` → `reference/typescript.md`,
+   "`any` is the last resort"), and the Check-Pipeline line counts it (`any ersetzt N`). The same
+   holds for a suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`,
+   `@ts-nocheck`): Phase 6 fixes its cause and removes it, or, where the cause lies outside the
+   project, narrows it to `-next-line` with one rule, `@ts-expect-error` and the reason after `--`
+   ("Suppression comments are the last resort too" in the same file).
+   **Markers and rule violations already in the touched files** do not stay either, though they
+   fail Gate 3 as findings: a `TODO`, `FIXME`, `HACK` or `XXX`, and a `console.*`, `any` or
+   suppression that breaks the rules above, in a file this diff changes
+   (`grep -nE 'TODO|FIXME|HACK|XXX' <changed files>`). Phase 6 resolves each one whose solution is
+   fully at hand: the code and the information are there, and no decision of the user is needed.
+   The rest go into the closing block with what is missing. Only the files the change edits by hand
+   count: a file touched only mechanically (a formatter run, an import rewrite such as
+   `lt server convert-esm`, a codemod rename, a core sync) does not, and neither do files the diff
+   does not touch. Above 20 such items in one review, nothing beyond the diff's own added lines is
+   fixed, and the closing block gives the count per file instead.
 
 7. **Architecture Decisions:** in a repository with an ADR log
    (`node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs" list --active`), run the
@@ -1021,8 +1044,8 @@ omitted: a reader can only trust a short report when they know where it did not 
 
 ### Check-Pipeline
 
-`audit N · format N · lint N · test N/N · build ok · check ok` — plus any unresolved blocker,
-verbatim from Phase 1.5.
+`audit N · format N · lint N · test N/N · build ok · check ok · any ersetzt N` — plus any unresolved
+blocker, verbatim from Phase 1.5.
 
 ### Herkunft
 
@@ -1078,6 +1101,13 @@ regression test: re-run the script (it reads the version from the registry), and
 build the runner stage and `docker run --rm --entrypoint node <image> -p process.version`. A finding
 on another long-lived branch is fixed here only on the reviewed branch; for that branch, step 3 asks.
 
+**Every `any` Phase 2 step 6 listed** gets its type in the same pass: the model field, the input or generated type,
+`unknown` with narrowing, `Record<string, unknown>`, or in an API test the expected shape on the `testHelper` result.
+One that truly cannot be typed keeps the narrow suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. A suppression comment it listed gets its cause fixed, or
+the narrow form with its reason. A marker (`TODO`, `FIXME`, `HACK`, `XXX`) or rule violation it found in a touched
+file is resolved the same way when its solution is fully at hand, and the marker goes with it. On another session's
+unfinished code the step 3 rule applies.
+
 **2. Re-run the check script** after all fixes, per the `running-check-script` skill. Fixes that
 break the build are worse than the findings they addressed. Iterate until green.
 
@@ -1129,6 +1159,7 @@ applies, and in practice a review should file zero.
 - Behoben: N Findings (C1, C2, H1 …), M Dateien geändert
 - Regressionstests ergänzt: N
 - Check nach den Fixes: gruen / <blocker>
+- Marker und Regelverstöße in berührten Dateien: N erledigt; offen: <Datei:Zeile — was zur Lösung fehlt, über 20 als Anzahl pro Datei, oder "keine">
 - Zurückgegeben an andere Sessions: <Finding-IDs + Autor, oder "keine">
 - Tickets angelegt: <Ticket-IDs, oder "keine">
 - Nächster Schritt: <Browser-Walk / MR erstellen / `/lt-dev:check`>

@@ -248,7 +248,7 @@ expect(res.message).toContain('not found');
 **Translation-endpoint tests (REAL PATTERN from a customer project's `tests/common.e2e-spec.ts`):**
 ```typescript
 it('get error translations in German', async () => {
-  const res: any = await testHelper.rest('/i18n/errors/de');
+  const res: { errors: Record<string, string> } = await testHelper.rest('/i18n/errors/de');
   expect(res).toHaveProperty('errors');
   // Core LTNS_* codes must be present in every project
   expect(res.errors.LTNS_0001).toBe('Benutzer wurde nicht gefunden.');
@@ -348,6 +348,7 @@ Validate backend tests use the API layer:
 - [ ] **MCP over HTTP** — MCP tests call `/ai/mcp` with a real token (`supertest` for the SSE answers), never `CoreAiMcpService` or a tool's `execute()` directly
 - [ ] **HTTP status codes** asserted on every API call
 - [ ] **Response structure** validated (not just status)
+- [ ] **Results typed** — `const res: User = await testHelper.rest(…)`, never `res: any` (`rest()` and `graphQl()` return `Promise<any>`, so an untyped result turns every callback after it into `any`); no `console.*` left from debugging
 - [ ] **Authentication headers** included where required
 - [ ] **No direct database access** in tests — always through API
 

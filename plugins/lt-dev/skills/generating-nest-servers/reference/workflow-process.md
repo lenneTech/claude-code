@@ -862,8 +862,8 @@ describe('Product Module E2E', () => {
   let otherUserToken: string;
   let adminToken: string;
   let createdProductId: string;
-  let userAuth: any;
-  let creatorAuth: any;
+  let userAuth: { token: string; user: { id: string } };
+  let creatorAuth: { token: string; user: { id: string } };
 
   beforeAll(async () => {
     testHelper = new TestHelper(app);

@@ -673,7 +673,9 @@ pnpm run lint
 ```
 
 - [ ] Zero lint errors
-- [ ] No `console.log` / `debugger` statements
+- [ ] No `console.*` in server code (Nest's `Logger` instead, the only path the deployed log levels filter; `main.ts` bootstrap, CLI scripts and migrations excepted) and no leftover debug output; no `debugger`
+- [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-nocheck`) unless the cause lies outside the project, and then only `-next-line` with one rule, `@ts-expect-error` and the reason after `--`
+- [ ] No `any` the diff adds without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (`: any`, `as any`, `any[]`, `Record<string, any>`, `Promise<any>`, tests included) (in a framework library or a module built for reuse, an `any` at an extension point stays); the replacement per `generating-nest-servers/reference/typescript-conventions.md`, "`any` is the last resort"
 - [ ] **No auth link or token logged on a deployed stage** (Critical). Any `console.*` or logger call, at any level (error paths included: deployed stages print `log`, `warn`, `error` and `fatal`), with a verification, reset or magic link, a session or access token, or a one-time code needs a gate on both the config env and the raw `NODE_ENV`: `isLocalEnv(env) && (process.env.NODE_ENV === undefined || isLocalEnv(process.env.NODE_ENV))`, `isLocalEnv` from `@lenne.tech/nest-server`. The config env alone is not enough: a `NODE_ENV` without a block in `src/config.env.ts`, and an empty one, resolves to the `local` block, whose `env` then claims `local` on a deployed stage. A falsy check (`!process.env.NODE_ENV`) lets the empty value through
 - [ ] No commented-out code
 - [ ] Consistent indentation

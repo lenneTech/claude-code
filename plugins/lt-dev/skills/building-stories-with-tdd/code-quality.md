@@ -175,7 +175,7 @@ async findProducts(filters: {
   supplierId?: string;
   priceRange?: { min: number; max: number };
 }) {
-  const where: any = {};
+  const where: FindOptionsWhere<Product> = {};
 
   if (filters.category) {
     where.category = filters.category;

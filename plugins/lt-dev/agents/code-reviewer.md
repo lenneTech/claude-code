@@ -190,7 +190,7 @@ grep -rn "eval(\|innerHTML\|v-html\|dangerouslySetInnerHTML" $(git diff <base>..
 - [ ] No blind `serviceOptions` passthrough
 - [ ] Properties alphabetical in Models/Inputs
 - [ ] `@UnifiedField({ description: '...' })` on every property
-- [ ] No implicit `any`, typed returns
+- [ ] No implicit `any`, no explicit `any` without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, typed returns
 - [ ] **Informed-Trade-off Pattern — foreign `@InjectModel`** (see `generating-nest-servers` skill → `reference/informed-trade-off-pattern.md` and `security-rules.md` Rule 12): if the service injects a Model that does NOT belong to it (not the `super({ mainDbModel })` one), verify a code comment states the reason AND the corresponding Service's security measures (`securityCheck`, `@Restricted`/`@Roles`, ownership, field filtering, hooks, events) are either safely skippable in this context or manually replicated. Finding if missing.
 - [ ] **Informed-Trade-off Pattern — plain-object responses** (see `reference/informed-trade-off-pattern.md` and `security-rules.md` Rule 13): if a controller/service returns `.lean()`, `toObject()`, spread `{ ...doc }`, raw `aggregate()`, or native-driver results to a user, verify a code comment states the reason AND either hydration back to Model instances is performed OR the Model's `securityCheck` logic is manually replicated. Severity depends on whether the Model has non-trivial overridden `securityCheck`.
 - [ ] **Informed-Trade-off Pattern — direct own-Model access** (see `reference/informed-trade-off-pattern.md` and `security-rules.md` Rule 14): for every `this.mainDbModel.xxx` / `this.<modelName>Model.xxx` call inside a Service that owns the Model, verify a code comment states the reason AND the 4-question analysis is documented (authorization via `super.update` follow-up or manual filter? input sanitation? side-effects re-emitted? consistency?). Silent bypass of field-level `@Restricted` on user-facing response = High. Missing side-effect consumed downstream = Medium. Undocumented access with `securityCheck` still running via interceptor = Low.
@@ -272,7 +272,9 @@ pnpm run lint 2>/dev/null || npm run lint 2>/dev/null || yarn run lint 2>/dev/nu
 ```
 
 - [ ] Zero lint errors
-- [ ] No `console.log` / `debugger` statements
+- [ ] No `console.log` / `debugger` statements; no other `console.*` in server code (Nest's `Logger` instead; `main.ts` bootstrap, CLI scripts and migrations excepted)
+- [ ] No `any` the diff adds without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, tests included (in a framework library or a module built for reuse, an `any` at an extension point stays)
+- [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`) unless the cause lies outside the project: then `-next-line`, one rule, `@ts-expect-error`, the reason after `--`
 - [ ] No commented-out code
 
 ### Phase 8: Deprecation Scan (informed trade-off, non-blocking by default)

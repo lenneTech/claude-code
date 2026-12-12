@@ -145,6 +145,8 @@ Validate explicit typing on ALL changed files:
 - [ ] Emits use typed tuple syntax: `defineEmits<{ event: [payload: Type] }>()`
 - [ ] Route params are typed: `computed<string>(() => route.params.id as string)`
 - [ ] No implicit `any` anywhere — variables, params, returns, generics
+- [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`) unless the cause lies outside the project: then `-next-line`, one rule, `@ts-expect-error`, the reason after `--`; `vue/no-v-html` only over sanitized content
+- [ ] No explicit `any` the diff adds (`: any`, `as any`, `ref<any>`, `Record<string, any>`) (in a framework library or a module built for reuse, an `any` at an extension point stays) without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; the replacement per `developing-lt-frontend/reference/typescript.md`, "`any` is the last resort"
 - [ ] DTOs imported from `~/api-client/types.gen.ts` — no manual interfaces for backend types
 - [ ] Options object pattern for optional parameters (no positional optionals)
 

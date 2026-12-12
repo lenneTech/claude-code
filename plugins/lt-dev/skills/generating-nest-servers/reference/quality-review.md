@@ -717,29 +717,29 @@ pnpm run test:e2e
 
 ### Debugging Failed Tests - Important Guidelines
 
-**When tests fail, use systematic debugging with console.log statements:**
+**When tests fail, trace the request with temporary `logger.debug()` calls.** Nest's `Logger` prints every level in
+the local and test runs; on deployed stages it drops `debug` only where `config.env.ts` applies `resolveLogLevels()`,
+while a `console.*` call prints everywhere. Log ids and the fields that decide the outcome, never whole inputs (a
+sign-up input carries the password), user objects or tokens.
 
-1. **Add debug messages in Controllers/Resolvers**:
+1. **Add debug messages in Controllers/Resolvers** (`private readonly logger = new Logger(ProductController.name)`):
    ```typescript
-   // In controller/resolver - BEFORE service call
-   console.log('🔵 [Controller] createProduct - Input:', input);
-   console.log('🔵 [Controller] createProduct - User:', serviceOptions?.user);
+   // BEFORE the service call
+   this.logger.debug(`createProduct fields=${Object.keys(input ?? {}).join(',')} user=${serviceOptions?.currentUser?.id}`);
 
    const result = await this.productService.create(input, serviceOptions);
 
-   // AFTER service call
-   console.log('🔵 [Controller] createProduct - Result:', result);
+   // AFTER the service call
+   this.logger.debug(`createProduct result=${result?.id ?? 'undefined'}`);
    ```
 
-2. **Add debug messages in Services**:
+2. **Add debug messages in Services** (`private readonly logger = new Logger(ProductService.name)`):
    ```typescript
-   // In service method
-   console.log(' [Service] create - Input:', input);
-   console.log(' [Service] create - ServiceOptions:', serviceOptions);
+   this.logger.debug(`create user=${serviceOptions?.currentUser?.id} roles=${serviceOptions?.roles}`);
 
    const created = await super.create(input, serviceOptions);
 
-   console.log(' [Service] create - Created:', created);
+   this.logger.debug(`created id=${created?.id} createdBy=${created?.createdBy}`);
    ```
 
 3. **Understand the permissions system**:
@@ -787,13 +787,15 @@ pnpm run test:e2e
    | Empty result despite data existing | `securityCheck()` returns undefined for this user | Decide whether this user should see the object: if yes, fix the test data (e.g. make the user the creator); change `securityCheck()` only with developer approval ([Rule 3](security-rules.md#rule-3-adapt-tests-to-security-not-vice-versa)) |
    | Service throws permission error | `serviceOptions.roles` check fails | Pass correct roles in serviceOptions |
 
-7. **Remove debug messages after fixing**:
+7. **Remove the debug messages after fixing**, or keep one as `logger.debug()` where it stays useful for the next
+   person and logs nothing sensitive. Nothing of it may reach the report as `console.*`:
    ```bash
-   # After tests pass, remove all console.log statements
-   # Search for debug patterns
-   grep -r "console.log" src/server/modules/your-module/
-
-   # Remove them manually or with sed
+   # Every console call this change added, new files included; empty outside main.ts, CLI scripts and migrations
+   git diff -U0 HEAD | grep -E '^\+.*console\.'
+   git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null
+   # The temporary logger.debug calls, to decide which of them stay
+   git diff -U0 HEAD | grep -E '^\+.*logger\.debug'
+   git ls-files --others --exclude-standard | xargs grep -n 'logger\.debug' /dev/null
    # Then verify tests still pass
    pnpm run test:e2e
    ```
@@ -802,34 +804,34 @@ pnpm run test:e2e
 ```typescript
 // 1. Test fails - add debugging
 @Mutation(() => Product)
-async createProduct(@Args('input') input: ProductCreateInput, @GraphQLServiceOptions() opts) {
-  console.log('🔵 START createProduct', { input, user: opts?.user?.email });
+async createProduct(@Args('input') input: ProductCreateInput, @GraphQLServiceOptions() opts: ServiceOptions): Promise<Product> {
+  this.logger.debug(`START createProduct user=${opts?.currentUser?.id}`);
 
   const result = await this.productService.create(input, opts);
 
-  console.log('🔵 END createProduct', { result: result?.id });
+  this.logger.debug(`END createProduct result=${result?.id ?? 'undefined'}`);
   return result;
 }
 
 // In service
-async create(input: ProductCreateInput, serviceOptions?: ServiceOptions) {
-  console.log(' Service create', { input, user: serviceOptions?.user?.email });
+async create(input: ProductCreateInput, serviceOptions?: ServiceOptions): Promise<Product> {
+  this.logger.debug(`create user=${serviceOptions?.currentUser?.id}`);
 
   const created = await super.create(input, serviceOptions);
 
-  console.log(' Service created', { id: created?.id, createdBy: created?.createdBy });
+  this.logger.debug(`created id=${created?.id} createdBy=${created?.createdBy}`);
   return created;
 }
 
 // 2. Run test - observe output:
-// 🔵 START createProduct { input: {...}, user: 'test@test.com' }
-//  Service create { input: {...}, user: 'test@test.com' }
-//  Service created { id: '123', createdBy: '456' }
-// 🔵 END createProduct { result: undefined }  ← AHA! Result is undefined!
+// [ProductResolver] START createProduct user=456
+// [ProductService] create user=456
+// [ProductService] created id=123 createdBy=456
+// [ProductResolver] END createProduct result=undefined   <- the result is undefined
 
 // 3. Check model securityCheck() - likely returns undefined for non-creator (user.id !== object.createdBy)
 // 4. Fix: test as a user securityCheck() admits (e.g. the creator), not as Admin; change securityCheck() only with developer approval (security-rules.md Rules 1 and 3)
-// 5. Test passes -> Remove console.log statements
+// 5. Test passes -> remove the debug calls (or keep one as logger.debug where it helps), git diff shows no console.*
 // 6. Verify tests still pass
 ```
 

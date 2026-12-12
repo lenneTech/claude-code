@@ -113,6 +113,14 @@ If a project's `check` exits non-zero:
    - **(a) GREEN** — `check` exits 0 → done for this project
    - **(b) STALLED** — a full iteration produced no net reduction in error count
 5. **No hard iteration cap.** As long as each iteration strictly reduces the error count, keep going. The goal is true green.
+6. **Two warnings count as errors in the files this change edits by hand:** `no-console` and `no-explicit-any`
+   (`@typescript-eslint/no-explicit-any`). A project whose `lint` runs without `--deny-warnings` only warns on them, so
+   `check` stays green while a debug `console.log` or an `any` ships. A file touched only mechanically (formatter,
+   `lt server convert-esm`, codemod rename, core sync) does not count, and above 20 such warnings in one run only the
+   change's own lines are fixed and the report gives the count per file. Fix them in those files the way `generating-nest-servers` and
+   `developing-lt-frontend` describe: Nest's `Logger` or `consola`, the real type or `unknown`. An `any` this loop
+   cannot type is reported as a blocker with file and line; the narrow suppression with its reason (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`)
+   is the developer's call, never the loop's (Step 6). The same warnings in untouched files stay.
 
 **One narrow exception, and it is about collision rather than scope.** Point 2 stands: a pre-existing error gets fixed, because a red `check` blocks the next person regardless of who wrote it. What point 2 does not cover is an error inside *uncommitted work another live session is mid-slice on* — reshaping that is not a scope question, it is two sessions editing one file, and the peer returns to a rewritten refactor having lost more time than the fix saved. Where the tree is dirty and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh"` attributes the failing path to a live peer: fix it if it is trivial and self-contained (a missing import, a format violation, a stray `console.log`), and otherwise report it as a blocker naming the author, plus one `SOLVED` carrying the diagnosis so they can fix their own work in one step. Nobody live, or nothing attributable: point 2 applies unchanged.
 
@@ -244,6 +252,8 @@ Never use any of the following to silence errors:
 - Adding `oxlint-disable` directives to suppress real findings
 
 The ONLY permitted "non-fix" is an upstream dependency vulnerability where the escalation ladder has been fully exhausted. Everything else must be fixed at the root.
+
+This loop never adds a suppression. One that is already there in the narrow form `generating-nest-servers` → `reference/typescript-conventions.md` ("Suppression comments are the last resort too") allows, for a cause outside the project with its reason on the line, is not a bypass and stays.
 
 ### Step 6.5 — server-start step failures (Nitro/Nest port hazards)
 
