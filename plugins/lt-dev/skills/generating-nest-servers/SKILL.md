@@ -132,8 +132,8 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
   `ServiceOptions`, generated or framework type) or write `unknown` and narrow it. In API tests annotate the expected
   shape, `const res: User = await testHelper.rest(…)`, because `rest()` and `graphQl()` return `Promise<any>`. The
   rare `any` that stays carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. In nest-server
-  itself and in project modules built for reuse, flexibility for the consumer comes first: an `any` at an extension
-  point stays. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong assumption, kept
+  itself and in project modules built for reuse, an `any` stays only at an extension point projects foreseeably fill
+  with shapes of their own (a generic with a constraint is often the better tool); everything else is typed. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong assumption, kept
   (and the code flexible) where it shows a real need.
   **[reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md#any-is-the-last-resort)**
 - **Server code logs through Nest's `Logger`, never `console.*`**, because only the Logger obeys the log levels. Where

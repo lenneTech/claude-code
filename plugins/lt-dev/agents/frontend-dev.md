@@ -137,7 +137,7 @@ framework export), or write `unknown` and narrow it: a generic component instead
 type for form values, `Record<string, unknown>`, `catch (error)` with `instanceof Error`, `MouseEvent` and friends for
 DOM events, a `declare global` for window properties. The table and the few places where `any` stays, each with
 `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, and the exception for framework libraries and reusable
-composables, where an `any` at an extension point stays for the consumer's flexibility: `${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/typescript.md`,
+composables, where an `any` stays only at an extension point consumers foreseeably fill with shapes of their own: `${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/typescript.md`,
 "`any` is the last resort".
 
 ### Type Priority

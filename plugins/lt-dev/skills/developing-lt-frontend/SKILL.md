@@ -147,7 +147,7 @@ nuxt.config.ts
 | Code/Comments | English |
 | Styling | TailwindCSS only, no `<style>` |
 | Colors | Semantic only (`primary`, `error`, `success`) |
-| Types | Explicit, no `any` (explicit or implicit; the rare exception carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; in reusable composables an `any` at an extension point stays), see [reference/typescript.md](${CLAUDE_SKILL_DIR}/reference/typescript.md#any-is-the-last-resort) |
+| Types | Explicit, no `any` (explicit or implicit; the rare exception carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; in reusable composables only at an extension point consumers foreseeably fill with their own shapes), see [reference/typescript.md](${CLAUDE_SKILL_DIR}/reference/typescript.md#any-is-the-last-resort) |
 | Suppressions | `eslint-disable` / `oxlint-disable` / `@ts-ignore` only where the cause lies outside the project: `-next-line` with one rule, `@ts-expect-error`, the reason after `--` |
 | Markers | `TODO` / `FIXME` / `HACK` and rule violations in a file you change are resolved in the same task when the solution is fully at hand; the rest is named in the report with what is missing |
 | Logging | `consola.withTag()`, never raw `console.*`; `debug` for development diagnostics, `warn` / `error` for real failures; debug output added to chase a bug is removed before the task ends |

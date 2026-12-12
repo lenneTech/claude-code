@@ -33,11 +33,13 @@ suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit
 `--deny-warnings`, a reviewer can judge it and a later session can remove it. The rule name follows the project's lint
 config (`@typescript-eslint/no-explicit-any` where it is spelled that way).
 
-**Framework libraries and reusable modules put flexibility first.** In nest-server, nuxt-extensions and ng-base, and in
-a project module built to be reused and overridden the same way, the consumer's freedom to extend ranks above this
-rule. An `any` at an extension point stays when a narrower type would stop a consumer from extending or overriding it:
-a generic default such as `T = any`, a signature projects override, a `map()` input that accepts any shape. Narrow one
-only where nothing outside the library depends on its looseness. When a test breaks, settle what is right instead of
+**Framework libraries and reusable modules: flexibility where it is needed, not everywhere.** In nest-server,
+nuxt-extensions and ng-base, and in a project module built to be reused and overridden the same way, the consumer's
+freedom to extend can rank above this rule, but only where it is sensible and right: an `any` stays at an extension
+point that projects foreseeably fill with shapes of their own, such as a signature they override or a `map()` input of
+a model they extend. A generic with a constraint (`T extends CoreModel = CoreModel`) or `unknown` often keeps that
+freedom and the types, and then beats `any`. Where no project foreseeably needs another shape, the type is written like
+anywhere else; flexibility nobody uses only hides errors. When a test breaks, settle what is right instead of
 reverting by reflex: a test that pinned a wrong or needlessly loose assumption is adjusted, one that shows a real
 consumer need keeps the code flexible. These libraries do not lint `no-explicit-any`, so their `any` needs no
 suppression comment. Everywhere else, in ordinary project code, `any` stays almost never.

@@ -41,12 +41,14 @@ What to write instead:
 
 **Where `any` stays:** the vendored framework core (`app/core/`) and generated files, which are not edited here; a
 third-party API whose types are missing or wrong, where a correct type costs more than the code it guards. Each one
-carries the narrow suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (the rule name as the
-project's lint config spells it, e.g. `@typescript-eslint/no-explicit-any`), so lint stays green under
-`--deny-warnings`, a reviewer can judge it and a later session can remove it. In nuxt-extensions and ng-base, and in a
-project composable or component built for reuse, flexibility for the consumer comes first: an `any` at an extension
-point stays. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong or needlessly loose
-assumption, kept (and the code flexible) where it shows a real need.
+carries the narrow suppression with its reason,
+`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (the rule name as the project's lint config
+spells it, e.g. `@typescript-eslint/no-explicit-any`), so lint stays green under `--deny-warnings`, a reviewer can
+judge it and a later session can remove it. In nuxt-extensions and ng-base, and in a project composable or component
+built for reuse, an `any` stays only at an extension point consumers foreseeably fill with shapes of their own (a
+generic with a constraint is often the better tool); everything else is typed. A test that breaks on a narrower type
+is checked: adjusted where it pinned a wrong or needlessly loose assumption, kept (and the code flexible) where it
+shows a real need.
 The rules and the measurement behind them, backend included: `generating-nest-servers` →
 `reference/typescript-conventions.md`, "`any` is the last resort".
 

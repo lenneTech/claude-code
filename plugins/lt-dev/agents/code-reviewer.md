@@ -273,7 +273,7 @@ pnpm run lint 2>/dev/null || npm run lint 2>/dev/null || yarn run lint 2>/dev/nu
 
 - [ ] Zero lint errors
 - [ ] No `console.log` / `debugger` statements; no other `console.*` in server code (Nest's `Logger` instead; `main.ts` bootstrap, CLI scripts and migrations excepted)
-- [ ] No `any` the diff adds without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, tests included (in a framework library or a module built for reuse, an `any` at an extension point stays)
+- [ ] No `any` the diff adds without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, tests included (in a framework library or a reusable module, only at an extension point projects foreseeably fill with their own shapes)
 - [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`) unless the cause lies outside the project: then `-next-line`, one rule, `@ts-expect-error`, the reason after `--`
 - [ ] No commented-out code
 

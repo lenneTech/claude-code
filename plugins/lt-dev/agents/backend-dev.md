@@ -161,7 +161,8 @@ a field on the model instead of `(doc as any).field`, `lean<Offer[]>()` / `toObj
 `Record<string, unknown>`, `catch (error: unknown)` with `instanceof Error`, and in API tests the expected shape on the result
 (`const res: User = await testHelper.rest(…)`, since `rest()` and `graphQl()` return `Promise<any>`). The table and the
 few places where `any` stays, each with `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, and the exception
-for framework libraries and reusable modules, where an `any` at an extension point stays for the consumer's flexibility:
+for framework libraries and reusable modules, where an `any` stays only at an extension point projects foreseeably fill
+with shapes of their own:
 `${CLAUDE_PLUGIN_ROOT}/skills/generating-nest-servers/reference/typescript-conventions.md`, "`any` is the last resort".
 
 ### Variables — Always Typed

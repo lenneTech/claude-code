@@ -507,7 +507,8 @@ finding.
    `console.debug` there prints in production too. Not findings: `console.error` / `console.warn`
    for a real failure in app code, the bootstrap in `main.ts`, CLI scripts, migrations, tests.
    In a framework library (nest-server, nuxt-extensions, ng-base) and in a project module built for
-   reuse, an `any` at an extension point is intended flexibility and is left alone. Elsewhere:
+   reuse, an `any` at an extension point projects foreseeably fill with shapes of their own is
+   intended flexibility and is left alone; any other `any` there counts like everywhere else. Elsewhere:
    an `any` the diff adds without its narrow suppression and reason
    (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`) is no finding under the bar either, and
    still does not stay: Phase 6 replaces it with the type (`generating-nest-servers` →
