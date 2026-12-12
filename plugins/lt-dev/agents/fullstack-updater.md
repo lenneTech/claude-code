@@ -364,7 +364,8 @@ plan as the final report.
 
 2. **Apply additional starter changes** not covered by nest-server update:
    - Compare project files against latest nest-server-starter
-   - Update configuration files (tsconfig.json, nest-cli.json, .oxlintrc.json, .oxfmtrc.jsonc)
+   - Update configuration files (tsconfig.json, nest-cli.json, .oxlintrc.json, .oxfmtrc.jsonc); a stricter lint
+     setup follows "Stricter lint rules from the starter" below
    - Add new scripts from starter (package.json scripts section)
    - Update Docker-related files if present
    - Sync environment variable templates (.env.example)
@@ -460,11 +461,38 @@ Skip steps 1-2 below and proceed to step 3 (apply starter changes).
    pnpm run lint
    pnpm run typecheck   # where the project has it: catches an auto-import that is gone
    ```
-   Fix issues until all pass.
+   Fix issues until all pass; a stricter lint setup from the starter follows "Stricter lint rules from the starter"
+   below.
 
 5. **Browser test** if dev server is available:
    - Start dev server, verify no runtime errors
    - Check console for warnings/errors
+
+### Stricter lint rules from the starter
+
+When the starter's `.oxlintrc.json` or lint scripts turn on rules the project did not lint before
+(`no-explicit-any`, `ban-ts-comment`, a narrower `no-console`, `--deny-warnings`), the update would otherwise turn
+every tolerated warning into a failure. Adopt them as a step of its own:
+
+1. Read the starter's own `migration-guides/` (nest-server-starter, nuxt-base-starter, ng-base-starter) for what
+   changed between the current and the target version, besides the library guides.
+2. Before switching, count what the new setup reports in the project: run the project's oxlint with the starter's
+   config over the project's lint paths, and report the count per rule and file in the plan.
+3. Up to 20 hits: fix them in this run, the way `generating-nest-servers` and `developing-lt-frontend` describe
+   (typed `catch` blocks keep every condition, tests keep every assertion), and adopt the setup completely.
+4. More than 20: adopt the rules, but keep the lint scripts without `--deny-warnings`, so the warning-level hits
+   stay visible without turning `check` red. Hits of a rule the starter sets to `error` (the frontend starters'
+   `typescript/ban-ts-comment`) fail lint either way, so they are fixed in this run whatever their count, a
+   `@ts-ignore` becoming `@ts-expect-error -- <reason>` or the fix of its cause; lowering a rule's level is a
+   config downgrade the check loop forbids. The report names the remaining counts and the project's hygiene ticket
+   (or proposes one), which removes them and adds `--deny-warnings` afterwards. A retyping of hundreds of `any` is no
+   part of an update.
+5. Vendored cores (`src/core/`, `app/core/`) and generated files stay excluded, exactly as in the starter's config.
+   Generated modules from an older `lt` CLI can carry `Record<string, any>` and unused imports; they count like any
+   other hit.
+
+The "oxlint 0/0" end state below means: no hit of the rules the project linted before, and either no hit of the new
+ones or the documented count from step 4.
 
 ### Phase 5.5: Toolchain Modernization (BOTH api AND app)
 
@@ -735,7 +763,7 @@ Each of these ends the turn, so the run's directories go first (Run directory cl
 | Frontend updated (unless skipped) | ✅ |
 | Toolchain modernized (vitest+oxlint+oxfmt) on BOTH api AND app | ✅ |
 | All builds pass | ✅ |
-| All linting passes (oxlint 0/0 in both subprojects) | ✅ |
+| All linting passes (oxlint 0/0 in both subprojects, or the documented count of newly adopted rules, "Stricter lint rules from the starter" step 4) | ✅ |
 | All tests pass (no skips, no `it.skip`, no `--passWithNoTests`) | ✅ |
 | `<pm> run check` from monorepo root prints "Successfully ran target check for 2 projects" | ✅ |
 | `src/config.env.spec.ts` (api) covers every unconditional entry of `REQUIRED_DEPLOYED_ENV_VARS` and passes in `<pm> test`, whose output lists it | ✅ |

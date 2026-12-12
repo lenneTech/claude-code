@@ -149,8 +149,8 @@ nuxt.config.ts
 | Colors | Semantic only (`primary`, `error`, `success`) |
 | Types | Explicit, no `any` (explicit or implicit; the rare exception carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; in reusable composables only at an extension point consumers foreseeably fill with their own shapes), see [reference/typescript.md](${CLAUDE_SKILL_DIR}/reference/typescript.md#any-is-the-last-resort) |
 | Suppressions | `eslint-disable` / `oxlint-disable` / `@ts-ignore` only where the cause lies outside the project: `-next-line` with one rule, `@ts-expect-error`, the reason after `--` |
-| Markers | `TODO` / `FIXME` / `HACK` and rule violations in a file you change are resolved in the same task when the solution is fully at hand; the rest is named in the report with what is missing |
-| Logging | `consola.withTag()`, never raw `console.*`; `debug` for development diagnostics, `warn` / `error` for real failures; debug output added to chase a bug is removed before the task ends |
+| Markers | `TODO` / `FIXME` / `HACK` and rule violations in a file you change are resolved in the same task when the solution is fully at hand; a fix that changes behaviour gets a test and is named in the report, one touching permissions, authentication, data deletion or external effects waits for the developer's yes; the vendored core and generated files stay untouched; above 20 such items in one task only your own lines; the rest is named in the report with what is missing |
+| Logging | `console.error` / `console.warn` for real failures (what the template's lint allows); `console.log` / `debug` / `info` added to chase a bug are removed before the task ends; `consola.withTag()` only where the project declares `consola` (pnpm does not resolve Nuxt's copy), and its `debug` prints only once a dev-only plugin raises the level |
 | Backend Types | **Generated only** (`types.gen.ts`) |
 | Composables | `app/composables/use*.ts` |
 | Shared State | `useState()` for SSR-safe state |
@@ -285,7 +285,7 @@ async function onSubmit() {
 - [ ] All API calls via `sdk.gen.ts`, all types from `types.gen.ts`
 - [ ] Logic in composables, modals use `useOverlay`, forms use Valibot
 - [ ] TailwindCSS only, semantic colors only
-- [ ] UI text matches the project's detected language (not assumed German), code/comments English, no `any` without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, no leftover `console.*`
+- [ ] UI text matches the project's detected language (not assumed German), code/comments English, no `any` without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, no leftover `console.log` / `debug` / `info`
 - [ ] Auth uses `useLtAuth()`, protected routes use `middleware: 'auth'`
 - [ ] AI chat uses `useLtAiChat().stop()` for clean abort (not a raw `AbortController.abort()` on a `useLtAi*` stream — the composable does cleanup and treats AbortError as a clean stop)
 - [ ] `LtAiPromptInput` (CRUD for `useLtAiPrompts`) vs `LtAiPromptRunInput` (execution payload for `useLtAi.prompt()` / `.promptStream()`) — never conflate; pre-1.7.0 they collided as one name and TypeScript silently merged them

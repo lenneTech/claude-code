@@ -213,7 +213,10 @@ substitute as appropriate.
 
 1. **Install**: `<pm> add -D oxlint oxfmt`. Pin to the same versions used by `nest-server-starter`.
 
-2. **Create `.oxlintrc.json`** (matches the starter):
+2. **Copy `.oxlintrc.json` from `nest-server-starter`**. The block below shows its shape; the starter's current file
+   wins, including stricter rules it adds (`no-explicit-any`, `ban-ts-comment`, a narrower `no-console`,
+   `--deny-warnings` in the scripts), which a project with many existing hits adopts as `fullstack-updater` describes
+   under "Stricter lint rules from the starter":
    ```jsonc
    {
      "$schema": "./node_modules/oxlint/configuration_schema.json",
@@ -245,7 +248,7 @@ substitute as appropriate.
 3. **Create `.oxlintignore`**: `node_modules`, `dist`, `*.d.ts`, `**/migrate/templates/**`,
    `temp/`, `uploads/`, `scripts/benchmark-fixtures/`.
 
-4. **Update package.json**:
+4. **Update package.json** with the starter's lint, format and check scripts (shape below, flags as in the starter):
    ```jsonc
    {
      "lint": "oxlint --ignore-path .oxlintignore src/ tests/",
@@ -302,8 +305,9 @@ The same migration, with Nuxt-specific deltas:
    `navigateTo`, `useRoute`, `useRouter`, `useState`, `useFetch`, `$fetch`. See nuxt-base-starter
    for the canonical shapes.
 
-4. **`.oxlintrc.json`** (never `oxlint.json` — oxlint does not discover that name) uses
-   `["typescript", "vue", "unicorn", "import"]` plugins (vue is the addition over the API config).
+4. **`.oxlintrc.json`** (never `oxlint.json` — oxlint does not discover that name) is copied from
+   `nuxt-base-starter/nuxt-base-template` with its lint scripts; it uses `["typescript", "vue", "unicorn", "import"]`
+   plugins (vue is the addition over the API config) and its own `no-console` setting, not the API's allow list.
 
 5. **Sync the full dep set to the upstream starter** — both `dependencies` and
    `devDependencies`. The starter's `package.json` is the single source of truth; do not

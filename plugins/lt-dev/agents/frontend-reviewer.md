@@ -145,7 +145,7 @@ Validate explicit typing on ALL changed files:
 - [ ] Emits use typed tuple syntax: `defineEmits<{ event: [payload: Type] }>()`
 - [ ] Route params are typed: `computed<string>(() => route.params.id as string)`
 - [ ] No implicit `any` anywhere — variables, params, returns, generics
-- [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`) unless the cause lies outside the project: then `-next-line`, one rule, `@ts-expect-error`, the reason after `--`; `vue/no-v-html` only over sanitized content
+- [ ] No suppression comment the diff adds (`eslint-disable`, `oxlint-disable`, `@ts-ignore`) unless the cause lies outside the project: then `-next-line`, one rule, `@ts-expect-error`, the reason after `--`. Every `v-html` the diff adds is checked by hand (oxlint has no `vue/no-v-html` rule and does not lint templates): sanitized content (DOMPurify) or trusted code, said in a template comment
 - [ ] No explicit `any` the diff adds (`: any`, `as any`, `ref<any>`, `Record<string, any>`) (in a framework library or a reusable module, only at an extension point projects foreseeably fill with their own shapes) without `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; the replacement per `developing-lt-frontend/reference/typescript.md`, "`any` is the last resort"
 - [ ] DTOs imported from `~/api-client/types.gen.ts` — no manual interfaces for backend types
 - [ ] Options object pattern for optional parameters (no positional optionals)
@@ -440,14 +440,14 @@ Validate styling and naming:
 - [ ] Feature-based folder organization
 - [ ] Loading/Empty/Error state handling on every data-driven component
 - [ ] Toast notifications in the project's UI language with color codes
-- [ ] No `console.log` — use `consola.withTag()` (tagged loggers)
+- [ ] No debug leftovers (`console.log`, `console.debug`, `console.info`); real failures via `console.error` / `console.warn` or the project's consola logger where `consola` is declared
 - [ ] No `alert()` for user feedback — use `useToast()`
 - [ ] UI labels in the project's UI language (detected, not assumed German), code in English
 - [ ] **Valibot ONLY** for form validation — no Zod imports
 - [ ] **Programmatic modals** via `useOverlay()` — no inline `v-model:open`
 - [ ] **Options object pattern** for optional parameters — no positional optionals
 - [ ] **`NuxtErrorBoundary`** for independent page sections that may fail
-- [ ] **consola** with `withTag()` — never raw `console.*` calls
+- [ ] **consola** only where the project declares it (`withTag()` per composable); an import without the dependency breaks the build under pnpm
 
 **Grep patterns:**
 ```bash
@@ -455,8 +455,8 @@ Validate styling and naming:
 grep -n "text-red-\|text-blue-\|text-green-\|bg-red-\|bg-blue-\|bg-green-\|text-gray-\|bg-gray-" <vue-files>
 # Style blocks
 grep -n "<style" <vue-files>
-# Console.log (must use consola.withTag())
-grep -n "console\.\(log\|warn\|error\)" <vue-files> <ts-files>
+# Debug leftovers (console.warn / console.error for real failures are allowed)
+grep -n "console\.\(log\|debug\|info\)" <vue-files> <ts-files>
 # Alert
 grep -n "alert(" <vue-files>
 # Inline modals (must use useOverlay)

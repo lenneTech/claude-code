@@ -34,7 +34,7 @@ Refactors all pages, components, and composables in the frontend app to comply w
 | Inline logic | Extract into composables |
 | Fat pages | Decompose into thin orchestrators + child components |
 | Type violations | Add explicit types everywhere (refs, computed, params, returns) |
-| console.log | Replace with `consola.withTag()` |
+| console.log / debug / info | Remove debug leftovers; real failures via `console.error`, or `consola.withTag()` where the project declares `consola` |
 | Missing states | Add Loading/Empty/Error state handling |
 | Flat folder structure | Reorganize into feature-based folders |
 | Style violations | Semantic colors, no `<style>` blocks, Nuxt UI first |
@@ -226,7 +226,7 @@ stay identical, because this refactor is verified by comparing behaviour before 
 - [ ] Extract: data fetching, filtering, sorting, pagination, form logic
 
 ### Patterns
-- [ ] Replace console.log/warn/error with consola.withTag()
+- [ ] Remove console.log/debug/info leftovers; keep console.error/warn for real failures (or consola.withTag() where `consola` is declared)
 - [ ] Add Loading/Empty/Error state handling where missing
 - [ ] Convert inline modals to programmatic useOverlay()
 - [ ] Use useToast() with messages in the project's UI language and color codes
@@ -363,7 +363,7 @@ pnpm test 2>/dev/null || pnpm run test 2>/dev/null
 | Check | Required | On Failure |
 |-------|----------|------------|
 | Format | Yes (if script exists) | Fix formatting issues, re-run |
-| Lint | Yes — ZERO errors | Fix all lint errors, re-run (warnings acceptable) |
+| Lint | Yes — exit 0 | Fix all lint errors, re-run; a project whose lint denies warnings fails on them too, and warnings the refactor added are fixed either way |
 | Build | Yes — must succeed | Fix TS/template errors, re-run |
 | Tests | Yes — ALL must pass | Fix broken tests without changing assertions, re-run |
 

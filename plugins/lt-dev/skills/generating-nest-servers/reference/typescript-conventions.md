@@ -11,27 +11,29 @@ What to write instead:
 
 | Situation | Instead of `any` |
 |---|---|
-| A field that exists at runtime but not on the model, `(offer as any).tenantId` | Declare it on the model (`@UnifiedField`), or type the value as `Offer & { tenantId: string }` |
-| Mongoose results from `toObject()`, `lean()`, `exec()` | `doc.toObject<Offer>()`, `.lean<Offer[]>()`, the model class as the return type |
+| A field that exists at runtime but not on the model, `(offer as any).tenantId` | Type the value as `Offer & { tenantId: string }`. Declaring the field on the model is a model change, not a typing fix: it adds a schema path and API output, and a `tenantId` path switches on the tenant plugin, which filters every query on that collection. Only where the ticket asks for it |
+| Mongoose results from `toObject()`, `lean()` | Type what is really there, never the model class: a lean query result has `_id`, the string `id` that nest-server's `mongooseIdPlugin` stamps on every query result, and no methods, so `.lean<Offer[]>()` compiles while `o.securityCheck()` throws. `type OfferRaw = PlainObject<Offer> & { _id: Types.ObjectId }` (`PlainObject` from `@lenne.tech/nest-server`), then `.lean<OfferRaw[]>()`. A `toObject()` result has no `id` unless it is called with `{ virtuals: true }`: `PlainObject<Omit<Offer, 'id'>> & { _id: Types.ObjectId }`. `Offer.map(raw)` only where the class itself is needed (methods, `securityCheck`); it also drops fields the model does not declare |
 | A query filter, `const where: any = {}` | `QueryFilter<Offer>` (Mongoose 9; `FilterQuery<Offer>` in 8) or the ORM's where type, built up typed |
 | A partial write, `update(id, { contentBlocks } as any, so)` | The service's input type, or `Partial<OfferInput>` where the service accepts it |
 | `serviceOptions \|\| ({} as any)` | `serviceOptions ?? {}` with the parameter typed `ServiceOptions` |
 | `(serviceOptions.currentUser as any)?.id` | `serviceOptions.currentUser?.id` is typed already (`id`, `roles`); for the project's own user fields, type it as the project's `User` |
 | A dictionary or dynamic JSON, `Record<string, any>` | `Record<string, unknown>`, or the concrete value type |
-| Data from outside (request body without DTO, webhook, file, LLM output) | `unknown`, then a type guard or validation (class-validator, valibot), then the narrowed type |
-| `catch (error: any)` | `catch (error: unknown)`, then `error instanceof Error ? error.message : String(error)`. Write the `unknown`: the starter compiles with `strict: false`, where a bare `catch (error)` is still `any` |
-| Request extras, `(req as any).cookies` | The Express `Request` type with the middleware's typings (`cookie-parser`), or a framework decorator |
+| Data from outside (request body without DTO, webhook, file, LLM output) | `unknown`, then a type guard or class-validator, then the narrowed type |
+| `catch (error: any)` | `catch (error: unknown)`; the starter compiles with `strict: false`, where a bare `catch (error)` is still `any`. Typing a catch changes nothing it does: every condition stays, narrowed by property (`typeof error === 'object' && error !== null && 'code' in error && error.code === 11000`) or with the library's own guard (`isAxiosError`), never with `instanceof` of a class another package copy may throw. The message is `error instanceof Error ? error.message : String(error)`, and a log line keeps what `console.error` printed: message, stack, and the fields the handler reads |
+| Request extras, `(req as any).cookies` | Express already types `req.cookies` as `any`, so type the read: `const cookies: Record<string, string \| undefined> = req.cookies` |
 | A callback, `items.map((u: any) => …)` | Type the source; the parameter is inferred |
 | A private member in a test or script, `(svc as any).buildHtml()` | `svc['buildHtml']()` keeps the types; better, test through the public API |
-| An API test, `const res: any = await testHelper.rest(…)` | The expected shape: `const res: User = await testHelper.rest(…)`, `const res: { items: User[]; totalCount: number } = …`; an error answer as `{ message: string; statusCode: number }`. `TestHelper.rest()` and `graphQl()` return `Promise<any>`, so the annotation is the only thing that types the rest of the test |
+| An API test, `const res: any = await testHelper.rest(…)` | The expected shape: `const res: User = await testHelper.rest(…)`, `const res: { items: User[]; totalCount: number } = …`; an error answer as `{ message: string; statusCode?: number }` for REST (a validation error carries no `statusCode`) and `{ errors: { message: string }[] }` for GraphQL. `TestHelper.rest()` and `graphQl()` return `Promise<any>`, so the annotation is the only thing that types the rest of the test |
 | A test double, `mockResolvedValue({ … } as any)` | The real type for a complete object, otherwise a minimal object `as unknown as SentMessageInfo` (test files only, the narrowest escape) |
 
 **Where `any` stays:** the vendored framework cores (`src/core/`, `app/core/`) and generated files, which are not
 edited here; a third-party API whose types are missing or wrong, where a correct type costs more than the code it
-guards; a generic constraint that needs it, such as `(...args: any[]) => unknown`. Each one carries the narrow
-suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, so lint stays green under
-`--deny-warnings`, a reviewer can judge it and a later session can remove it. The rule name follows the project's lint
-config (`@typescript-eslint/no-explicit-any` where it is spelled that way).
+guards; a generic constraint that needs it, such as `(...args: any[]) => unknown`. Cores and generated files are
+excluded from lint and get no comment. Every other `any` that stays carries the narrow suppression with its reason,
+`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, so lint stays green where the project denies
+warnings, a reviewer can judge it and a later session can remove it (oxlint accepts the rule as `typescript/…` or
+`@typescript-eslint/…`). A project from nest-server-starter 12.16.1 or older does not lint `no-explicit-any` at all,
+and its `no-console` allows `debug` and `info`: find these by grep, not from lint output.
 
 **Framework libraries and reusable modules: flexibility where it is needed, not everywhere.** In nest-server,
 nuxt-extensions and ng-base, and in a project module built to be reused and overridden the same way, the consumer's
@@ -39,10 +41,13 @@ freedom to extend can rank above this rule, but only where it is sensible and ri
 point that projects foreseeably fill with shapes of their own, such as a signature they override or a `map()` input of
 a model they extend. A generic with a constraint (`T extends CoreModel = CoreModel`) or `unknown` often keeps that
 freedom and the types, and then beats `any`. Where no project foreseeably needs another shape, the type is written like
-anywhere else; flexibility nobody uses only hides errors. When a test breaks, settle what is right instead of
-reverting by reflex: a test that pinned a wrong or needlessly loose assumption is adjusted, one that shows a real
-consumer need keeps the code flexible. These libraries do not lint `no-explicit-any`, so their `any` needs no
-suppression comment. Everywhere else, in ordinary project code, `any` stays almost never.
+anywhere else; flexibility nobody uses only hides errors. Internal code and tests are narrowed freely. An `any` in an
+exported signature (parameter, return type, generic default, public property) is narrowed only as a planned MINOR
+with a migration guide, because every project pins the library exactly and a narrower type breaks it on the next
+update. When a test breaks, settle what is right instead of reverting by reflex: a test whose types pinned a wrong or
+needlessly loose assumption gets new types, a library test that breaks on a narrower public type is consumer evidence
+and the type stays, and assertions never get weaker for a type. These libraries do not lint `no-explicit-any`, so
+their `any` needs no suppression comment. Everywhere else, in ordinary project code, `any` stays almost never.
 
 Measured on 2026-12-12 over 61 local lenne.Tech repositories, outside the vendored cores and generated files: about
 9,500 explicit `any` in tests, 3,200 in backend and 1,500 in frontend code. The most common forms were casts to reach a

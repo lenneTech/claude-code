@@ -349,6 +349,7 @@ Validate backend tests use the API layer:
 - [ ] **HTTP status codes** asserted on every API call
 - [ ] **Response structure** validated (not just status)
 - [ ] **Results typed** — `const res: User = await testHelper.rest(…)`, never `res: any` (`rest()` and `graphQl()` return `Promise<any>`, so an untyped result turns every callback after it into `any`); no `console.*` left from debugging
+- [ ] **No assertion weakened for a type** — when a diff types a test result, every `expect` keeps its subject and strength; a check that a restricted field is absent (`expect(res.price).toBeUndefined()`) stays, with the type widened (`'price' in res`, `Partial<…>`) instead of the assertion removed
 - [ ] **Authentication headers** included where required
 - [ ] **No direct database access** in tests — always through API
 

@@ -299,7 +299,7 @@ The conventions are in `${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-angular-front
 
 - Mock data should use `ref<Type>()` with realistic German labels and values
 - Use `useOverlay()` for modals — never inline `v-model:open`
-- Use `consola.withTag()` — never `console.log`
+- No `console.log` / `debug` / `info` left behind; real failures via `console.error`, or `consola.withTag()` where the project declares `consola`
 - All form inputs need correct `autocomplete` attributes
 - Every data component needs Loading/Empty/Error states
 - Components must follow feature-based folder structure

@@ -71,11 +71,15 @@ When fixing a bug, error, or security vulnerability:
 
 A `TODO`, `FIXME`, `HACK` or `XXX`, and a break of the rules in this file (`any`, a raw `console.*`, a suppression
 comment without a reason), in a file you change are resolved in the same task when the solution is fully at hand:
-the code and the information are there, and no decision of the user is needed. The marker goes with the fix. What
-cannot be resolved that way is named in the report with what is missing (`Datei:Zeile — fehlt: …`), never left
-silently. Only files you edit by hand count: one touched only mechanically (formatter, codemod rename, core sync)
-does not, and neither does a file you do not touch. Above 20 such items in one task, fix nothing beyond your own lines
-and report the count per file.
+the marker says what to do, the code and the information are there, a precondition it names is verifiable, and no
+decision of the user is needed. The marker goes with the fix. A fix that changes behaviour gets a test like any other
+change and is named in the report with file and line. A marker whose fix would change permissions or
+authentication, delete data, or trigger an external effect (mail, payment, webhook) needs the developer's yes: the
+report names it with the ready fix instead. What cannot be resolved is named in the report with what is missing
+(`Datei:Zeile — fehlt: …`), never left silently. Only files you edit by hand count: one touched only mechanically
+(formatter, codemod rename, core sync) does not, and neither do the vendored core (`app/core/`, `src/core/`),
+generated files (`api-client/`) or a file you do not touch. Above 20 such items in one task, counted across all its
+runs, fix nothing beyond your own lines and report the count per file.
 
 ## Backend-First Integration
 
@@ -134,8 +138,8 @@ Every variable, parameter, return value, ref, computed, and reactive has an expl
 **An explicit type never means `any`.** No `: any`, `as any`, `any[]`, `Record<string, any>` or `Promise<any>` in
 code you write, tests included. When you do not know a type, find it (the generated type, the component's props, the
 framework export), or write `unknown` and narrow it: a generic component instead of `modelValue?: any`, the schema's
-type for form values, `Record<string, unknown>`, `catch (error)` with `instanceof Error`, `MouseEvent` and friends for
-DOM events, a `declare global` for window properties. The table and the few places where `any` stays, each with
+type for form values, `Record<string, unknown>`, `catch (error)` narrowed so every condition it had stays,
+`MouseEvent` and friends for DOM events, an `interface Window` augmentation in a `.d.ts` for window properties. The table and the few places where `any` stays, each with
 `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, and the exception for framework libraries and reusable
 composables, where an `any` stays only at an extension point consumers foreseeably fill with shapes of their own: `${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/typescript.md`,
 "`any` is the last resort".
@@ -721,36 +725,43 @@ const debouncedSearch = useDebounceFn((query: string) => {
 <UButton icon="i-heroicons-trash" />  <!-- icon-only without aria-label -->
 ```
 
-## Logging — consola Only
+## Logging
 
-**Log through `consola` (shipped with Nuxt) rather than calling `console.log`, `console.warn`, or `console.error` directly**, because consola provides structured, leveled output.
+**Real failures are logged, debug output is not left behind.** `console.error` (and `console.warn` for what degrades
+but still works) reports a real failure; that is exactly what the templates' lint allows. `console.log`,
+`console.debug` and `console.info` added to chase a bug are removed before the task ends. A `console.error` inside a
+catch stays or is replaced at the same level; deleting it leaves the catch silent.
+
+A project that declares `consola` in its `package.json` logs through tagged loggers instead. Without that entry the
+import fails: Nuxt carries a copy, but pnpm does not resolve it from app code, so add it first (`pnpm add consola`)
+or stay with `console.error`. consola's default level is `info`: `logger.debug()` prints nothing until a dev-only
+plugin raises it (`consola.level = 4`), while `info` and above print in production too.
 
 ```typescript
+// Project without consola
+try {
+  await loadSeasons()
+} catch (error) {
+  console.error('Failed to load seasons', error)
+  throw error
+}
+
+// Project that declares consola
 import { consola } from 'consola'
-
-// Create a tagged logger per composable/module
 const logger = consola.withTag('useSeasons')
-
-// Available levels
-logger.debug('Fetching seasons with filters', filters)
-logger.info('Loaded seasons', { count: seasons.value.length })
-logger.warn('API returned empty response')
+logger.debug('Fetching seasons', { filterKeys: Object.keys(filters) })   // dev only, once the level is raised
 logger.error('Failed to fetch seasons', error)
-
-// NEVER:
-console.log('seasons loaded')        // FORBIDDEN
-console.error('something failed')    // FORBIDDEN
 ```
 
 **Rules:**
 
 | Rule | Enforcement |
 |------|-------------|
-| Always `consola` | Never raw `console.*` — consola provides structured, leveled output |
-| Tagged loggers | Use `consola.withTag('context')` in composables and services |
+| Failures | `console.error` / `console.warn`, or the project's consola logger |
+| No debug leftovers | No `console.log`, `console.debug`, `console.info` in app code at the end of a task |
 | No logging in templates | Never `{{ console.log(x) }}` — use Vue DevTools instead |
-| No sensitive data | Never log tokens, passwords, or PII |
-| Debug level for dev | Use `logger.debug()` for development-only info (stripped in production) |
+| No sensitive data | Never log tokens, passwords, whole form values or PII |
+| Angular SSR | `src/server.ts` keeps its `listening on` line: `check-server-start` waits for it |
 
 ## SSR Safety Rules
 
@@ -852,9 +863,9 @@ components/TeamCard.vue                 // USE: components/teams/TeamCard.vue
 // FORBIDDEN: Eagerly loaded modals
 <ModalCreateSeason />                   // USE: <LazyModalCreateSeason v-if="showCreate" />
 
-// FORBIDDEN: Raw console.* calls
-console.log('loaded')                   // USE: consola.withTag('useSeasons').info('loaded')
-console.error('failed', err)            // USE: logger.error('failed', err)
+// FORBIDDEN: debug output left behind
+console.log('loaded')                   // REMOVE before the task ends (debug leftover)
+console.debug('state', state)           // REMOVE, or logger.debug() in a project that declares consola
 ```
 
 ## Error Recovery

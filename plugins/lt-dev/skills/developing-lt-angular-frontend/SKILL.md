@@ -76,10 +76,15 @@ this skill does not repeat or reword them. Where a project has no such file, the
 - **Types and logging as in the Nuxt line:** no `any` (the generated hey-api type, `unknown` with narrowing,
   `HttpRequest<unknown>` in interceptors; the rare exception carries
   `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; in ng-base and reusable modules an `any` stays
-  only at an extension point consumers foreseeably fill with their own shapes), and no raw `console.*` left
-  from debugging; real failures go to `LtBugReportService.reportError()` or `console.error`. The table:
-  `developing-lt-frontend` → `reference/typescript.md`, "`any` is the last resort". `TODO` / `FIXME` markers and rule
-  violations in a file you change are resolved in the same task when the solution is fully at hand.
+  only at an extension point consumers foreseeably fill with their own shapes), and no `console.log` / `debug` /
+  `info` left from debugging. Real failures are logged with `console.error`; `LtBugReportService.reportError()` comes
+  in addition where the bug reporter should pre-fill a report, since it does nothing in production (by default), on
+  the server and without `provideLtBug()`. `src/server.ts` keeps its `listening on` line: `check-server-start` waits
+  for it. The table: `developing-lt-frontend` → `reference/typescript.md`, "`any` is the last resort". `TODO` /
+  `FIXME` markers and rule violations in a file you change are resolved in the same task when the solution is fully
+  at hand, under the same limits as `frontend-dev` ("Markers and Rule Violations in Touched Code": behaviour changes
+  with a test and named, permissions and external effects only with the developer's yes, `src/core/` untouched, above
+  20 such items in one task only your own lines).
 
 ## Framework Mode
 

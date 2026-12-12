@@ -68,7 +68,42 @@
         "agents/backend-dev.md",
         "agents/frontend-dev.md",
         "skills/generating-nest-servers/SKILL.md",
-        "skills/running-check-script/SKILL.md"
+        "skills/running-check-script/SKILL.md",
+        "skills/developing-lt-frontend/SKILL.md",
+        "skills/developing-lt-angular-frontend/SKILL.md"
+      ]
+    },
+    {
+      "name": "a marker fix that touches permissions, authentication, data deletion or external effects waits for the developer's approval instead of being applied in passing",
+      "phrase": "developer's yes",
+      "files": [
+        "commands/review.md",
+        "agents/backend-dev.md",
+        "agents/frontend-dev.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/developing-lt-frontend/SKILL.md",
+        "skills/developing-lt-angular-frontend/SKILL.md"
+      ]
+    },
+    {
+      "name": "typing a test result adjusts types, never the strength of its assertions, so a restricted-field check survives the cleanup",
+      "phrase": "assertions never get weaker",
+      "files": [
+        "agents/backend-dev.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/generating-nest-servers/reference/typescript-conventions.md",
+        "skills/developing-lt-frontend/reference/typescript.md"
+      ]
+    },
+    {
+      "name": "one exception list for console.* in server code, so writers and reviewers keep the same startup, script and test output",
+      "phrase": "test setup and test infrastructure",
+      "files": [
+        "commands/review.md",
+        "agents/backend-dev.md",
+        "agents/backend-reviewer.md",
+        "agents/code-reviewer.md",
+        "skills/generating-nest-servers/SKILL.md"
       ]
     },
     {

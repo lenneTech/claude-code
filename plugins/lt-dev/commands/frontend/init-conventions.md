@@ -65,7 +65,7 @@ Insert the following block, adapted to detected project patterns:
 
 | Rule | Enforcement |
 |------|-------------|
-| Logging | `consola.withTag()` — never raw `console.*` |
+| Logging | No `console.log` / `debug` / `info` left behind; `console.error` / `console.warn` for real failures, `consola.withTag()` where the project declares `consola` |
 | User feedback | `useToast()` — never `alert()` |
 | Validation | Valibot only — no Zod |
 | Modals | Programmatic via `useOverlay()` — no inline `v-model:open` |

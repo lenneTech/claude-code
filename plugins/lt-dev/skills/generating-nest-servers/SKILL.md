@@ -133,8 +133,10 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
   shape, `const res: User = await testHelper.rest(…)`, because `rest()` and `graphQl()` return `Promise<any>`. The
   rare `any` that stays carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. In nest-server
   itself and in project modules built for reuse, an `any` stays only at an extension point projects foreseeably fill
-  with shapes of their own (a generic with a constraint is often the better tool); everything else is typed. A test that breaks on a narrower type is checked: adjusted where it pinned a wrong assumption, kept
-  (and the code flexible) where it shows a real need.
+  with shapes of their own (a generic with a constraint is often the better tool); everything else is typed. In
+  nest-server an `any` in an exported signature is narrowed only as a planned MINOR with a migration guide, because
+  every project pins it exactly. A test that breaks on a narrower type is checked: its types are adjusted where they
+  pinned a wrong assumption, its assertions never get weaker, and where it shows a real need the code stays flexible.
   **[reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md#any-is-the-last-resort)**
 - **Server code logs through Nest's `Logger`, never `console.*`**, because only the Logger obeys the log levels. Where
   `config.env.ts` applies `resolveLogLevels()` (starter since November 2026), every level prints locally and deployed
@@ -143,20 +145,27 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
   `console.debug` prints in production either way. `private readonly logger = new Logger(ProductService.name)`, then
   `logger.debug()` for diagnostics in dev and test, `logger.warn()` / `logger.error()` for what an operator must see,
   `logger.log()` for rare operational events. Never log secrets, passwords, tokens, whole inputs or user objects; log
-  ids and the fields that decide the outcome. `console.*` stays only where no Nest logger exists: the bootstrap in
-  `main.ts`, CLI scripts, migrations.
+  ids and the fields that decide the outcome. `console.*` stays only where no Nest logger exists or output is the
+  point: `main.ts` and `config.env.ts`, CLI and build scripts, migrations, test setup and test infrastructure. A
+  `console.error` in a catch becomes `logger.error` with the same information (message, stack, the fields the handler
+  reads), never a deleted line that leaves the catch silent.
 - **Suppression comments only where they are right** (`eslint-disable`, `oxlint-disable`, `@ts-ignore`): fix the
   cause first; otherwise `-next-line` with the one rule named, `@ts-expect-error` instead of `@ts-ignore`, the reason
   after `--` on the line, never to turn a red `check` green.
   **[reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md#suppression-comments-are-the-last-resort-too)**
 - **Markers and rule violations in a file you change are resolved in the same task** (`TODO`, `FIXME`, `HACK`, `XXX`,
-  an `any`, a raw `console.*`, an unjustified suppression) when the solution is fully at hand: the code and the
-  information are there, no decision of the user is needed. The rest is named in the report with what is missing.
-  Only files the change edits by hand count, not a formatter or `lt server convert-esm` rewrite; above 20 such items in
-  one task, only the change's own lines are fixed and the report gives the count per file.
+  an `any`, a raw `console.*`, an unjustified suppression) when the solution is fully at hand: the marker says what to
+  do, the code and the information are there, a precondition it names is verifiable, and no decision of the user is
+  needed. A fix that changes behaviour gets a test and is named in the report with file and line; one that would
+  change permissions, tenant scoping or authentication, delete data or trigger an external effect (mail, payment,
+  webhook) needs the developer's yes and goes into the report with the ready fix. The rest is named in the report with
+  what is missing. Only files the change edits by hand count, not a formatter or `lt server convert-esm` rewrite, and
+  never the vendored core or generated files; above 20 such items in one task, only the change's own lines are fixed
+  and the report gives the count per file.
 - **Debug output is temporary.** Output added to chase a bug is removed before the task ends, or kept as
   `logger.debug()` where it stays useful and logs nothing sensitive. Before reporting, both of these return nothing
-  outside `main.ts`, scripts and migrations: `git diff -U0 HEAD | grep -E '^\+.*console\.'` and, for new files,
+  outside the exceptions above: `git diff -U0 "$(git merge-base HEAD origin/<base branch>)" | grep -E '^\+.*console\.'`
+  (the merge base, so commits of the task count too) and, for new files,
   `git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null`.
 
 ### Prefer CrudService Over Direct Model Access (Informed-Trade-off Pattern — Rule 14)

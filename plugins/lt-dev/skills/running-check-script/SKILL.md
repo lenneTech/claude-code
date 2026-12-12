@@ -113,14 +113,23 @@ If a project's `check` exits non-zero:
    - **(a) GREEN** — `check` exits 0 → done for this project
    - **(b) STALLED** — a full iteration produced no net reduction in error count
 5. **No hard iteration cap.** As long as each iteration strictly reduces the error count, keep going. The goal is true green.
-6. **Two warnings count as errors in the files this change edits by hand:** `no-console` and `no-explicit-any`
-   (`@typescript-eslint/no-explicit-any`). A project whose `lint` runs without `--deny-warnings` only warns on them, so
-   `check` stays green while a debug `console.log` or an `any` ships. A file touched only mechanically (formatter,
-   `lt server convert-esm`, codemod rename, core sync) does not count, and above 20 such warnings in one run only the
-   change's own lines are fixed and the report gives the count per file. Fix them in those files the way `generating-nest-servers` and
-   `developing-lt-frontend` describe: Nest's `Logger` or `consola`, the real type or `unknown`. An `any` this loop
-   cannot type is reported as a blocker with file and line; the narrow suppression with its reason (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`)
-   is the developer's call, never the loop's (Step 6). The same warnings in untouched files stay.
+6. **Debug `console.*` and `any` count as errors in the files this change edits by hand**, whether or not lint
+   reports them. A project from nest-server-starter 12.16.1 or older does not lint `no-explicit-any` at all and its
+   `no-console` allows `debug` and `info`; a project whose `lint` runs without `--deny-warnings` only warns. Either way
+   `check` stays green while a debug `console.log` or an `any` ships, so find them in those files by grep
+   (`console\.(log|debug|info)`, and in server code any `console.`; `:\s*any\b`, `as any`, `any[]`, `<any>`,
+   `Record<string, any>`), not only from lint output, leaving the exceptions those skills name (`main.ts`,
+   `config.env.ts`, scripts, migrations, test infrastructure, Angular's `src/server.ts` startup line that
+   `check-server-start` waits for). A file touched only mechanically (formatter,
+   `lt server convert-esm`, codemod rename, core sync), the vendored core and generated files do not count, and above
+   20 such items in one run only the change's own lines are fixed and the report gives the count per file. Fix them
+   the way `generating-nest-servers` and `developing-lt-frontend` describe: Nest's `Logger` in server code,
+   `console.error` or the project's declared logger for a real frontend failure, the real type or `unknown`; a
+   `console.error` in a catch keeps its information, and a typed `catch` keeps every condition. Where lint denies
+   warnings they are errors anyway and point 2 applies; where it only warns, the same warnings in untouched files
+   stay. An `any` this loop cannot type because a third-party type is missing or wrong gets the narrow suppression
+   with that package named as the reason (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`), and
+   the report lists each one (Step 6); any other `any` it cannot type is reported as a blocker with file and line.
 
 **One narrow exception, and it is about collision rather than scope.** Point 2 stands: a pre-existing error gets fixed, because a red `check` blocks the next person regardless of who wrote it. What point 2 does not cover is an error inside *uncommitted work another live session is mid-slice on* — reshaping that is not a scope question, it is two sessions editing one file, and the peer returns to a rewritten refactor having lost more time than the fix saved. Where the tree is dirty and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh"` attributes the failing path to a live peer: fix it if it is trivial and self-contained (a missing import, a format violation, a stray `console.log`), and otherwise report it as a blocker naming the author, plus one `SOLVED` carrying the diagnosis so they can fix their own work in one step. Nobody live, or nothing attributable: point 2 applies unchanged.
 
@@ -253,7 +262,7 @@ Never use any of the following to silence errors:
 
 The ONLY permitted "non-fix" is an upstream dependency vulnerability where the escalation ladder has been fully exhausted. Everything else must be fixed at the root.
 
-This loop never adds a suppression. One that is already there in the narrow form `generating-nest-servers` → `reference/typescript-conventions.md` ("Suppression comments are the last resort too") allows, for a cause outside the project with its reason on the line, is not a bypass and stays.
+This loop adds one kind of suppression only: the narrow `no-explicit-any` form for an `any` whose cause it names in a third-party type (point 6 of Step 3), each one listed in the report. Every other entry above stays forbidden. A suppression that is already there in the narrow form `generating-nest-servers` → `reference/typescript-conventions.md` ("Suppression comments are the last resort too") allows, for a cause outside the project with its reason on the line, is not a bypass and stays.
 
 ### Step 6.5 — server-start step failures (Nitro/Nest port hazards)
 

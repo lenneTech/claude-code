@@ -66,11 +66,16 @@ When fixing a bug, error, or security vulnerability:
 
 A `TODO`, `FIXME`, `HACK` or `XXX`, and a break of the rules in this file (`any`, a raw `console.*`, a suppression
 comment without a reason), in a file you change are resolved in the same task when the solution is fully at hand:
-the code and the information are there, and no decision of the user is needed. The marker goes with the fix. What
-cannot be resolved that way is named in the report with what is missing (`Datei:Zeile — fehlt: …`), never left
-silently. Only files you edit by hand count: one touched only mechanically (formatter, import rewrite such as
-`lt server convert-esm`, codemod rename, core sync) does not, and neither does a file you do not touch. Above 20 such
-items in one task, fix nothing beyond your own lines and report the count per file.
+the marker says what to do, the code and the information are there, a precondition it names (a finished migration,
+a released dependency) is verifiable, and no decision of the user is needed. The marker goes with the fix. A fix that
+changes behaviour gets a test like any other change and is named in the report with file and line. A marker whose fix
+would change permissions, tenant scoping or authentication, delete data, or trigger an external effect (mail,
+payment, webhook) needs the developer's yes: the report names it with the ready fix instead. What cannot be resolved
+is named in the report with what is missing (`Datei:Zeile — fehlt: …`), never left silently. Only files you edit by
+hand count: one touched only mechanically (formatter, import rewrite such as `lt server convert-esm`, codemod rename,
+core sync) does not, and neither do the vendored core (`src/core/`), generated files or a file you do not touch.
+Above 20 such items in one task, counted across all its runs, fix nothing beyond your own lines and report the count
+per file.
 
 ## Execution Protocol
 
@@ -156,10 +161,13 @@ Every variable, parameter, and return value has an explicit type, without except
 
 **An explicit type never means `any`.** No `: any`, `as any`, `any[]`, `Record<string, any>` or `Promise<any>` in
 code you write, tests included. When you do not know a type, find it (the model, the service's input type,
-`ServiceOptions`, the generated or framework type), or write `unknown` and narrow it. The usual replacements: declare
-a field on the model instead of `(doc as any).field`, `lean<Offer[]>()` / `toObject<Offer>()`, `QueryFilter<Offer>`,
-`Record<string, unknown>`, `catch (error: unknown)` with `instanceof Error`, and in API tests the expected shape on the result
-(`const res: User = await testHelper.rest(…)`, since `rest()` and `graphQl()` return `Promise<any>`). The table and the
+`ServiceOptions`, the generated or framework type), or write `unknown` and narrow it. The usual replacements:
+`Offer & { tenantId: string }` instead of `(doc as any).tenantId` (declaring the field on the model changes schema, API
+output and, for `tenantId`, switches on tenant filtering), a lean result typed as what it is (`_id`, the `id`
+nest-server's `mongooseIdPlugin` stamps, no methods), never as the model class, `QueryFilter<Offer>`,
+`Record<string, unknown>`, `catch (error: unknown)` that keeps every condition it had, and in API tests the expected shape on the result
+(`const res: User = await testHelper.rest(…)`, since `rest()` and `graphQl()` return `Promise<any>`). A test whose
+types break is fixed in its types; its assertions never get weaker. The table and the
 few places where `any` stays, each with `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`, and the exception
 for framework libraries and reusable modules, where an `any` stays only at an extension point projects foreseeably fill
 with shapes of their own:
@@ -692,9 +700,12 @@ function process(input) { }               // USE: function process(input: string
 
 // FORBIDDEN: Explicit any
 const res: any = await testHelper.rest(url)          // USE: const res: Product = await testHelper.rest(url)
-(product as any).tenantId                            // USE: declare tenantId on the model
+(product as any).tenantId                            // USE: product as Product & { tenantId: string }
+const offers: Offer[] = await model.find().lean()    // USE: .lean<OfferRaw[]>() (_id and id, no methods)
 const data: Record<string, any> = {}                 // USE: Record<string, unknown> or the value type
 catch (error: any) { error.message }                 // USE: catch (error: unknown) { error instanceof Error ? … : … }
+catch (error: any) { if (error.code === 11000) … }   // USE: the same branch, narrowed by property:
+                                                     //   typeof error === 'object' && error !== null && 'code' in error
 
 // FORBIDDEN: Suppressing instead of fixing
 // eslint-disable-next-line @typescript-eslint/no-require-imports   // USE: import
@@ -706,9 +717,13 @@ catch (error: any) { error.message }                 // USE: catch (error: unkno
 console.log('created', product)                      // USE: this.logger.debug(`created ${product.id}`)
 console.error(error)                                 // USE: this.logger.error(error instanceof Error ? error.message : String(error),
                                                      //        error instanceof Error ? error.stack : undefined)
-// Debug output added to chase a bug is removed before the report; both are empty (main.ts bootstrap, CLI scripts and
-// migrations excepted): git diff -U0 HEAD | grep -E '^\+.*console\.'
-//                     git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null
+                                                     //   plus the fields the handler reads (code, status); never a
+                                                     //   deleted line that leaves the catch silent
+// console.* stays only in main.ts and config.env.ts, CLI and build scripts, migrations,
+// test setup and test infrastructure. Debug output added to chase a bug is removed before the report; both are
+// empty outside those:
+//   git diff -U0 "$(git merge-base HEAD origin/<base branch>)" | grep -E '^\+.*console\.'
+//   git ls-files --others --exclude-standard | xargs grep -n 'console\.' /dev/null
 
 // FORBIDDEN: declare keyword
 declare name: string;                     // USE: @UnifiedField({...}) name: string;

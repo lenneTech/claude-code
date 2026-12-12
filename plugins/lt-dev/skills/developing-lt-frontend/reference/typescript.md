@@ -33,29 +33,33 @@ What to write instead:
 | Form initial values, `initialValues: props.company as any` | The schema's type (`InferInput<typeof schema>` for valibot), mapped from the DTO field by field |
 | A dictionary or dynamic JSON, `Record<string, any>`, `[key: string]: any` | `Record<string, unknown>`, or the concrete value type |
 | An API error or anything from outside (`localStorage`, `postMessage`, a third-party callback) | `unknown`, then a type guard; `parseError()` / `translateError()` for backend errors |
-| `catch (error: any)` | `catch (error)` (it is `unknown`), then `error instanceof Error ? error.message : String(error)` |
+| `catch (error: any)` | `catch (error)` (it is `unknown` under the app's `strict`), then `error instanceof Error ? error.message : String(error)`. Every condition the catch had stays, narrowed by property (`'statusCode' in error`) or the library's guard, never dropped for the type |
 | A DOM event, `(event: any)` | `Event`, `MouseEvent`, `KeyboardEvent`, `InputEvent`, narrowed with `event.target instanceof HTMLInputElement` |
 | A callback, `items.map((x: any) => …)` | Type the source (`ref<SeasonDto[]>`); the parameter is inferred |
-| A global, `(window as any).foo` | `declare global { interface Window { foo?: Foo } }` in a `.d.ts` |
+| A global, `(window as any).foo` | `interface Window { foo?: Foo }` in a `.d.ts` without imports, or `declare global { interface Window { foo?: Foo } }` in one that is a module (`export {}`); without either the augmentation fails with TS2669 |
 | A sort by a dynamic key, `(a as any)[prop]` | `prop: keyof SeasonDto`, so `a[prop]` is typed |
 
-**Where `any` stays:** the vendored framework core (`app/core/`) and generated files, which are not edited here; a
-third-party API whose types are missing or wrong, where a correct type costs more than the code it guards. Each one
-carries the narrow suppression with its reason,
-`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (the rule name as the project's lint config
-spells it, e.g. `@typescript-eslint/no-explicit-any`), so lint stays green under `--deny-warnings`, a reviewer can
-judge it and a later session can remove it. In nuxt-extensions and ng-base, and in a project composable or component
-built for reuse, an `any` stays only at an extension point consumers foreseeably fill with shapes of their own (a
-generic with a constraint is often the better tool); everything else is typed. A test that breaks on a narrower type
-is checked: adjusted where it pinned a wrong or needlessly loose assumption, kept (and the code flexible) where it
-shows a real need.
+**Where `any` stays:** the vendored framework core (`app/core/`) and generated files, which are not edited here and
+are excluded from lint, so they get no comment; a third-party API whose types are missing or wrong, where a correct
+type costs more than the code it guards. Such an `any` in project code carries the narrow suppression with its
+reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>` (oxlint accepts `typescript/…` and
+`@typescript-eslint/…`), so lint stays green where the project denies warnings, a reviewer can judge it and a later
+session can remove it. In nuxt-extensions and ng-base, and in a project composable or component built for reuse, an
+`any` stays only at an extension point consumers foreseeably fill with shapes of their own (a generic with a
+constraint is often the better tool); everything else is typed. In nuxt-extensions and ng-base an `any` in an
+exported signature is narrowed only as a planned MINOR with a migration guide, because every project pins them
+exactly. A test that breaks on a narrower type is checked: its types are adjusted where they pinned a wrong or
+needlessly loose assumption, its assertions never get weaker, and a library test that breaks on a narrower public type
+is consumer evidence, so the type stays.
 The rules and the measurement behind them, backend included: `generating-nest-servers` →
 `reference/typescript-conventions.md`, "`any` is the last resort".
 
 **Suppression comments follow the same rule** (same file, "Suppression comments are the last resort too"): fix the
 cause first; where a suppression is right, `-next-line` with the one rule named, `@ts-expect-error` instead of
-`@ts-ignore`, and the reason after `--` on the same line. A `vue/no-v-html` suppression needs sanitized content
-(DOMPurify) and says so, because unsanitized `v-html` is an XSS path.
+`@ts-ignore`, and the reason after `--` on the same line. oxlint lints only the `<script>` block and has no
+`vue/no-v-html` rule, so no lint flags `v-html` and such a comment in a template does nothing. Every `v-html` a change
+adds is a review item: its content is sanitized (DOMPurify) or comes from trusted code, and a template comment says
+which, because unsanitized `v-html` is an XSS path.
 
 ## Variables
 

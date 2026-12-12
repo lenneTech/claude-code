@@ -140,6 +140,11 @@ bundles they want; if a finding was worth reporting under these gates, it was wo
 only question left for the user is the rare one Phase 6 actually asks: a fix that turns out to
 exceed the ticket's scope.
 
+One thing runs beside the bar, not through it: the cleanup Phase 2 step 6 hands to Phase 6 (an
+`any`, a suppression, a debug `console.*`, a `TODO` in the files this diff touches). It is no
+finding, a reviewer does not report it, and it does not make a clean review unclean; the closing
+block names each change it made that alters behaviour.
+
 ## Related Commands
 
 | Command | Purpose |
@@ -499,16 +504,24 @@ finding.
 
 6. **Cleanup Check:** what the diff added and leaves behind.
    ```bash
-   git diff -U0 <base-branch>...HEAD | grep -nE '^\+.*(TODO|FIXME|HACK|XXX|console\.|debugger|:\s*any\b|\bas any\b|any\[\]|<any>|eslint-disable|oxlint-disable|@ts-ignore|@ts-nocheck|@ts-expect-error)'
+   P='TODO|FIXME|HACK|XXX|console\.|debugger|:\s*any\b|\bas any\b|\bany\[\]|[<,]\s*any\s*[>,]|=\s*any\s*>|eslint-disable|oxlint-disable|@ts-ignore|@ts-nocheck|@ts-expect-error'
+   git diff -U0 <base-branch>...HEAD | grep -nE "^\+.*($P)"
+   git ls-files --others --exclude-standard | xargs grep -nE "$P" /dev/null   # untracked files of the range
    ```
    A `console.log` or `debugger` **added by this diff** is a High finding (it ships noise or a
    breakpoint to production). So is any other `console.*` the diff adds to server code: server
    code logs through Nest's `Logger`, the only path the deployed log levels filter, so a
    `console.debug` there prints in production too. Not findings: `console.error` / `console.warn`
-   for a real failure in app code, the bootstrap in `main.ts`, CLI scripts, migrations, tests.
+   for a real failure in frontend code, `main.ts` and `config.env.ts`, CLI and build scripts,
+   migrations, test setup and test infrastructure, and the `listening on` line of an Angular
+   `src/server.ts` (`check-server-start` waits for it). Phase 6 never deletes a `console.error`
+   in a catch without putting the same information into a logger call.
    In a framework library (nest-server, nuxt-extensions, ng-base) and in a project module built for
    reuse, an `any` at an extension point projects foreseeably fill with shapes of their own is
-   intended flexibility and is left alone; any other `any` there counts like everywhere else. Elsewhere:
+   intended flexibility and is left alone; any other `any` there counts like everywhere else,
+   except in an exported signature of a library, which Phase 6 leaves as it is: every project pins
+   the library exactly, so narrowing it is a breaking change that needs a planned MINOR with a
+   migration guide, and the closing block names it. Elsewhere:
    an `any` the diff adds without its narrow suppression and reason
    (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`) is no finding under the bar either, and
    still does not stay: Phase 6 replaces it with the type (`generating-nest-servers` →
@@ -522,12 +535,18 @@ finding.
    fail Gate 3 as findings: a `TODO`, `FIXME`, `HACK` or `XXX`, and a `console.*`, `any` or
    suppression that breaks the rules above, in a file this diff changes
    (`grep -nE 'TODO|FIXME|HACK|XXX' <changed files>`). Phase 6 resolves each one whose solution is
-   fully at hand: the code and the information are there, and no decision of the user is needed.
-   The rest go into the closing block with what is missing. Only the files the change edits by hand
-   count: a file touched only mechanically (a formatter run, an import rewrite such as
-   `lt server convert-esm`, a codemod rename, a core sync) does not, and neither do files the diff
-   does not touch. Above 20 such items in one review, nothing beyond the diff's own added lines is
-   fixed, and the closing block gives the count per file instead.
+   fully at hand: the marker says what to do, the code and the information are there, a
+   precondition it names is verifiable, and no decision of the user is needed. A resolution that
+   changes behaviour gets a test and is listed in the closing block with file and line; one that
+   would change permissions, tenant scoping or authentication, delete data or trigger an external
+   effect (mail, payment, webhook) is not applied but listed there with the ready fix, for the
+   developer's yes. Typing a `catch` keeps every condition it had. The rest go into the closing
+   block with what is missing. Only the files the change edits by hand count: a file touched only
+   mechanically (a formatter run, an import rewrite such as `lt server convert-esm`, a codemod
+   rename, a core sync) does not, and neither do the vendored cores (`src/core/`, `app/core/`),
+   generated files or files the diff does not touch. Above 20 such items in one review, nothing
+   beyond the diff's own added lines is fixed, and the closing block gives the count per file
+   instead.
 
 7. **Architecture Decisions:** in a repository with an ADR log
    (`node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs" list --active`), run the
@@ -1102,12 +1121,16 @@ regression test: re-run the script (it reads the version from the registry), and
 build the runner stage and `docker run --rm --entrypoint node <image> -p process.version`. A finding
 on another long-lived branch is fixed here only on the reviewed branch; for that branch, step 3 asks.
 
-**Every `any` Phase 2 step 6 listed** gets its type in the same pass: the model field, the input or generated type,
-`unknown` with narrowing, `Record<string, unknown>`, or in an API test the expected shape on the `testHelper` result.
-One that truly cannot be typed keeps the narrow suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. A suppression comment it listed gets its cause fixed, or
+**Every `any` Phase 2 step 6 listed** gets its type in the same pass: the input or generated type, an intersection
+for a field the model does not declare (`Offer & { tenantId: string }`; declaring it on the model is a model change,
+not a typing fix), `unknown` with narrowing, `Record<string, unknown>`, or in an API test the expected shape on the
+`testHelper` result. A typed `catch` keeps every condition it had, and a test keeps every assertion at its strength.
+An exported signature of a framework library stays as it is (step 6). One that truly cannot be typed keeps the narrow
+suppression with its reason, `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`. A suppression comment it listed gets its cause fixed, or
 the narrow form with its reason. A marker (`TODO`, `FIXME`, `HACK`, `XXX`) or rule violation it found in a touched
-file is resolved the same way when its solution is fully at hand, and the marker goes with it. On another session's
-unfinished code the step 3 rule applies.
+file is resolved the same way when its solution is fully at hand, under the limits of step 6 (behaviour changes with
+a test and named, permissions and external effects only with the developer's yes), and the marker goes with it. On
+another session's unfinished code the step 3 rule applies.
 
 **2. Re-run the check script** after all fixes, per the `running-check-script` skill. Fixes that
 break the build are worse than the findings they addressed. Iterate until green.
@@ -1160,7 +1183,7 @@ applies, and in practice a review should file zero.
 - Behoben: N Findings (C1, C2, H1 …), M Dateien geändert
 - Regressionstests ergänzt: N
 - Check nach den Fixes: gruen / <blocker>
-- Marker und Regelverstöße in berührten Dateien: N erledigt; offen: <Datei:Zeile — was zur Lösung fehlt, über 20 als Anzahl pro Datei, oder "keine">
+- Marker und Regelverstöße in berührten Dateien: N erledigt; mit Verhaltensänderung: <Datei:Zeile — was sich ändert, Test, oder "keine">; wartet auf Freigabe: <Datei:Zeile — fertiger Fix, oder "keine">; offen: <Datei:Zeile — was zur Lösung fehlt, über 20 als Anzahl pro Datei, oder "keine">
 - Zurückgegeben an andere Sessions: <Finding-IDs + Autor, oder "keine">
 - Tickets angelegt: <Ticket-IDs, oder "keine">
 - Nächster Schritt: <Browser-Walk / MR erstellen / `/lt-dev:check`>
