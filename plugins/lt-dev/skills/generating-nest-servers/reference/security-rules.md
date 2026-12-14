@@ -51,7 +51,7 @@ Each item below opens an access-control or data-exposure hole; the reason is giv
 1. **Never remove or weaken `@Restricted()` decorators** to make tests pass — they are the access control the test is supposed to prove
 2. **Never change `@Roles()` decorators** to more permissive roles for test convenience — the wider role ships to production with the test
 3. **Never modify `securityCheck()` logic** to bypass security in tests — it is the per-object filter every response passes through
-4. **Never remove class-level `@Restricted(RoleEnum.ADMIN)`** - it's a security fallback
+4. **Never remove the class-level fallback**: `@Roles(RoleEnum.ADMIN)` on a controller or resolver, `@Restricted(RoleEnum.ADMIN)` on a model or input. Each protects whatever carries no decorator of its own
 5. **Never use `model.collection.*` or `model.db.*` methods** — these bypass all Mongoose security plugins (Tenant, Audit, RoleGuard, Password).
    - Use `Model.create(doc)` instead of `collection.insertOne(doc)` — fastest for single docs (3x faster than `save()`, 9x less memory). For batch inserts: `Model.insertMany(docs)`
    - Use `Model.bulkWrite(ops)` instead of `collection.bulkWrite(ops)`
@@ -178,22 +178,46 @@ These make a test prove the security instead of routing around it.
 ## 🔑 Permission Hierarchy (Specific Overrides General)
 
 ```typescript
-@Restricted(RoleEnum.ADMIN)  // ← FALLBACK: DO NOT REMOVE
+@Roles(RoleEnum.ADMIN)       // ← FALLBACK: DO NOT REMOVE
 export class ProductController {
-  @Roles(RoleEnum.S_USER)    // ← SPECIFIC: This method is more open
-  async createProduct() { }   // ← S_USER can access (specific wins)
+  @Roles(RoleEnum.S_USER)    // ← adds S_USER: admins and every signed-in user
+  async createProduct() { }
 
-  async secretMethod() { }    // ← ADMIN only (fallback applies)
+  async secretMethod() { }    // ← ADMIN only (the class applies)
 }
 ```
 
-**Why class-level `@Restricted(ADMIN)` stays:**
+**Why the class-level `@Roles(ADMIN)` stays:**
 - If someone forgets `@Roles()` on a new method -> it's secure by default
 - Shows the class is security-sensitive
 - Fail-safe protection
 
-**⚠️ A controller with NO class-level guard is a public-endpoint trap.** The roles guard (e.g. `BetterAuthRolesGuard.canActivate`) reads `@Roles` metadata from handler AND class (class **cascades** to methods without their own `@Roles`). But if there is **no** `@Roles` (and no class `@Restricted`) on **either** level, the guard returns `true` → the endpoint is reachable **without authentication**. Therefore:
-- **Give every controller a class-level guard** — either `@Roles(RoleEnum.ADMIN)` or `@Restricted(RoleEnum.ADMIN)` (or an explicit `@Roles(RoleEnum.S_EVERYONE)` when public is intended). A new controller whose class AND methods both lack any role/restriction decorator is a silent auth bypass.
+**Routes are guarded by `@Roles()`, never by `@Restricted()`.** The role guards (`RolesGuard`, `BetterAuthRolesGuard`)
+and `CoreTenantGuard` read `@Roles()` on the handler and its class. `@Restricted()` is a field-level decorator for
+models and inputs. Up to nest-server 12.16.x / 11.47.x no guard reads it on a route, so a controller with only
+`@Restricted(RoleEnum.ADMIN)` and a handler without `@Roles()` is **public**. Observed 2026-12-13: a project route with
+`@Restricted(S_SELF, ADMIN)` alone let anonymous callers delete any user. From 12.17.0 / 11.48.0,
+`security.routeRoles.restrictedFallback` (default `true`) reads it as `@Roles()` where neither the handler nor the class
+declares `@Roles()`, and the boot lists those routes. Declare `@Roles()` anyway: the fallback is a safety net, and a
+project on an older version has none. A `@Restricted()` found on a controller is replaced by the equivalent `@Roles()`,
+never just deleted, because on 12.17.0 and later it may be what guards the route.
+
+**How handler and class roles combine** (`security.routeRoles.combine`, 12.17.0; the starter sets `'extend'`):
+
+| Case | Rule |
+|---|---|
+| Handler with `@Roles()` under a class with `@Roles()` | `'extend'`: the handler adds to the class, either set admits (OR). `'override'`: the handler replaces the class. Unset: as before 12.17.0, the role guards combine like `'extend'` |
+| Handler narrower than an opening system role of its class (class `S_USER`, handler `ADMIN`) | Contradicts itself and is reported at boot. Unset, the role guards let every signed-in user in through the class; under `'extend'` the handler decides. Write `@Roles(RoleEnum.ADMIN, { combine: 'override' })` on such a handler, or move the opening role from the class to the handlers that need it |
+| Public route | `@Roles(RoleEnum.S_EVERYONE)`, explicitly |
+| `S_SELF` on a route | From 12.17.0 / 11.48.0 all three guards grant it when the route parameter `id` (GraphQL: the `id` argument; on 12.x also an agent or MCP call's `id` argument) equals the user's id, never the body or the query. Before, only `BetterAuthRolesGuard` did, so `@Roles(S_SELF, ADMIN)` refused users their own record in a legacy project and under multi-tenancy |
+| AI or MCP tool built from a route | `readonly roles = rolesOfRoute(OfferController, 'findOne')` (12.17.0) takes the route's strictest roles and throws for a route without any |
+
+`combine` and `@Roles(..., { combine })` exist from 12.17.0; 11.48.0 on `release/11.x` carries only
+`restrictedFallback`, the `S_SELF` rule and the boot report. The option reference is the `IRouteRolesConfig` section of
+`FRAMEWORK-API.md` in the installed package (`node_modules/@lenne.tech/nest-server/`, or the vendored core).
+
+**⚠️ A controller with NO class-level guard is a public-endpoint trap.** The guards read `@Roles()` from handler AND class (the class **applies** to methods without their own `@Roles()`). If there is **no** `@Roles()` on **either** level, the guard returns `true` → the endpoint is reachable **without authentication** (from 12.17.0 a `@Restricted()` there counts as the fallback above). Therefore:
+- **Give every controller a class-level `@Roles(RoleEnum.ADMIN)`** (or an explicit `@Roles(RoleEnum.S_EVERYONE)` when public is intended). A new controller whose class AND methods both lack `@Roles()` is a silent auth bypass.
 - **Do not duplicate the class role on every method.** A method-level `@Roles(ADMIN)` identical to the class `@Roles(ADMIN)` is dead code; rely on the cascade and add a method-level `@Roles` ONLY when it differs from the class. Likewise `@Roles` already triggers the global guard incl. JWT auth — a redundant `@UseGuards(AuthGuard(...))` adds nothing (keep only *additional* guards like `RateLimitGuard`).
 
 ---
@@ -204,14 +228,14 @@ export class ProductController {
 
 ```typescript
 // BEFORE (secure):
-@Restricted(RoleEnum.ADMIN)
+@Roles(RoleEnum.ADMIN)
 export class ProductController {
   @Roles(RoleEnum.S_USER)
   async createProduct() { ... }
 }
 
 // AFTER (FORBIDDEN - security weakened!):
-// @Restricted(RoleEnum.ADMIN)  ← NEVER remove this!
+// @Roles(RoleEnum.ADMIN)  ← NEVER remove this!
 export class ProductController {
   @Roles(RoleEnum.S_USER)
   async createProduct() { ... }
@@ -222,7 +246,7 @@ export class ProductController {
 
 A test made green by weakening security ships the weakened security to production.
 
-- **Never remove or weaken `@Restricted()` decorators** on Controllers, Resolvers, Models, or Objects
+- **Never remove or weaken `@Roles()`** on controllers and resolvers, or `@Restricted()` on models, inputs and objects
 - **Never change `@Roles()` decorators** to more permissive roles just to make tests pass
 - **Never modify `securityCheck()` logic** to bypass security for testing
 
@@ -245,26 +269,28 @@ A test made green by weakening security ships the weakened security to productio
 
 ### ⭐ Key Concept: Specific Overrides General
 
-The `@Restricted()` decorator on a class acts as a **security fallback** - if a method/property doesn't specify permissions, it inherits the class-level restriction. This is a **security-by-default** pattern.
+A class-level decorator is a **security fallback**: a method or property without its own permissions inherits it.
+On a controller or resolver that decorator is `@Roles()`, on a model or input it is `@Restricted()` (a route ignores
+`@Restricted()` up to nest-server 12.16.x, see "Permission Hierarchy" above). This is a **security-by-default** pattern.
 
 ### Example - Controller/Resolver
 
 ```typescript
-@Restricted(RoleEnum.ADMIN)  // ← FALLBACK: Protects everything by default
+@Roles(RoleEnum.ADMIN)  // ← FALLBACK: Protects everything by default
 export class ProductController {
 
-  @Roles(RoleEnum.S_EVERYONE)  // ← SPECIFIC: This method is MORE open
+  @Roles(RoleEnum.S_EVERYONE)  // ← adds S_EVERYONE: anyone
   async getPublicProducts() {
-    // Anyone can access this (specific @Roles wins)
+    // Anyone can access this
   }
 
-  @Roles(RoleEnum.S_USER)  // ← SPECIFIC: Logged-in users
+  @Roles(RoleEnum.S_USER)  // ← adds S_USER: logged-in users
   async createProduct() {
-    // S_USER can access (specific wins over fallback)
+    // S_USER and ADMIN can access
   }
 
   async deleteProduct() {
-    // ADMIN ONLY (no specific decorator, fallback applies)
+    // ADMIN ONLY (no decorator of its own, the class applies)
   }
 }
 ```
@@ -275,7 +301,7 @@ export class ProductController {
 @Restricted(RoleEnum.ADMIN)  // ← FALLBACK
 export class Product {
 
-  @Roles(RoleEnum.S_EVERYONE)  // ← SPECIFIC
+  @Restricted(RoleEnum.S_EVERYONE)  // ← SPECIFIC (fields read @Restricted, never @Roles)
   @UnifiedField({ description: 'Product name' })
   name: string;  // Everyone can read this
 
@@ -301,15 +327,15 @@ it('should create product', async () => {
   expect(result.status).toBe(201);  // Fails with 403
 });
 
-//  WRONG FIX: Removing @Restricted from controller
-// @Restricted(RoleEnum.ADMIN)  ← NEVER DO THIS!
+//  WRONG FIX: Removing the class-level @Roles from the controller
+// @Roles(RoleEnum.ADMIN)  ← NEVER DO THIS!
 ```
 
 ### CORRECT Approach
 
 ```typescript
 // Analyze first: Who is allowed to create products?
-// Answer: ADMIN only (based on @Restricted on controller)
+// Answer: ADMIN only (based on the class-level @Roles on the controller)
 
 // Create admin test user
 let adminToken: string;

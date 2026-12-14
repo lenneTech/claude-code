@@ -251,6 +251,101 @@ belongs to the generated project, not to the starter.
    that exists, and a session reading that as "the release did not happen" will
    try to fix a release that is already live. Measured 2026-09-04 on v2.25.1.
 
+### nuxt-base-components (copy-paste UI library, pulled along, never released)
+
+Components, four auth blocks (`BlockLogin`, `BlockRegister`, `BlockPasswordReset`,
+`BlockPasswordSet`) and composables that `lt components add` and `lt blocks add` copy from GitHub
+`main` into a Nuxt project, unpinned (lt CLI, `src/lib/nuxt-base-components.ts`). The repo is a
+Nuxt app of its own with Histoire stories, not an npm package: it has no version, no tag and no
+release, and every push to `main` reaches the next project that runs the CLI. Its only consumer is
+the lt CLI; nuxt-base-starter and nuxt-extensions do not include it. Its own toolchain gates
+nothing a project sees. The gates that count are the starter's, applied to the copied files.
+
+Where the CLI puts a file: a component `X.vue` or a directory `X/` under `components/` goes to
+`app/components/`, a block to `app/pages/` in kebab case without the `block-` prefix
+(`BlockLogin.vue` becomes `app/pages/login.vue`, next to the starter's own `app/pages/auth/`),
+composables to `app/composables/`. The entry's record in `config.json` installs its npm packages
+with `--save-exact` (a package the project already has is left alone) and pulls in the components
+and composables it names. Every composable in the repo is named by some record, so adding all
+components and blocks covers them.
+
+**When the check runs:**
+
+- A change in nuxt-extensions or nuxt-base-starter that nuxt-base-components has to follow:
+  lint, format or tsconfig rules, the Nuxt, Nuxt UI, Tailwind or Vue version, the layout of
+  `app/`, auth or composable APIs. Run it against the starter state that is about to ship, before
+  the starter's push.
+- Every `/lt-dev:maintenance:maintain-stack` round, after nuxt-base-starter (maintenance moves
+  exactly those versions and the lint toolchain), and the smoke test's Nuxt project.
+- Every change to nuxt-base-components itself, before its push.
+
+**The check: the starter's gates over every component and block.** Work outside every checkout:
+
+```bash
+STARTER=<nuxt-base-starter checkout, or a fresh clone of its main>
+WORK=$(mktemp -d)
+git clone -q --depth 1 https://github.com/lenneTech/nuxt-base-components.git "$WORK/nbc"
+rsync -a --exclude node_modules --exclude '.nuxt*' --exclude .output \
+  "$STARTER/nuxt-base-template/" "$WORK/app/"
+cd "$WORK/app" && pnpm install --frozen-lockfile
+for c in $(ls "$WORK/nbc/components" | sed 's/\.vue$//'); do lt components add "$c" --noConfirm; done
+for b in $(ls "$WORK/nbc/blocks" | sed 's/\.vue$//'); do lt blocks add "$b" --noConfirm; done
+pnpm run lint
+pnpm run format:check
+pnpm run typecheck
+```
+
+All three exit 0. The template has its own `pnpm-lock.yaml`, so the export installs exactly what a
+generated project gets. `rm -rf "$WORK"` when done.
+
+**Prove the copy is complete before you read a green gate.** The CLI catches its own errors and
+exits 0, and it lists files through the unauthenticated GitHub API, which allows 60 requests per
+hour per IP (`x-ratelimit-limit: 60`, measured 2026-12-13). One full run costs about 34 of them. A
+second run within the hour, or anything else on the same network using that API, leaves entries
+out, and lint and typecheck then pass on what did arrive. So a command that runs the check hands
+the two `main` commits it checked to the smoke test (`--components-checked`), which skips the same
+check on the same commits. Compare every source file with its target:
+
+```bash
+cd "$WORK/nbc/components" && find . -type f | while read -r f; do
+  cmp -s "$f" "$WORK/app/app/components/$f" || echo "missing: app/components/$f"; done
+cd "$WORK/nbc/composables" && for f in *; do
+  cmp -s "$f" "$WORK/app/app/composables/$f" || echo "missing: app/composables/$f"; done
+cd "$WORK/nbc/blocks" && for f in *.vue; do
+  t=$(printf '%s' "$f" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z' | sed 's/^block-//')
+  cmp -s "$f" "$WORK/app/app/pages/$t" || echo "missing: app/pages/$t"; done
+```
+
+No output means complete. After a rate limit, wait for the reset that
+`curl -s https://api.github.com/rate_limit` names (`gh api rate_limit` shows the authenticated
+quota instead) and add the missing entries. A `missing` line can also be a file of the same name in the starter,
+which keeps the CLI from copying (`already exists`): a naming conflict to resolve in one of the
+two repos.
+
+**A red gate is a nuxt-base-components finding.** Fix the file at its source, so the next project
+gets compliant files; the starter's rules stay as they are, unless a rule is itself the defect.
+
+**Test a fix before it goes live.** The CLI reads only GitHub `main`, and a push there is live, so
+check a fix from the local checkout first: in the exported template, copy the files the way the CLI
+would and install the packages its records name, then run the three gates.
+
+```bash
+NBC=<nuxt-base-components checkout>
+cp -R "$NBC/components/." app/components/
+cp "$NBC/composables/"* app/composables/
+for f in "$NBC/blocks/"*.vue; do
+  cp "$f" "app/pages/$(basename "$f" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z' | sed 's/^block-//')"; done
+pkgs=$(node -e 'const c=require(process.argv[1]).config, p=require(process.cwd()+"/package.json"), have={...p.dependencies,...p.devDependencies}; console.log([...new Set(Object.values(c).flatMap((v) => v.npm || []))].filter((n) => !have[n.replace(/(.)@.*$/, "$1")]).join(" "))' "$NBC/config.json")
+[ -z "$pkgs" ] || pnpm add --save-exact $pkgs
+```
+
+Then ship it: `/lt-dev:review --base=origin/main` in nuxt-base-components, commit with a
+conventional message, push `main` on the channel the push-channel rule picks, and run the check
+once more through the CLI against `main`. No version, no tag, no GitHub release. When the fix
+follows a starter change, push nuxt-base-components first if its files pass both the old and the
+new starter (a stricter lint rule, for instance), so no window opens in which new projects get
+failing files; where they cannot pass both (a Nuxt major), push the two back to back.
+
 ### ng-base (npm package `@lenne.tech/ng-base`; Angular frontend library, consumed by ng-base-starter)
 
 > **The MAJOR digit is the Angular major** (`22.x` is Angular 22), the way nuxt-extensions' tracks Nuxt;

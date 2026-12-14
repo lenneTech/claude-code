@@ -42,7 +42,7 @@ Work in the checkout you are started in; it holds the feature branch the caller 
 5. Analyze permissions before writing tests
 6. Test with the least privileged authorized user
 7. Run `lt server permissions --failOnWarnings` after creating modules
-8. Give every controller a class-level guard (`@Roles(ADMIN)` or `@Restricted(ADMIN)`; explicit `@Roles(S_EVERYONE)` only when public is intended). A controller with no class/method role decorator is reachable without auth (the roles guard returns `true` when no roles metadata exists). Rely on the cascade instead of repeating the class role on every method.
+8. Give every controller a class-level `@Roles(ADMIN)` (explicit `@Roles(S_EVERYONE)` only when public is intended). A route with no `@Roles()` on handler or class is reachable without auth (the guards return `true` when no roles metadata exists). `@Restricted()` is field-level: on a controller it guards nothing up to nest-server 12.16.x and is only a boot-reported fallback from 12.17.0, so never rely on it there. Rely on the cascade instead of repeating the class role on every method; handler roles add to the class's, and a handler stricter than an opening class role declares `@Roles(..., { combine: 'override' })` (generating-nest-servers security-rules.md, "Permission Hierarchy").
 9. Re-instantiate nested class properties in a Model's `map()` via `mapClasses`/`mapClassesAsync`. A `map()` that only calls `super.map(input)` leaves embedded objects as plain objects → their `@Restricted`/`@UnifiedField({ roles })` is silently bypassed (latent data leak). Init Model properties with `= undefined`.
 10. `@UnifiedField`: declare the type where the compilers disagree. A field whose declared type is a null union (`null | number`), a type alias or an enum gets `type: () => Number` / `Boolean` / `String`, an enum `enum: X` together with `type: () => String` / `Number` (with `mongoose` the schema takes its type from `type`, not from `enum`); interface, `Record` and mixed fields get a class with `type: () => X` or `isAny: true`. Without it the dev start (SWC) and the build (`tsc`) read different `design:type`, and the dev API rejects input the deployed one accepts (generating-nest-servers `reference/framework-guide.md`). From nest-server 12.8.7 on, `pnpm run check:unified-field-types -- --fix` writes the clear cases.
 
@@ -231,7 +231,7 @@ src/server/modules/[module-name]/
 @ObjectType({ description: 'Product entity (Produkt-Entität)' })
 export class Product extends CoreModel {
 
-  @Roles(RoleEnum.S_EVERYONE)
+  @Restricted(RoleEnum.S_EVERYONE)
   @UnifiedField({ description: 'Product name (Produktname)' })
   name: string;
 
@@ -387,25 +387,25 @@ Use `Force`/`Raw` only in system-internal flows (credential verification needs p
 | Alphabetical order | All properties in Model, CreateInput, UpdateInput, in alphabetical order |
 | Descriptions on every property | `@UnifiedField({ description: '...' })` — same text in all 3 files |
 | No `declare` keyword | Use `override` if extending, not `declare` (breaks decorators) |
-| Class-level `@Restricted` | Every Model and Controller has `@Restricted(RoleEnum.ADMIN)` |
-| Method-level `@Roles` | Every endpoint has an explicit `@Roles()` decorator |
+| Class-level fallback | Every Model has `@Restricted(RoleEnum.ADMIN)`, every Controller `@Roles(RoleEnum.ADMIN)` |
+| Route `@Roles` | Every endpoint is covered by `@Roles()` on the handler or the class |
 
 ## Controller Rules
 
 ### Permission Hierarchy: Specific Overrides General
 
 ```typescript
-@Restricted(RoleEnum.ADMIN)  // FALLBACK — DO NOT REMOVE
+@Roles(RoleEnum.ADMIN)  // FALLBACK — DO NOT REMOVE
 @Controller('api/products')
 export class ProductController {
 
-  @Roles(RoleEnum.S_EVERYONE)  // SPECIFIC: public access
+  @Roles(RoleEnum.S_EVERYONE)  // adds S_EVERYONE: public access
   @Get()
   async findAll(@CurrentUser() user: User): Promise<Product[]> {
     return this.productService.find({ currentUser: user });
   }
 
-  @Roles(RoleEnum.S_USER)  // SPECIFIC: logged-in users
+  @Roles(RoleEnum.S_USER)  // adds S_USER: logged-in users
   @Post()
   async create(
     @Body() input: ProductCreateInput,
@@ -422,7 +422,7 @@ export class ProductController {
 }
 ```
 
-**Why class-level `@Restricted(ADMIN)` stays:**
+**Why the class-level `@Roles(ADMIN)` stays:**
 - Forgotten `@Roles()` on new methods → secure by default
 - Fail-safe protection for every new endpoint
 - It therefore stays in place; removing it is not allowed
@@ -729,7 +729,8 @@ console.error(error)                                 // USE: this.logger.error(e
 declare name: string;                     // USE: @UnifiedField({...}) name: string;
 
 // FORBIDDEN: Removing security decorators
-// @Restricted(RoleEnum.ADMIN)            // NEVER comment out or remove
+// @Roles(RoleEnum.ADMIN) on a controller  // NEVER comment out or remove
+// @Restricted(RoleEnum.ADMIN) on a model  // NEVER comment out or remove
 
 // FORBIDDEN: Weakening @Roles for convenience
 @Roles(RoleEnum.S_EVERYONE)               // DON'T change from S_USER just because test fails

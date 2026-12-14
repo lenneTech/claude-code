@@ -123,6 +123,7 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
 6. Values a tenant user writes (templates, placeholders, "credential from env" fields) resolve only an explicit allow-list, never `process.env` at large, because the platform environment holds every tenant's secrets (Rule 17)
 7. Every server-side request to a user-entered URL passes an SSRF guard that refuses loopback, private, link-local (cloud metadata), CGNAT and ULA addresses and re-checks every redirect (Rule 18)
 8. `@Roles` protects its controller only: a service that MCP tools, jobs or sockets call directly checks the role itself via `RequestContext.get()?.tenantRole` (Rule 19)
+9. Every route is guarded by `@Roles()`: `@Roles(RoleEnum.ADMIN)` on the class as fallback, `@Roles(RoleEnum.S_EVERYONE)` for a public route. `@Restricted()` is field-level and never guards a route up to nest-server 12.16.x, so a controller with only `@Restricted()` is public; from 12.17.0 it is a fallback reported at boot. Handler roles add to the class's (`security.routeRoles.combine: 'extend'`); a stricter handler declares `@Roles(..., { combine: 'override' })`, an AI tool takes a route's roles via `rolesOfRoute()` ("Permission Hierarchy" in security-rules.md)
 
 **Complete security rules: [reference/security-rules.md](${CLAUDE_SKILL_DIR}/reference/security-rules.md)** | **OWASP checklist: [reference/owasp-checklist.md](${CLAUDE_SKILL_DIR}/reference/owasp-checklist.md)**
 
@@ -382,6 +383,8 @@ Generated imports match the project mode, since the other mode's path does not r
 | `src/core/common/interfaces/server-options.interface.ts` | ALL config interfaces (`IServerOptions`, `IBetterAuth`, `ICoreModuleOverrides`) |
 | `src/core/common/interfaces/service-options.interface.ts` | `ServiceOptions` interface for service method calls |
 | `src/core/common/services/crud.service.ts` | CrudService base class — ALL services extend this |
+| `src/core/common/helpers/route-roles.helper.ts` | How class and handler `@Roles()` combine for every guard (`security.routeRoles`, 12.17.0) |
+| `src/core/common/helpers/route-self.helper.ts` | `S_SELF` on a route: which id it is checked against (12.17.0) |
 | `src/core/modules/*/INTEGRATION-CHECKLIST.md` | Integration steps when extending core modules |
 | `src/core/modules/*/README.md` | Per-module documentation and usage |
 | `docs/REQUEST-LIFECYCLE.md` | Complete request flow, interceptors, decorators |

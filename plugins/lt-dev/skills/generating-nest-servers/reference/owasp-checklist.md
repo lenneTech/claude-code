@@ -176,7 +176,7 @@ res.cookie('refreshToken', refreshToken, {
 | 5.1 | Use only trusted objects for access decisions | Server-side user object from token, not client |
 | 5.2 | Single site-wide access control component | AuthGuard + RolesGuard combination |
 | 5.3 | Access controls fail securely | Default deny, explicit allow |
-| 5.4 | Deny access by default | `@Restricted(RoleEnum.ADMIN)` class default |
+| 5.4 | Deny access by default | `@Roles(RoleEnum.ADMIN)` class default on controllers, `@Restricted(RoleEnum.ADMIN)` on models |
 | 5.5 | Enforce access control at every request | Global guards in main.ts |
 | 5.6 | Segregate privileged logic from other code | Separate admin modules |
 | 5.7 | Restrict access to files/resources | S3 pre-signed URLs, file guards |
@@ -192,10 +192,10 @@ res.cookie('refreshToken', refreshToken, {
 
 ```typescript
 // Default-deny with class decorator
-@Restricted(RoleEnum.ADMIN)  // Fallback: admin only
+@Roles(RoleEnum.ADMIN)  // Fallback: admin only (a route never reads @Restricted up to nest-server 12.16.x)
 @Controller('products')
 export class ProductController {
-  @Roles(RoleEnum.S_EVERYONE)  // Override: public
+  @Roles(RoleEnum.S_EVERYONE)  // Adds S_EVERYONE: public
   @Get()
   findAll() {}
 

@@ -6,8 +6,9 @@ allowed-tools: Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), 
 
 # Maintaining the lt Stack (all base repos)
 
-The eight stack repos (two frontend lines, Nuxt and Angular, on one backend) are maintained and
-released in dependency order; the two marketplace repos release on their own. Canonical
+The nine stack repos (two frontend lines, Nuxt and Angular, on one backend) are maintained and
+released in dependency order, except nuxt-base-components, which is checked and pushed but never
+released; the two marketplace repos release on their own. Canonical
 source is [github.com/lenneTech](https://github.com/lenneTech); releasing needs a
 local clone of each, and that checkout path differs per machine — locate it instead
 of assuming one:
@@ -28,6 +29,9 @@ Wave 1 (parallelizable):   nuxt-extensions   ng-base           nest-server      
                                  │                │                  │
                                  ▼                ▼                  ▼     (wait for npm publish!)
 Wave 2 (parallelizable):   nuxt-base-starter  ng-base-starter   nest-server-starter
+                                 │
+                                 ▼
+Pull-along check:          nuxt-base-components  (starter gates over every component and block; no release)
                                  │
                                  ▼
 Validation:                /lt-dev:fullstack:smoke-test  (exercises ALL repos live; Nuxt and Angular by default)
@@ -93,6 +97,10 @@ A MINOR's release notes (for the marketplaces, the bump message) open with what 
 without anyone deciding it. Updaters write the pin exactly and report a range they find. An update
 applies every migration guide between the current and the target version, in order; for nest-server
 it also installs minor by minor (`nest-server-updating`).
+
+**nuxt-base-components has no version.** Nothing publishes it: `lt components add` and `lt blocks add` copy its
+files from `main`, so the push to `main` is the release. It has no `version` to raise, no tag and no GitHub release,
+and its gates run before that push ([recipes.md](recipes.md#nuxt-base-components-copy-paste-ui-library-pulled-along-never-released)).
 
 **Reading versions across the nuxt-extensions jump.** nuxt-extensions went from `1.28.0` straight to
 `4.0.0` when its MAJOR was tied to Nuxt 4, and nuxt-base-starter from `2.38.5` to `4.0.0` with it.
@@ -246,6 +254,10 @@ What does **not** go over messages: which repos exist and in which order they go
 - **The two frontend lines are kept in step.** A change to nuxt-extensions / nuxt-base-starter gets its equivalent in
   ng-base / ng-base-starter and the other way round, wherever the other line has the same concern; a release round
   names per change whether the counterpart was made, handed over, or has none (contributing-to-lt-framework). Kai, 2026-11-10.
+- **nuxt-base-components is pulled along.** A change in nuxt-extensions or nuxt-base-starter that nuxt-base-components
+  has to follow (contributing-to-lt-framework, "nuxt-base-components is pulled along") is carried into it in the same
+  round, and [its check](recipes.md#nuxt-base-components-copy-paste-ui-library-pulled-along-never-released) proves it:
+  the starter's `lint`, `format:check` and `typecheck` over every component and block. Kai, 2026-12-13.
 - **Nothing is published before `/lt-dev:review` ran** over that repo's release diff
   (`/lt-dev:review --base=<last release tag>`, which includes uncommitted and untracked files),
   after its maintenance and before its version bump. Take the tag from `origin/main`:
@@ -394,15 +406,16 @@ What does **not** go over messages: which repos exist and in which order they go
 
 ## Recipes per repo
 
-Read [recipes.md](recipes.md) before releasing any single repo: it holds the numbered release steps and version-number rules for nuxt-extensions, nest-server (incl. the `publish.yml` job split), lt-monorepo, lt CLI, nuxt-base-starter, ng-base, ng-base-starter, nest-server-starter, and the two marketplace repos (`claude-code`, `claude-code-internal`).
+Read [recipes.md](recipes.md) before releasing any single repo: it holds the numbered release steps and version-number rules for nuxt-extensions, nest-server (incl. the `publish.yml` job split), lt-monorepo, lt CLI, nuxt-base-starter, the check and push of nuxt-base-components (no release), ng-base, ng-base-starter, nest-server-starter, and the two marketplace repos (`claude-code`, `claude-code-internal`).
 
 ## Single-repo fast path (`/lt-dev:publish`)
 
 The same recipes serve a second entry point: publish ONE repo's changes
 quickly and update only its downstream chain (nest-server →
-nest-server-starter; nuxt-extensions → nuxt-base-starter; ng-base → ng-base-starter). The target repo
+nest-server-starter; nuxt-extensions → nuxt-base-starter; ng-base → ng-base-starter), plus the
+nuxt-base-components check where a nuxt-base-starter change touches what it has to follow. The target repo
 is auto-detected from the current working directory (origin remote matched
-against the eight stack repos plus the two marketplace repos) or passed
+against the nine stack repos plus the two marketplace repos) or passed
 explicitly. Differences to the full
 cycle: uncommitted changes in the source repo are the payload (not a
 preflight error — but stop on unrelated-looking files), except in
@@ -427,7 +440,8 @@ release) → repeat the smoke-test phase until clean. A fix in a starter
 gets no patch release: a starter's version moves only with its library's
 version, so the fix is committed and pushed with `version` unchanged, no
 bump and no tag ("Version scheme" above, rule 2), and the push is what the
-next smoke round clones.
+next smoke round clones. A fix in nuxt-base-components is pushed to `main` after its check, never
+released.
 
 The smoke test clones the templates from GitHub (`main`), so fixes take
 effect only after commit+push/release of the affected repo, never from the

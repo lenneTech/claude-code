@@ -1,6 +1,6 @@
 ---
 description: Publish the current (or a named) lt base repo as a new version, optionally maintaining dependencies first, then update and release its downstream base repos (nest-server-starter, nuxt-base-starter, ng-base-starter). Smoke test opt-in via --smoke-test.
-argument-hint: '[nest-server|nuxt-extensions|ng-base|lt-monorepo|cli|nuxt-base-starter|ng-base-starter|nest-server-starter|claude-code|claude-code-internal] [--release-as=patch|minor|major] [--skip-downstream] [--maintenance|--skip-maintenance] [--smoke-test] [--dry-run]'
+argument-hint: '[nest-server|nuxt-extensions|ng-base|lt-monorepo|cli|nuxt-base-starter|nuxt-base-components|ng-base-starter|nest-server-starter|claude-code|claude-code-internal] [--release-as=patch|minor|major] [--skip-downstream] [--maintenance|--skip-maintenance] [--smoke-test] [--dry-run]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, AskUserQuestion, ListAgents, SendMessage, TaskStop, Skill(lt-dev:review), Skill(lt-dev:git:commit-message), Skill(lt-dev:plugin:check), Skill(lt-dev:maintenance:maintain), Skill(lt-dev:fullstack:smoke-test), ToolSearch
 disable-model-invocation: true
 ---
@@ -37,7 +37,7 @@ Commands named below as `/lt-dev:<name>` are invoked through the `Skill` tool in
 
 Without an argument, detect which base repo the current working directory
 belongs to (walk up to the git root, match the `origin` remote against
-`lenneTech/{nest-server,nuxt-extensions,ng-base,lt-monorepo,cli,nuxt-base-starter,ng-base-starter,nest-server-starter,claude-code}`
+`lenneTech/{nest-server,nuxt-extensions,ng-base,lt-monorepo,cli,nuxt-base-starter,nuxt-base-components,ng-base-starter,nest-server-starter,claude-code}`
 (match the whole repository name: `ng-base-starter` is not `ng-base`)
 or the private marketplace `claude-code-internal` (an `origin` on the self-hosted GitLab ending in `/claude-code-internal.git`);
 fall back to the directory name). If the cwd is NOT a base repo, stop and
@@ -59,8 +59,8 @@ State the resolution in the report ("lt-dev → releasing claude-code"), since a
 marketplace release always bumps ALL of its plugins in lock-step, not just the
 named one. If that is not wanted, the change has to be split across releases.
 
-With these two repos, all ten base repos are covered: the eight stack repos (the Nuxt and the
-Angular frontend line among them) plus both marketplaces.
+With these two repos, all eleven base repos are covered: the nine stack repos (the Nuxt and the
+Angular frontend line among them, nuxt-base-components included) plus both marketplaces.
 
 Then summarize what would be published: commits ahead of the remote plus
 uncommitted changes (`git status` + `git log @{u}..`). This summary goes
@@ -71,9 +71,11 @@ into the release notes analysis and the final report.
 | Source repo | Downstream updated afterwards |
 |---|---|
 | `nest-server` | `nest-server-starter`, mandatory (lock-step version, `pnpm run update`, migration guides); a release from `release/11.x` goes to the starter's `release/11.x` |
-| `nuxt-extensions` | `nuxt-base-starter`, mandatory (lock-step version, exact pin in `nuxt-base-template/`) |
+| `nuxt-extensions` | `nuxt-base-starter`, mandatory (lock-step version, exact pin in `nuxt-base-template/`), then as in the next row |
+| `nuxt-base-starter` | the nuxt-base-components check when the change touches what it has to follow: lint, format or tsconfig rules, the Nuxt, Nuxt UI, Tailwind or Vue version, the layout of `app/`, auth or composable APIs. A red gate is fixed in nuxt-base-components and pushed, never released (step 5) |
 | `ng-base` | `ng-base-starter`, mandatory (lock-step version, exact pin of `@lenne.tech/ng-base` once it resolves on npm, per the skill's ng-base-starter recipe) |
-| `lt-monorepo`, `cli`, starters | none (chain ends there) |
+| `lt-monorepo`, `cli`, `nest-server-starter`, `ng-base-starter` | none (chain ends there) |
+| `nuxt-base-components` | none. It has no release: this command runs the step 2b review with `--base=origin/main` (there are no tags), the check from the skill's recipe with the local-copy variant, then commits and pushes `main`. No version, no tag, no GitHub release, no maintenance question |
 | `claude-code`, `claude-code-internal` | none — consumers pull via `lt claude plugins` |
 
 **Starters have no releases of their own.** nest-server-starter, nuxt-base-starter and
@@ -109,6 +111,7 @@ the migration guide`).
 |---|---|---|
 | Library: `nest-server`, `nuxt-extensions`, `ng-base` | the core package's major in the release manifest (`@nestjs/core` in `dependencies`, `nuxt` in `peerDependencies`, `@angular/core` in the root `dependencies`); when it differs from the current MAJOR the version is `<major>.0.0`, otherwise the MAJOR stays | MINOR when consumers have to take something into account when migrating (behaviour, code or configuration: a removed or renamed export, a changed signature or default, a new required setting, a narrowed peer range or raised peer floor), with the migration guide saying so first; PATCH for what they can adopt as is, a dependency-only change included unless it asks something of them |
 | Starter | always the library's version (section above) | never chosen |
+| `nuxt-base-components` | none: the repo has no version | none |
 | `cli`, `lt-monorepo`, `claude-code`, `claude-code-internal` | stays; only an explicit decision by the user raises it | as for libraries |
 
 Read the core major with `node -p "require('./package.json').dependencies['@nestjs/core']"` (the
@@ -367,18 +370,28 @@ through the same `lt claude plugins`.
      maintenance per the answer, `check` green) without committing, and its user then types
      `/lt-dev:publish --skip-maintenance` there, which runs the review gate and releases what was
      prepared. A release never starts from a message, so this run ends for that repo here.
+
+   **nuxt-base-components after a nuxt-base-starter change.** Where the chain includes nuxt-base-starter (as the
+   target or downstream) and its diff touches what nuxt-base-components has to follow (chains table), run that check
+   from the skill's recipe against the starter state about to ship, before the starter's push. A red gate is fixed in
+   nuxt-base-components, passes the step 2b review (`--base=origin/main`) and is pushed to `main` first, or right
+   after the starter where the fix cannot pass the old starter too (a Nuxt major). When the check is due and a live
+   session works in nuxt-base-components, that repo gets the step 2 route question like any downstream repo.
 6. **Validate**: downstream `check` green is the default gate; for marketplace
    repos it is `claude plugin validate` per changed plugin. With
    `--smoke-test`, run `/lt-dev:fullstack:smoke-test` afterwards (recommended
    when the change touches scaffold-critical paths: build wiring, auth, SSR,
-   deploy contract). It runs with `--frontend=nuxt` for `nuxt-extensions` and
-   `nuxt-base-starter`, with `--frontend=angular` for `ng-base` and
+   deploy contract). It runs with `--frontend=nuxt` for `nuxt-extensions`,
+   `nuxt-base-starter` and `nuxt-base-components`, with `--frontend=angular` for `ng-base` and
    `ng-base-starter`, and with its default, both frontend lines, for every other
    repo, since nest-server, its starter, lt-monorepo and cli reach both. The smoke
-   test does not apply to marketplace repos.
+   test does not apply to marketplace repos. Where step 5 ran the nuxt-base-components check green, pass
+   `--components-checked=<starter-sha>:<components-sha>` with the two `main` commits it checked, so the smoke test
+   does not repeat it on the same commits (a second run within the hour exceeds GitHub's API limit).
 7. **Report**: versions old→new per repo with the reason for the jump ("Choosing the version"), release links, the review result
    per repo, the route per downstream repo (checkout, worktree with `CLAIM` and
    `LANDED`, or handed over to `<session>` together with the line its user types),
+   the nuxt-base-components check where it ran (the three gates, the completeness comparison, the pushed commit),
    what was NOT released and why (for a library with `--skip-downstream`: the starter
    version now missing), leftovers (none expected — this flow creates no test
    systems unless `--smoke-test` ran, which cleans up after itself).
@@ -387,7 +400,7 @@ through the same `lt claude plugins`.
 
 - `--release-as=…` — force the version jump for the source repo (default:
   "Choosing the version"). Refused for the three starters, whose version only
-  follows their library. `major` is refused for a library whose core package
+  follows their library, and for nuxt-base-components, which has none. `major` is refused for a library whose core package
   keeps its major, and for `cli`, `lt-monorepo` and the marketplaces it needs the
   user's explicit decision; a session never adds it on its own.
 - `--skip-downstream` — publish the source repo only. For a library this leaves

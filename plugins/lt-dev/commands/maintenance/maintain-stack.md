@@ -11,7 +11,7 @@ Orchestrates stack-wide maintenance following the skill **`maintaining-lt-stack`
 The skill is the single source of truth for order, recipes, wait patterns and
 pitfalls, so load it first. This command describes only the orchestration.
 
-**Why unrestricted `Bash`:** this command drives eight repos through `git`, `gh`,
+**Why unrestricted `Bash`:** this command drives nine repos through `git`, `gh`,
 `glab`, `npm`/`pnpm`/`yarn`, `node`, the `turbo` CLI and `mongosh` across two
 release waves plus the smoke-test gate — the CLI surface is too broad and too
 repo-dependent to enumerate as individual patterns.
@@ -43,7 +43,7 @@ This command runs to completion without check-ins. A message without a tool call
   the `IdentityAgent` from `~/.ssh/config`. With 1Password setups it is therefore
   always a false negative, and it used to force needless HTTPS pushes. The skill
   explains the details.
-- All 8 stack repos (ng-base and ng-base-starter included): correct branch (nest-server: `develop`, all others `main`), clean
+- All 9 stack repos (ng-base, ng-base-starter and nuxt-base-components included): correct branch (nest-server: `develop`, all others `main`), clean
   working tree, up to date via `git pull`. A dirty repo stops the run with a list
   of findings, because foreign changes must never be swept into release commits.
 - Smoke-test prerequisites (the Phase 0 table in the smoke-test command), unless
@@ -91,9 +91,18 @@ agent, run `check` (nuxt-base-starter twice, repo root and template; ng-base-sta
 pass the review gate as in Phase 1, set the starter's `version` to the library version it now pins
 exactly (lock-step for all three starters), follow the commit convention, release.
 
+Then run the nuxt-base-components check from the skill's recipes against the nuxt-base-starter
+this round released, in every round: maintenance moves the Nuxt, Nuxt UI, Tailwind and Vue versions
+and the lint toolchain that nuxt-base-components has to follow. A red gate is fixed in
+nuxt-base-components, passes the review gate (`--base=origin/main`, the repo has no tags) and is
+pushed to `main` before Phase 4 clones anything. There is no release. Note the two `main` commits the
+green check ran against (nuxt-base-starter, nuxt-base-components) for Phase 4.
+
 ### Phase 4 — Release gate: smoke test
 
 Run `/lt-dev:fullstack:smoke-test` (via the `Skill` tool: `lt-dev:fullstack:smoke-test`) with `--rounds=<--smoke-rounds>` (default 1)
+and `--components-checked=<starter-sha>:<components-sha>` from Phase 3, so the smoke test does not repeat that check
+on the same commits (a second run within the hour exceeds GitHub's API limit; the recipe explains it),
 to completion. The test clones the freshly released states from GitHub, so it
 validates exactly what customers get. Its default run covers both frontend lines,
 a Nuxt and an Angular project, each with nest-server, so the gate is the same
@@ -105,13 +114,15 @@ Fix each smoke-test finding in the base repo that **caused** it, never only in
 the throwaway project. Release it as a patch using the repo recipe, after the
 review gate (Phase 1), wait for npm
 propagation and repeat the smoke-test phase until no findings remain (at most 3
-iterations, then report the open items). A repeat narrows to `--frontend=nuxt` or
+iterations, then report the open items), with the same `--components-checked` (the smoke test runs the check again
+only where one of the two repos moved). A repeat narrows to `--frontend=nuxt` or
 `--frontend=angular` when every fix of the iteration sits in that frontend line
 (nuxt-extensions and nuxt-base-starter, or ng-base and ng-base-starter); a fix
 anywhere else repeats both. A fix in a starter passes the
 same review gate but gets no patch release: a starter's version moves only with
 its library's version, so it is committed and pushed with `version` unchanged, no
-bump and no tag (skill, "Version scheme"), and the push is what the next smoke round clones.
+bump and no tag (skill, "Version scheme"), and the push is what the next smoke round clones. A fix
+in nuxt-base-components goes the same way; that repo has no version at all.
 
 ### Phase 6 — Cleanliness + report
 
@@ -122,8 +133,8 @@ bump and no tag (skill, "Version scheme"), and the push is what the next smoke r
   are deleted through the TurboOps MCP, as smoke-test Phase 7 describes.
 - No maintenance leftovers: no stashes, no work branches, no half-finished
   releases (every tag has its npm version).
-- Final report: per repo old→new version, release links, smoke-test result,
-  findings + fixes, open manual items.
+- Final report: per repo old→new version, release links, the nuxt-base-components check (gates,
+  completeness, pushed commit), smoke-test result, findings + fixes, open manual items.
 
 ## Flags
 

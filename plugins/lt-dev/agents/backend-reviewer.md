@@ -116,20 +116,22 @@ The 3-layer permission model is the **most critical** review dimension.
 
 #### Layer 1: Controller Class-Level Guard (Fallback)
 
-- [ ] **Every controller has a class-level guard** — `@Restricted(RoleEnum.ADMIN)` **or** `@Roles(RoleEnum.ADMIN)` (both cascade to methods without their own decorator), or an explicit `@Roles(RoleEnum.S_EVERYONE)` when the controller is intentionally public.
+- [ ] **Every controller has a class-level `@Roles(RoleEnum.ADMIN)`** (it applies to methods without their own `@Roles()`), or an explicit `@Roles(RoleEnum.S_EVERYONE)` when the controller is intentionally public.
 - [ ] Class-level guard is neither removed nor weakened; it is the fallback for every method without its own decorator.
-- [ ] **Public-endpoint trap:** a controller where the class AND a method **both** lack any `@Roles`/`@Restricted` is reachable **without authentication** — the roles guard returns `true` when no roles metadata exists on either level (e.g. `BetterAuthRolesGuard.canActivate`). Flag any such endpoint as a critical auth bypass.
+- [ ] **Public-endpoint trap:** a route where the class AND the method **both** lack `@Roles()` is reachable **without authentication** — the guards read `@Roles()` only and return `true` when neither level has it. `@Restricted()` on a controller does not count up to nest-server 12.16.x / 11.47.x (field-level decorator); from 12.17.0 / 11.48.0 it is a fallback (`security.routeRoles.restrictedFallback`, default `true`) the boot reports. A route with neither is a critical auth bypass on every version; one with only `@Restricted()` is critical below 12.17.0 and wherever the fallback is set to `false`.
 
 ```bash
-# Find controllers with NO class-level guard (neither @Restricted nor @Roles) → public-endpoint trap
+# Controllers whose class carries no @Roles → check each handler for its own @Roles
 grep -rln "class.*Controller" src/server/modules/ | while read file; do
-  grep -B6 "class.*Controller" "$file" | grep -Eq "@Restricted|@Roles" || echo "MISSING CLASS GUARD: $file"
+  grep -B6 "class.*Controller" "$file" | grep -q "@Roles(" || echo "NO CLASS @Roles: $file"
 done
 ```
 
-#### Layer 2: Endpoint @Roles (Method-Level Override)
+#### Layer 2: Endpoint @Roles (class + handler, combined by security.routeRoles — handlers add to the class by default)
 
-- [ ] Every endpoint has explicit `@Roles()` decorator
+- [ ] Every endpoint is covered by `@Roles()` on the handler or the class
+- [ ] A handler narrower than an opening system role of its class (class `S_USER`, handler `ADMIN`) declares `@Roles(..., { combine: 'override' })` (nest-server 12.17.0): with `combine` unset, and before 12.17.0, the role guards admit every signed-in user through the class
+- [ ] A handler under `@Roles(S_SELF, ...)` acts on the route parameter `id`, the only id `S_SELF` is checked against; an id from the body or query needs an ownership check in the service
 - [ ] Role assignments follow least-privilege principle
 - [ ] No `@Roles(RoleEnum.S_EVERYONE)` on mutation endpoints (POST/PUT/DELETE) without justification
 
@@ -299,7 +301,7 @@ Flag: `NO_RESTRICTION`, `NO_ROLES`, `NO_SECURITY_CHECK`, `UNRESTRICTED_FIELD`, `
 | Plain-object response path without justification comment in code where the Model overrides `securityCheck` with non-trivial logic | 50-70% |
 | Overridden `securityCheck` fails to clear restricted fields for partial grants | 50-70% |
 | Missing `securityCheck()` declaration on new Model (default from CoreModel inherited is acceptable only if no restrictions apply) | 50-70% |
-| Missing @Restricted on controller | <50% |
+| Route without @Roles() on handler or class (controller without class-level @Roles) | <50% |
 
 ### Phase 1b: File & Blob Storage Authorization (conditional — skip when the project has no file module)
 

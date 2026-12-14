@@ -29,7 +29,7 @@ Framework-level development happens in the **framework repositories**, not in co
 
 ## The Base Repos ("Grund-Repos")
 
-When the user says **"Grund-Repos"** (or "base repos" / "the foundation repos"), they mean **exactly these nine**, plus the private marketplace `claude-code-internal` — the repositories every customer project inherits from:
+When the user says **"Grund-Repos"** (or "base repos" / "the foundation repos"), they mean **exactly these ten**, plus the private marketplace `claude-code-internal` — the repositories every customer project inherits from:
 
 | Repo | Role |
 |------|------|
@@ -37,6 +37,7 @@ When the user says **"Grund-Repos"** (or "base repos" / "the foundation repos"),
 | `nest-server-starter` | Backend template → `projects/api` |
 | `nuxt-extensions` | Frontend library source, Nuxt line |
 | `nuxt-base-starter` | Frontend template, Nuxt line → `projects/app` |
+| `nuxt-base-components` | UI building blocks, Nuxt line: components, auth blocks and composables that `lt components add` / `lt blocks add` copy into a project, unpinned from `main`. No package and no version: every push to `main` is live |
 | `ng-base` | Frontend library source, Angular line (`@lenne.tech/ng-base`) |
 | `ng-base-starter` | Frontend template, Angular line → `projects/app` (`lt fullstack init --frontend angular`) |
 | `lt-monorepo` | Fullstack monorepo template |
@@ -68,6 +69,7 @@ security headers, CI and test gates, tooling, dependency floors. Decided by Kai,
 | `nuxt-base-starter` (`nuxt-base-template/`) | `ng-base-starter` |
 | runtime config: `NUXT_*` server only, `NUXT_PUBLIC_*` browser | runtime config: `NG_*` server only, `NG_PUBLIC_*` browser |
 | lt-dev: `developing-lt-frontend`, `nuxt-extensions-core-vendoring`, `/lt-dev:frontend:update-nuxt-extensions-core` | lt-dev: `developing-lt-angular-frontend`, `ng-base-core-vendoring`, `/lt-dev:frontend:update-ng-base-core` |
+| `nuxt-base-components` (copied by `lt components add` / `lt blocks add`) | none |
 
 A ported runtime value keeps its side: a server-only key becomes the other line's server-only key, never a browser
 key, because a browser key is sent to every visitor.
@@ -80,6 +82,22 @@ handover (`coordinating-peer-sessions`, the expert rule: only the user redistrib
 if there is one) and make it there too, uncommitted, by the base-repo house rule.
 Where the other line has no counterpart, or the change is specific to one framework (a Nuxt module option, an Angular
 SSR detail), the report says so in one line instead of porting it.
+
+### nuxt-base-components is pulled along
+
+`nuxt-base-components` holds nothing a project imports: the lt CLI copies its files into `app/components/`,
+`app/pages/` and `app/composables/` of a Nuxt project and installs the npm packages its `config.json` names. From
+then on the project's gates judge those files as its own. A rule that tightens in the starter therefore breaks the
+next `lt components add` in every project, while the starter's own `check` stays green, because the starter does not
+contain the components.
+
+A change in `nuxt-extensions` or `nuxt-base-starter` that nuxt-base-components has to follow is made there too, in
+the same go: lint, format or tsconfig rules, the Nuxt, Nuxt UI, Tailwind or Vue version, the layout of `app/`, auth
+or composable APIs. Decided by Kai, 2026-12-13. The proof is the starter's gates over every component and block: `lint`, `format:check`
+and `typecheck` exit 0 after `lt components add` and `lt blocks add` for all entries. The recipe, including how to
+check a fix before it goes live, is in
+[`maintaining-lt-stack` recipes.md](../maintaining-lt-stack/recipes.md#nuxt-base-components-copy-paste-ui-library-pulled-along-never-released).
+The Angular line has no counterpart, so a report names it as "none" there.
 
 ## Parallel sessions on the base repos
 

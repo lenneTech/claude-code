@@ -162,7 +162,7 @@ Guarantee runnability **before** the review itself. Any error — even one that 
 
 - [ ] No hardcoded secrets, API keys, or passwords in diff
 - [ ] No `eval()`, `innerHTML`, or `v-html` with user input
-- [ ] Backend: `@Restricted` on controllers, `@Roles` on endpoints, `securityCheck()` on models
+- [ ] Backend: class-level `@Roles` on controllers (every endpoint covered by `@Roles` on handler or class; `@Restricted` guards no route), `@Restricted` and `securityCheck()` on models
 - [ ] Native driver access goes through `getNativeCollection(reason)` / `getNativeConnection(reason)` only (framework blocks `.collection` / `.db` via `SafeModel<T>` type). Verify each reason is meaningful (framework requires ≥20 chars but content quality is a review concern)
 - [ ] Type-casts that would circumvent `SafeModel` (`as Model<...>`, `as any` reaching `.collection` / `.db`) — CRITICAL if present
 - [ ] Direct Mongoose access on `this.mainDbModel.xxx` in user-facing code — bypasses CrudService `checkRights`/`prepareOutput`, so verify:

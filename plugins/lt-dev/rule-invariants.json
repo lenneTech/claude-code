@@ -627,6 +627,15 @@
         "commands/dev-submit.md",
         "commands/git/create-request.md"
       ]
+    },
+    {
+      "name": "what nuxt-base-components has to follow from nuxt-extensions and nuxt-base-starter, the trigger for its check (Kai, 2026-12-13)",
+      "phrase": "lint, format or tsconfig rules, the Nuxt, Nuxt UI, Tailwind or Vue version, the layout of `app/`, auth or composable APIs",
+      "files": [
+        "skills/contributing-to-lt-framework/SKILL.md",
+        "skills/maintaining-lt-stack/recipes.md",
+        "commands/publish.md"
+      ]
     }
   ],
   "forbidden": [
@@ -801,6 +810,18 @@
       "provider": "agents/backend-reviewer.md",
       "consumers": ["commands/review.md"],
       "terms": ["### Framework Duplicates"]
+    },
+    {
+      "name": "the nuxt-base-components recipe other elements link to by its heading anchor",
+      "provider": "skills/maintaining-lt-stack/recipes.md",
+      "consumers": [
+        "skills/maintaining-lt-stack/SKILL.md",
+        "skills/contributing-to-lt-framework/SKILL.md",
+        "commands/publish.md",
+        "commands/maintenance/maintain-stack.md",
+        "commands/fullstack/smoke-test.md"
+      ],
+      "terms": ["### nuxt-base-components (copy-paste UI library, pulled along, never released)"]
     }
   ]
 }

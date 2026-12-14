@@ -100,29 +100,44 @@ ls pnpm-lock.yaml yarn.lock package-lock.json 2>/dev/null
 
 The nest-server 3-layer permission model is the primary security mechanism.
 
-#### Layer 1: @Restricted (Class-Level Fallback)
+#### Layer 1: @Roles on the class (Fallback)
 
-Every controller needs `@Restricted(RoleEnum.ADMIN)`:
-
-```bash
-# Find controllers without @Restricted
-grep -rn "class.*Controller" src/server/modules/
-# Verify @Restricted exists above each
-```
-
-- Missing `@Restricted` = **CRITICAL** (all endpoints unprotected by default)
-
-#### Layer 2: @Roles (Method-Level Override)
-
-Every endpoint needs an explicit `@Roles()`:
+Every controller and resolver needs a class-level `@Roles(RoleEnum.ADMIN)`, or an explicit
+`@Roles(RoleEnum.S_EVERYONE)` when it is public on purpose. The guards read `@Roles()` only: `@Restricted()` is a
+field-level decorator for models and inputs.
 
 ```bash
-grep -rn "@(Get|Post|Put|Delete|Patch)\(" src/server/modules/
-# Verify @Roles exists above each endpoint
+# Controllers whose class carries no @Roles; then check each handler of them
+grep -rln "class.*Controller\|class.*Resolver" src/server/modules/ | while read -r f; do
+  grep -B8 "^export class" "$f" | grep -q "@Roles(" || echo "NO CLASS @Roles: $f"; done
 ```
 
-- Missing `@Roles` = endpoint falls back to `@Restricted` (ADMIN only)
-- Check: Is fallback intentional or accidental?
+- A route with no `@Roles()` on the handler or the class = **CRITICAL** (reachable without authentication)
+- A route with `@Restricted()` but no `@Roles()` = **CRITICAL** below nest-server 12.17.0 / 11.48.0, where it is
+  public. From 12.17.0 / 11.48.0 `security.routeRoles.restrictedFallback` (default `true`) guards it and the boot lists
+  it; report it only where the project sets the fallback to `false`
+
+#### Layer 2: @Roles (class + handler, combined by security.routeRoles — handlers add to the class by default)
+
+A handler without `@Roles()` takes the class's roles. A handler with `@Roles()` adds to them under
+`security.routeRoles.combine: 'extend'` (the starter's setting) and replaces them under `'override'`
+(nest-server 12.17.0).
+
+```bash
+grep -rn "routeRoles" src/config.env.ts
+grep -rn -E "@(Get|Post|Put|Delete|Patch|Query|Mutation)\(" src/server/modules/
+```
+
+- **A handler narrower than an opening system role of its class** (class `@Roles(S_USER)` or `S_EVERYONE`, handler
+  `@Roles(ADMIN)`): with `combine` unset, and on every version before 12.17.0, the role guards admit every signed-in
+  user through the class = **CRITICAL** (privilege escalation, OWASP A01). Under `'extend'` the handler decides and the
+  boot reports the contradiction. Fix: `@Roles(RoleEnum.ADMIN, { combine: 'override' })` on the handler, or move the
+  opening role from the class to the handlers that need it
+- **`S_SELF`** grants a route only when the route parameter `id` (GraphQL: the `id` argument) equals the user's id, in
+  every guard from 12.17.0 / 11.48.0. A handler under `@Roles(S_SELF, ...)` that acts on an id from the body or the
+  query is not covered by it: check ownership in the service, or it is an IDOR
+- An AI or MCP tool built from a route takes the route's roles via `rolesOfRoute(Controller, 'method')` (12.17.0);
+  a hand-written `roles` that is wider than the route's is a finding
 
 #### Layer 3: securityCheck()
 
@@ -721,7 +736,7 @@ nest-server API), otherwise High; `action` is High.
 
 | Severity | Criteria | Action |
 |----------|----------|--------|
-| **CRITICAL** | RCE, auth bypass, missing @Restricted, injection, data breach | Fix immediately, block deploy |
+| **CRITICAL** | RCE, auth bypass, a route without @Roles, injection, data breach | Fix immediately, block deploy |
 | **HIGH** | Privilege escalation, stored XSS, missing securityCheck, IDOR | Fix before merge |
 | **MEDIUM** | CSRF gaps, missing rate limiting, info disclosure, missing validation | Fix within sprint |
 | **LOW** | Missing security headers, verbose dev errors, minor config | Track and fix |
@@ -742,10 +757,10 @@ nest-server API), otherwise High; `action` is High.
 | Info     | X |
 
 ### Permission Model Coverage (Backend/Fullstack)
-| Module | @Restricted | @Roles Coverage | securityCheck | Status |
-|--------|------------|-----------------|---------------|--------|
-| User   | ADMIN      | 5/5             | yes           | PASS   |
-| Product| MISSING    | 3/5             | no            | FAIL   |
+| Module | Class @Roles | Routes covered by @Roles | securityCheck | Status |
+|--------|--------------|--------------------------|---------------|--------|
+| User   | ADMIN        | 5/5                      | yes           | PASS   |
+| Product| MISSING      | 3/5                      | no            | FAIL   |
 
 ### File Storage Authorization (Backend/Fullstack)
 | Check | Value | Status |
@@ -760,10 +775,10 @@ nest-server API), otherwise High; `action` is High.
 
 ### Findings
 
-#### [SEC-001] CRITICAL — Missing @Restricted on ProductController
+#### [SEC-001] CRITICAL — No @Roles on ProductController
 - **Location:** `src/server/modules/product/product.controller.ts:12`
 - **Category:** OWASP A01 — Broken Access Control
-- **Impact:** All endpoints unprotected by default
+- **Impact:** `DELETE /api/products/:id` has no `@Roles()` on handler or class and is reachable without authentication
 - **Remediation:**
   ```typescript
   // BEFORE
@@ -771,7 +786,7 @@ nest-server API), otherwise High; `action` is High.
   export class ProductController {
 
   // AFTER
-  @Restricted(RoleEnum.ADMIN)
+  @Roles(RoleEnum.ADMIN)
   @Controller('api/products')
   export class ProductController {
   ```
@@ -797,7 +812,7 @@ nest-server API), otherwise High; `action` is High.
 
 Every remediation you recommend keeps the protection in place:
 
-- Fix test failures without removing `@Restricted`; without it, all endpoints are unprotected by default
+- Fix test failures without removing `@Roles()` from a controller or `@Restricted()` from a model; without the class-level `@Roles()`, every handler without its own is unprotected
 - Recommend `@Roles` that match the intended access, never a weaker role to simplify access
 - Keep `securityCheck()` in force; never suggest bypassing it
 - Recommend httpOnly cookies for token storage, never `localStorage`

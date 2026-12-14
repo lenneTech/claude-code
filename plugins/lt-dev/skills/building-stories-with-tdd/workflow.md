@@ -821,8 +821,9 @@ See **reference.md** for detailed debugging instructions and examples.
      return this.service.find();
    }
 
-   //  CORRECT: @Restricted also activates guards automatically
-   @Restricted()
+   //  CORRECT: every route has @Roles() on the handler or the class; @Restricted() is
+   //  field-level, activates no guard and leaves a route without @Roles() public
+   @Roles(RoleEnum.S_USER)
    @Post()
    async create(@Body() input: CreateDto) {
      return this.service.create(input);

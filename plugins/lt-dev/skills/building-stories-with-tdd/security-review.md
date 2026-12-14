@@ -33,14 +33,14 @@ Security issues can be introduced during implementation without realizing it. A 
 ```typescript
 //  WRONG: Removing security to make tests pass
 // OLD:
-@Restricted(RoleEnum.ADMIN)
+@Roles(RoleEnum.ADMIN)
 async deleteUser(id: string) { ... }
 
 // NEW (DANGEROUS):
 async deleteUser(id: string) { ... }  //  No restriction!
 
-//  CORRECT: Keep or strengthen security
-@Restricted(RoleEnum.ADMIN)
+//  CORRECT: Keep or strengthen security (a route reads @Roles; @Restricted is field-level)
+@Roles(RoleEnum.ADMIN)
 async deleteUser(id: string) { ... }
 ```
 

@@ -111,7 +111,7 @@ Fields:
   - embedded: SubObject [when to embed vs reference]
 Security:
   - Class: @Restricted(RoleEnum.ADMIN)
-  - Fields: [which fields need @Roles restrictions]
+  - Fields: [which fields need @Restricted restrictions]
   - securityCheck: [who sees what — owner, admin, everyone]
 ```
 
@@ -155,16 +155,16 @@ Error Cases: [400, 401, 403, 404 scenarios]
 For every module, define the 3-layer permission model:
 
 ```
-Layer 1 — Controller: @Restricted(RoleEnum.ADMIN) (class-level fallback)
+Layer 1 — Controller: @Roles(RoleEnum.ADMIN) (class-level fallback; @Restricted never guards a route)
   - GET /all:        @Roles(RoleEnum.S_USER)
   - GET /:id:        @Roles(RoleEnum.S_USER)
   - POST /:          @Roles(RoleEnum.S_USER)
   - PUT /:id:        @Roles(RoleEnum.S_USER)
-  - DELETE /:id:     @Roles(RoleEnum.ADMIN)
+  - DELETE /:id:     (no decorator → ADMIN only via the class)
 
 Layer 2 — Model Fields: @Restricted(RoleEnum.ADMIN) (class-level fallback)
-  - publicField:     @Roles(RoleEnum.S_EVERYONE)
-  - normalField:     @Roles(RoleEnum.S_USER)
+  - publicField:     @Restricted(RoleEnum.S_EVERYONE)
+  - normalField:     @Restricted(RoleEnum.S_USER)
   - sensitiveField:  (no decorator → ADMIN only via fallback)
 
 Layer 3 — securityCheck():
@@ -416,7 +416,7 @@ FORBIDDEN: Hardcoded colors (always semantic)
 FORBIDDEN: <style> blocks (always TailwindCSS)
 FORBIDDEN: Custom base services (always CrudService)
 FORBIDDEN: Missing securityCheck() on models
-FORBIDDEN: Missing @Restricted on controllers/models
+FORBIDDEN: Missing class-level @Roles on controllers or @Restricted on models
 FORBIDDEN: Shared state via ref() (always useState for SSR safety)
 FORBIDDEN: process.env access (always ConfigService/useRuntimeConfig)
 FORBIDDEN: Over-engineering (pick minimal solution that works)

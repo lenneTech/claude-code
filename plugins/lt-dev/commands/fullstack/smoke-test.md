@@ -1,6 +1,6 @@
 ---
 description: End-to-end smoke test of the lt stack. Creates vendor-mode fullstack projects (Nuxt, Angular), validates them locally, deploys them through GitLab and TurboOps (dev and production), verifies both stages online, fixes base-repo errors and cleans up.
-argument-hint: '[--name=<name>] [--frontend=both|nuxt|angular] [--domain=<smoke-domain>] [--group=<gitlab-group>] [--server=<turboops-server>] [--rounds=1] [--keep] [--skip-deploy] [--skip-cleanup]'
+argument-hint: '[--name=<name>] [--frontend=both|nuxt|angular] [--domain=<smoke-domain>] [--group=<gitlab-group>] [--server=<turboops-server>] [--rounds=1] [--components-checked=<starter-sha>:<components-sha>] [--keep] [--skip-deploy] [--skip-cleanup]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, AskUserQuestion, ToolSearch
 disable-model-invocation: false
 ---
@@ -32,7 +32,7 @@ Runs the complete lifecycle of lt fullstack projects, from
 `lt fullstack init` to a production TurboOps deployment and back. Every error
 on the way counts as a **base-repo finding** (base repos = Grund-Repos): the fix
 belongs in `nest-server` / `nest-server-starter` / `nuxt-extensions` /
-`nuxt-base-starter` / `ng-base` / `ng-base-starter` / `lt-monorepo` / `cli` /
+`nuxt-base-starter` / `nuxt-base-components` / `ng-base` / `ng-base-starter` / `lt-monorepo` / `cli` /
 `lt-dev` (uncommitted, current branch), not in the throwaway project. The goal:
 a fresh project works without any rework, whichever frontend it has.
 
@@ -188,6 +188,17 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
    **Angular project:** the app lints with `oxlint --type-aware` plus `eslint src`, and the vendored core sits
    in `projects/app/src/core/`; a flood of warnings from there means a gap in ng-base-starter's `.oxlintrc.json` or
    `eslint.config.js`.
+3b. **Nuxt project:** the nuxt-base-components check (skill `maintaining-lt-stack`, recipes.md) against a fresh clone
+    of nuxt-base-starter `main`, the state this project was scaffolded from. It runs in a temporary directory under
+    `$SMOKE_DIR` that the step removes afterwards, never in `projects/app`: the copied components would otherwise
+    ride along into the deploy. `lint`, `format:check` and `typecheck` exit 0 and the completeness comparison prints
+    nothing; a red gate is a nuxt-base-components finding. The CLI copies only from GitHub `main`, so a fix there is
+    checked with the recipe's local-copy variant.
+    With `--components-checked=<starter-sha>:<components-sha>` the caller already ran this check green in the same
+    run. Compare both with `git ls-remote https://github.com/lenneTech/<repo>.git main` for nuxt-base-starter and
+    nuxt-base-components: both equal, skip the step and report it as checked by the caller with both SHAs; one
+    moved, run it. A second full run within the hour exceeds GitHub's 60 unauthenticated API requests (one run costs
+    about 34), and the CLI then leaves entries out while exiting 0.
 4. Fix each finding right away in the matching base repo, in its local clone. The path differs per machine, so search for it (`find "$HOME" -maxdepth 5 -type d -name nest-server-starter -not -path '*/node_modules/*'`) or ask instead of guessing. Mirror the fix into every smoke project it affects and repeat the step until it is green. Commit nothing in the base repos, because the user reviews the changes.
 
 ### Phase 3 — GitLab
@@ -398,6 +409,8 @@ project that showed it.
 - `--skip-deploy` — phases 0–2 only (local validation), no GitLab/TurboOps; Phase 7 still removes the local projects, stacks and databases.
 - `--skip-cleanup` — like `--keep`, but the report lists the remaining resources explicitly.
 - `--rounds=<n>` — number of MR rounds per project (default 1; the reference run did 2).
+- `--components-checked=<starter-sha>:<components-sha>` — the `main` commits of nuxt-base-starter and
+  nuxt-base-components the calling command already checked green (Phase 2 step 3b skips while both are current).
 
 ## Related Skills / Commands
 

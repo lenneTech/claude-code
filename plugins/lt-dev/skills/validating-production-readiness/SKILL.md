@@ -80,7 +80,7 @@ Each pillar lists the concrete checks to perform, the file paths to inspect, and
 | Only the reverse proxy publishes ports | The production compose has no `ports:` besides the proxy's 80/443 (anything else `expose`, or bound to `127.0.0.1` under plain `docker compose` only: Docker Swarm, as on TurboOps, ignores the host IP and listens on `0.0.0.0`); Docker forwards published ports past host firewalls such as UFW, so from outside only 22, 80 and 443 may answer | Critical |
 | Cookies secure | Better-Auth cookies have `secure: true`, `httpOnly: true`, `sameSite: 'lax'` (or stricter) in production | Critical |
 | Rate limiting on auth | `@nestjs/throttler` (or equivalent) on `/auth/*`, `/forgot-password`, etc | Major |
-| Restricted decorators on every controller | `@Restricted` / `@Roles` / `securityCheck()` present per backend-dev guidelines | Critical |
+| Role decorators on every route | class-level `@Roles` on every controller, `@Restricted` and `securityCheck()` on models, per backend-dev guidelines; a route without `@Roles()` on handler or class is public | Critical |
 | `pnpm audit` clean (or audit ladder exhausted) | Per `running-check-script` skill rules | Major |
 | No secrets in client bundle | `grep -nR "JWT_SECRET\|MONGO_URI\|API_KEY" projects/app/.output/` returns 0 after build | Critical |
 

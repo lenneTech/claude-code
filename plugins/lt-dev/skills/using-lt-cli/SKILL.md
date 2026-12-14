@@ -196,6 +196,22 @@ redeploys — is documented in the **`deploying-to-turboops`** skill and driven 
 the `/lt-dev:deployment:setup` command. Read that skill before creating a stage;
 it documents the two MCP traps that silently produce a broken fullstack deploy.
 
+### lt components add / lt blocks add — Copy UI Building Blocks
+
+```bash
+lt components add <Name> --noConfirm   # e.g. Table, Modal, Button (a directory copies all its files)
+lt blocks add <Name> --noConfirm       # BlockLogin, BlockRegister, BlockPasswordReset, BlockPasswordSet
+```
+
+Run in the Nuxt app (`projects/app`). Copies from [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components)
+`main`, unpinned: a component to `app/components/`, a block to `app/pages/` in kebab case without the `block-` prefix
+(`BlockLogin` becomes `app/pages/login.vue`, next to the starter's own `app/pages/auth/`), the composables an entry
+needs to `app/composables/`. The entry's npm packages are installed with `--save-exact`; a package the project already
+has is left alone, and an existing file of the same name is skipped (`already exists`). The copied files are the
+project's own from then on and must pass its `check`. Errors are printed while the command exits 0, and the file lists
+come through the unauthenticated GitHub API (60 requests per hour per IP), so confirm the files arrived before relying
+on them. A defect in a copied file belongs in nuxt-base-components (`contributing-to-lt-framework`).
+
 ## Best Practices
 
 - **Always** use `--noConfirm` from Claude Code to avoid blocking prompts

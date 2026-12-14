@@ -49,7 +49,7 @@ After generation, verify all items in this comprehensive checklist:
 - [ ] **Nested-instance test exists** — a roundtrip test asserts nested props are real instances (`expect(result.address).toBeInstanceOf(Address)`); ideally a table-driven suite (`{ ModelClass, { prop: NestedClass } }`) so new models are forced in.
 - [ ] **Model properties initialized with `= undefined`** (required for `CoreModel.map()` under `useDefineForClassFields: true`). Inputs exempt.
 - [ ] **`@UnifiedField`: declare the type where the compilers disagree** — every field whose declared type is a null union (`null | number`, `boolean | null`), a type alias or an enum sets `type: () => Number` / `Boolean` / `String`, an enum `enum: X` together with `type: () => String` / `Number` (with `mongoose` the schema takes its type from `type`, not from `enum`); interface, `Record` and mixed fields use a class with `type: () => X` or `isAny: true`. Without it the dev start (SWC) and the build (`tsc`) read different `design:type`, and the dev API rejects input the deployed one accepts (framework-guide.md).
-- [ ] **Every controller has a class-level guard** (`@Roles(ADMIN)` / `@Restricted(ADMIN)`, or explicit `@Roles(S_EVERYONE)`). No controller where class AND methods both lack any role decorator (= public-endpoint trap).
+- [ ] **Every controller has a class-level `@Roles()`** (`@Roles(ADMIN)`, or explicit `@Roles(S_EVERYONE)`). No route relies on `@Restricted()` alone: up to nest-server 12.16.x such a route is public, from 12.17.0 it is only a fallback reported at boot (security-rules.md, "Permission Hierarchy"). A handler stricter than an opening class role (class `S_USER`, handler `ADMIN`) carries `@Roles(..., { combine: 'override' })`.
 - [ ] **No redundant method `@Roles`/`@UseGuards`** that merely duplicate the class-level guard (rely on cascade; keep only deviations and *additional* guards like RateLimit).
 - [ ] **Embedded sub-docs declared slim** — sub-classes with `@MongooseSchema({ _id: false })` are referenced via `type: () => SubClass` + `mongoose: true`, not a verbose `mongoose: {...}` field block (dead code + drift).
 - [ ] **Backup/export/wipe collection lists are registry-checked** — any hardcoded collection/model list has a drift test comparing it against `mongoose.connection.modelNames()` → `collection.name` (never the module name — Mongoose pluralizes: `Staff` → `staffs`). A hardcoded list without a drift test is a finding.
@@ -121,10 +121,10 @@ After generation, verify all items in this comprehensive checklist:
 **Check these before completing:**
 
 ### Security Decorator Rules
-- [ ] **NO `@Restricted()` decorators removed from Controllers/Resolvers/Models/Objects**
+- [ ] **NO `@Roles()` removed from Controllers/Resolvers, NO `@Restricted()` removed from Models/Inputs/Objects** (a `@Restricted()` on a controller is replaced by the equivalent `@Roles()`, never just deleted)
 - [ ] **NO `@Roles()` decorators weakened to make tests pass**
 - [ ] **NO `securityCheck()` logic modified to bypass security**
-- [ ] **Class-level `@Restricted(ADMIN)` kept as security fallback**
+- [ ] **Class-level fallback kept**: `@Roles(ADMIN)` on controllers, `@Restricted(ADMIN)` on models
 
 ### Security Change Management
 - [ ] **All security changes discussed and approved by developer**

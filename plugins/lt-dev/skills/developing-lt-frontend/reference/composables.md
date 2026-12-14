@@ -230,7 +230,7 @@ function handleStopClick(): void {
 
 ### Admin-only Composable
 
-`useLtAiAdmin()` is auto-imported for ALL signed-in users. Backend enforces `@Restricted(ADMIN)` on every endpoint, so a non-admin caller receives 401/403. For UX, hide the admin UI behind a frontend route guard — but never trust the frontend role check alone.
+`useLtAiAdmin()` is auto-imported for ALL signed-in users. Backend enforces `@Roles(ADMIN)` on every endpoint, so a non-admin caller receives 401/403. For UX, hide the admin UI behind a frontend route guard — but never trust the frontend role check alone.
 
 ## Authentication Composable (Better Auth)
 

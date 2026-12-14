@@ -165,7 +165,7 @@ the case most likely to be missed.
 
 For anything in the lt stack, check whether a base repo already solved it before solving it in
 a customer project — `nest-server`, `nest-server-starter`, `nuxt-extensions`,
-`nuxt-base-starter`, `lt-monorepo`, `cli`, and for an Angular app `ng-base` and `ng-base-starter`. A fix that belongs in a base repo and lands in a
+`nuxt-base-starter`, `nuxt-base-components`, `lt-monorepo`, `cli`, and for an Angular app `ng-base` and `ng-base-starter`. A fix that belongs in a base repo and lands in a
 customer project instead is inherited by nobody and re-discovered by everybody. A frontend fix proposed for a base repo
 covers both frontend lines, whichever one the project uses (`contributing-to-lt-framework`,
 "The two frontend lines are kept in step").
@@ -180,6 +180,7 @@ frontend one is the one people forget. All repos are public under
 | `projects/api/src/core/**` (vendored) | [nest-server](https://github.com/lenneTech/nest-server) | `develop` | `src/core/**` — plus the flatten-fix, see `nest-server-core-vendoring` |
 | `projects/app/**` | [nuxt-base-starter](https://github.com/lenneTech/nuxt-base-starter) | `main` | same path, but **under `nuxt-base-template/`**, not at the repo root |
 | `projects/app/app/core/**` (vendored) | [nuxt-extensions](https://github.com/lenneTech/nuxt-extensions) | `main` | `src/runtime/**` — flat, no rewriting, see `nuxt-extensions-core-vendoring` |
+| a component, page or composable that `lt components add` / `lt blocks add` copied (its name exists in that repo) | [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components) | `main` | `components/**`, `composables/**`; a page `app/pages/login.vue` comes from `blocks/BlockLogin.vue` |
 | `projects/app/**` of an Angular app (`angular.json`) | [ng-base-starter](https://github.com/lenneTech/ng-base-starter) | `main` | same path, **at the repo root**: the starter is flat, and its `.github/`, `CHANGELOG.md`, `extras/` and `migration-guides/` stay in the starter |
 | `projects/app/src/core/**` of an Angular app (vendored, `VENDOR.md` names `@lenne.tech/ng-base`) | [ng-base](https://github.com/lenneTech/ng-base) | `main` | `projects/ng-base/**`, copied without import rewriting, see `ng-base-core-vendoring` |
 | monorepo root (`docker-compose.yml`, root `package.json`, root `scripts/**`) | [lt-monorepo](https://github.com/lenneTech/lt-monorepo) | `main` | same path, at the repo root |

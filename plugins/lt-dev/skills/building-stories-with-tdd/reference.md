@@ -828,7 +828,7 @@ Test fails
 2a. ** Guards in Controllers:**
    - DO NOT add `@UseGuards(AuthGuard(AuthGuardStrategy.JWT))` manually
    - `@Roles()` decorator automatically activates JWT authentication
-   - `@Restricted()` decorator also activates guards automatically
+   - `@Restricted()` guards no route: it is field-level, so a route is guarded by `@Roles()` on the handler or the class (generating-nest-servers security-rules.md, "Permission Hierarchy")
    - Manual guards are redundant and create duplicates
    ```typescript
    //  CORRECT
