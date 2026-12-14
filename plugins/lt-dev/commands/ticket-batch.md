@@ -147,7 +147,8 @@ Then put the reports side by side, from their `Überschneidungen`:
 ## STEP 4 — All questions up front
 
 Everything the developer decides for this run is decided now; from STEP 5 on the run asks nothing until the joint
-test. Work in this order, and put each round's briefs in the same message as its `AskUserQuestion` call, numbered per
+test. Before the first round, run [Taken by somebody else](#taken-by-somebody-else) for every ticket; a taken ticket
+gets no questions. Work in this order, and put each round's briefs in the same message as its `AskUserQuestion` call, numbered per
 ticket (`DEV-12 F1`), up to four questions per call, one ticket's questions together
 ([round format](${CLAUDE_PLUGIN_ROOT}/skills/grilling-decisions/SKILL.md#round-format)):
 
@@ -179,12 +180,14 @@ ticket (`DEV-12 F1`), up to four questions per call, one ticket's questions toge
    Reviewer handoff does not fit a chain, because each merge request waits for the one before it; a ticket that
    somebody else should review leaves the run and goes through `/lt-dev:ticket-cycle` on its own. On "QA Testing" the
    follow-up asks the QA assignee when no team default is stored (`ticket-cycle` STEP 4b.2b).
-7. **Put the records on the tickets:** per ticket the decisions comment and, when it was asked anything, the questions
-   document, as `take-ticket` STEP 5c point 4 describes. The cycle later reads them as settled entries. Write the
-   process answers into `state.json`.
+7. **Put the records on the tickets:** per ticket, right before its comment, run
+   [Taken by somebody else](#taken-by-somebody-else) again: the question round can take long enough for somebody to
+   start it. Then the decisions comment and, when it was asked anything, the questions document, as `take-ticket`
+   STEP 5c point 4 describes. The cycle later reads them as settled entries. Write the process answers into
+   `state.json`.
 
 Close the step with one line: "Alle Fragen sind geklärt. Ab hier laufen die Tickets ohne Rückfrage bis zum
-gemeinsamen Test."
+gemeinsamen Test." When a ticket was taken, add "Übernommen und aus dem Lauf genommen: <ID> (<Autor>)" per ticket.
 
 ## STEP 5 — Build the tickets on the chain
 
@@ -232,7 +235,22 @@ waiting on a ticket closed as already solved is built in its place.
 
 ## STEP 7 — Verify the chain tip
 
-Check out the branch of the last `ready` ticket, whose tip is the chain tip (the bare commit would leave a detached
+**First bring the chain onto the current base.** `git fetch origin`, checking its exit code. When `origin/<base>` is
+not an ancestor of the first `ready` ticket's branch (`git merge-base --is-ancestor origin/<base> <its branch>` exits
+1; any other non-zero code is an error), somebody merged into the base during the run, and the chain tip is no longer
+what would land. Test the branch, not its `stackOn`: STEP 5 records the first ticket's `stackOn` as the ref
+`origin/<base>`, which the fetch has just moved. Move the first ticket onto it (`git rebase --onto origin/<base> <its
+stackOn> <its branch>`; its `stackOn` becomes the SHA of `git rev-parse origin/<base>`, its `tip` the new head), then
+[Restack](#restack) the rest. A conflict is resolved in the sense of the ticket being replayed. An ADR number the base
+took meanwhile is renumbered in the ticket's ADR to the next free one
+(`node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs" next`): the file, every reference to it, the commit message that names
+it, then `node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs" index --write` and `node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs"
+check`. Observed on 2026-12-14: the chain sat on its first
+`stackOn` while a ticket from outside the run reached the base with an ADR of the same number and stricter lint and
+type gates; without the restack, the developer would have tested a state that never lands, and STEP 9 point 1 would
+have found the difference only after the approval. STEP 9 point 1 stays the net for merges after the approval.
+
+Then check out the branch of the last `ready` ticket, whose tip is the chain tip (the bare commit would leave a detached
 HEAD), and run, once, on the state that will be tested and shipped: the full Unit and API suites,
 `check` in the blocking mode of
 [`running-check-script`](${CLAUDE_PLUGIN_ROOT}/skills/running-check-script/SKILL.md), and the E2E specs of every
@@ -339,10 +357,25 @@ Nächste Schritte (manuell): <je Zeile | "keine">
 
 ### Restack
 
-After ticket `k`'s branch gained commits or `k` left the chain, every later ticket `j`, in chain order, moves onto its
+After ticket `k`'s branch gained commits, `k` left the chain, or STEP 7 moved the first ticket onto a newer base,
+every later ticket `j`, in chain order, moves onto its
 new predecessor: `git rebase --onto <new tip of j's predecessor> <j.stackOn> <j.branch>`, then `j.stackOn` and `j.tip`
 take the new values. A conflict is resolved in the sense of ticket `j`, whose commits are the ones being replayed. The
 chain tip has changed, so STEP 7 runs again before the gate.
+
+### Taken by somebody else
+
+Per ticket, read it again at the point that names this check: its status and assignee, the comments by other authors
+since its analysis, and its pushed branches (`git ls-remote --heads origin | grep -i <ID>`, checking the exit code, an
+empty answer proves nothing without it). A ticket that left the status the pool admitted it under, that is now
+assigned to somebody else, or that carries a decisions comment or a branch by somebody else, is taken: set it to
+`skipped` with "übernommen von <Autor>", write nothing on it, and name it where the step closes. An assignee that is
+still the user or nobody does not prove it free, because somebody can start a ticket that stays assigned to the user. The run's own claim is not a takeover: In Progress, assigned to the user, a
+local branch and no other worktree or remote branch holding it (`take-ticket` `--stack-on`). Observed on DEV-4582
+(2026-12-14): another developer's run set it In Progress and posted its decisions comment; half an hour later the
+batch, which had analysed it before, posted a second decisions comment and a second questions document, and noticed
+only when the cycle reached `take-ticket` STEP 3, after the other merge request had merged. The Linear MCP has no tool
+to delete a document, so the duplicate had to be removed through Linear's GraphQL API (`documentDelete`).
 
 ### Fix in a ticket
 
