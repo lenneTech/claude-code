@@ -29,7 +29,8 @@ ignore it silently.
    global across every installed plugin and personal skill, and colleagues work with the default. Overflow drops the
    descriptions of the least-used skills first, and least used is not least important. Three levers keep lt-dev's
    share small, in this order: a command no other command invokes through the `Skill` tool runs on
-   `disable-model-invocation: true`; a skill that only commands load has a one-line description; a domain skill keeps
+   `disable-model-invocation: true`, unless the user starts it in plain words (rule 6); a skill that only commands
+   load has a one-line description; a domain skill keeps
    its trigger phrases and `NOT for X (use Y instead)` boundaries, core case first, without padding. A skill with
    distinctive vocabulary also gets a row in `hooks/scripts/detect-skill-keywords.sh`, the route that works whatever
    the budget. `plugins/lt-dev/context-budget.json` holds the accepted size; `scripts/context-budget.mjs --check`
@@ -45,8 +46,14 @@ ignore it silently.
 ## Commands
 
 6. **`disable-model-invocation: false` is deliberate on the commands that carry an "Invocation policy" note.** A
-   command reached through the `Skill` tool from another command must stay model-invocable. Never flip one without
-   quoting its note and showing why it no longer holds.
+   command reached through the `Skill` tool from another command must stay model-invocable. So must a command the
+   user starts in plain words or with a yes to Claude's question (`/lt-dev:publish`, `/lt-dev:ticket-batch`,
+   `/lt-dev:maintenance:maintain-stack`): with
+   `true`, Claude Code refuses the `Skill` call even after "veröffentliche das", and the user has to type the command
+   again (Kai, 2026-12-15). Its note says when to start it (the user's request in this message or earlier in the
+   session, or a yes) and that Claude asks first instead of starting it on its own initiative; its description ends
+   with "Runs only when the user asks for … or confirms it", because the model decides from the description before the
+   note loads. Never flip one without quoting its note and showing why it no longer holds.
 7. **`allowed-tools` names npm, pnpm and yarn variants** wherever a package manager runs, and restricts `Bash` to
    patterns — except where the body carries a "Why unrestricted `Bash`" note.
 8. **Long-running autonomous commands carry a "Turn endings" section** naming every handoff point the workflow

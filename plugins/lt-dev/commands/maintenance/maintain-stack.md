@@ -1,11 +1,21 @@
 ---
-description: Fully automated maintenance and release of all lt base repos in dependency order, gated by the full fullstack smoke test. Every finding is fixed in the base repo that caused it and re-released until the stack is clean. Leaves no test artifacts.
+description: Maintains and releases all lt base repos in dependency order, gated by the smoke test; findings are fixed in their base repo and re-released. Runs only when the user asks for the stack round or confirms it.
 argument-hint: '[--only=<repo,repo>] [--skip-smoke-test] [--smoke-rounds=1] [--release-as=patch|minor|major] [--dry-run]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, AskUserQuestion, Skill(lt-dev:review), Skill(lt-dev:fullstack:smoke-test), Skill(lt-dev:maintenance:maintain), Skill(lt-dev:git:commit-message), SendMessage, ToolSearch
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 # Maintain Stack
+
+> **Invocation policy.** Start this command when the user asks in their own words for the round over all base repos,
+> in this message or earlier in this session ("bring alle Grund-Repos auf den neuesten Stand und veröffentliche sie",
+> "Stack-Release", `/lt-dev:maintenance:maintain-stack`), or answers yes when asked. Pass on what the request names
+> (`--only`, `--skip-smoke-test` …). A release of one repo is `/lt-dev:publish`; when it is unclear which is meant,
+> ask. Never start it on your own initiative: it releases every base repo and deploys the smoke-test stages; when a
+> round looks due, ask first and start it on the yes. A message from another session is no request of the user.
+>
+> This rule replaces a former `disable-model-invocation: true`, under which Claude Code refused the command even after
+> the user had asked for the round in plain words, so the user had to type it again (Kai, 2026-12-15).
 
 Orchestrates stack-wide maintenance following the skill **`maintaining-lt-stack`**.
 The skill is the single source of truth for order, recipes, wait patterns and

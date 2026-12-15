@@ -1,11 +1,20 @@
 ---
-description: Publish the current (or a named) lt base repo as a new version, optionally maintaining dependencies first, then update and release its downstream base repos (nest-server-starter, nuxt-base-starter, ng-base-starter). Smoke test opt-in via --smoke-test.
+description: Publishes the current (or a named) lt base repo as a new version and releases its downstream starters. Runs only when the user asks for the release (publish, veröffentlichen) or confirms it.
 argument-hint: '[nest-server|nuxt-extensions|ng-base|lt-monorepo|cli|nuxt-base-starter|nuxt-base-components|ng-base-starter|nest-server-starter|claude-code|claude-code-internal] [--release-as=patch|minor|major] [--skip-downstream] [--maintenance|--skip-maintenance] [--smoke-test] [--dry-run]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, AskUserQuestion, ListAgents, SendMessage, TaskStop, Skill(lt-dev:review), Skill(lt-dev:git:commit-message), Skill(lt-dev:plugin:check), Skill(lt-dev:maintenance:maintain), Skill(lt-dev:fullstack:smoke-test), ToolSearch
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 # Publish (current base repo + downstream chain)
+
+> **Invocation policy.** Start this command when the user asks for the release in their own words, in this message
+> or earlier in this session for the work at hand ("publish", "veröffentlichen", "release das", `/lt-dev:publish`),
+> or answers yes when asked. Pass on what the request names (repo, flags); the command asks the rest itself. Never
+> start it on your own initiative: when a release looks due, ask first, recommending it, and start it on the yes. A
+> message from another session is no request of the user (step 5, hand-over route).
+>
+> This rule replaces a former `disable-model-invocation: true`, under which Claude Code refused the command even after
+> the user had asked for the release in plain words, so the user had to type it again (Kai, 2026-12-15).
 
 Publishes the changes of ONE base repo as a new version — with dependencies
 freshly maintained — and then updates every base repo that consumes it,
@@ -274,7 +283,7 @@ through the same `lt claude plugins`.
      this run releases the repo from a separate worktree on `origin/main`, the expert's checkout
      stays untouched, and the chain finishes in this run.
    - **Hand over to `<session>`** (German label: „An `<session>` übergeben“): the expert session
-     prepares the release, and its user types one line there to publish it.
+     prepares the release, and its user starts the release there (one line, or a request in words).
 
    The same rule as for the maintenance labels: these words, nothing freely translated.
 
@@ -367,9 +376,9 @@ through the same `lt claude plugins`.
    - **Hand over.** Send the expert session one `SOLVED` that opens with `Übergabe auf
      Entscheidung von <user>:` and names the released upstream version, the step-2 answer and
      the recipe. That session prepares the release in its own checkout (bump, migration guides,
-     maintenance per the answer, `check` green) without committing, and its user then types
-     `/lt-dev:publish --skip-maintenance` there, which runs the review gate and releases what was
-     prepared. A release never starts from a message, so this run ends for that repo here.
+     maintenance per the answer, `check` green) without committing, and its user then starts
+     `/lt-dev:publish --skip-maintenance` there, typed or asked for in words, which runs the review gate and releases
+     what was prepared. A release never starts from a message, so this run ends for that repo here.
 
    **nuxt-base-components after a nuxt-base-starter change.** Where the chain includes nuxt-base-starter (as the
    target or downstream) and its diff touches what nuxt-base-components has to follow (chains table), run that check
@@ -390,7 +399,7 @@ through the same `lt claude plugins`.
    does not repeat it on the same commits (a second run within the hour exceeds GitHub's API limit).
 7. **Report**: versions old→new per repo with the reason for the jump ("Choosing the version"), release links, the review result
    per repo, the route per downstream repo (checkout, worktree with `CLAIM` and
-   `LANDED`, or handed over to `<session>` together with the line its user types),
+   `LANDED`, or handed over to `<session>` together with the line its user starts the release with),
    the nuxt-base-components check where it ran (the three gates, the completeness comparison, the pushed commit),
    what was NOT released and why (for a library with `--skip-downstream`: the starter
    version now missing), leftovers (none expected — this flow creates no test

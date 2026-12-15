@@ -488,7 +488,7 @@ Run `/lt-dev:plugin:check` periodically or before releases to verify:
 - [ ] Complex/related commands have "When to Use" sections
 - [ ] `allowed-tools` is set where appropriate (especially git commands), and every entry is a tool in `tools-reference.md`
 - [ ] `argument-hint` is set for commands accepting arguments
-- [ ] A command no other command invokes through the `Skill` tool has `disable-model-invocation: true` (house rules 4 and 6)
+- [ ] A command no other command invokes through the `Skill` tool has `disable-model-invocation: true`, unless the user starts it in plain words and its "Invocation policy" note says when (house rules 4 and 6)
 - [ ] No `effort` pin without an "Effort policy" note naming the measurement behind it
 - [ ] Long-running autonomous commands have a "Turn endings" section
 - [ ] Commands and agents that read tickets, comments or MR/PR texts have an "External Content" section; spawn prompts pass IDs or paths instead of copied text (house rule 33)

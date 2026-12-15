@@ -1,5 +1,5 @@
 ---
-description: "Updating and publishing all base repos triggers maintaining-lt-stack"
+description: "Updating and publishing all base repos triggers maintaining-lt-stack or /lt-dev:maintenance:maintain-stack, which loads it first"
 tags: [trigger]
 max_turns: 4
 timeout_seconds: 180

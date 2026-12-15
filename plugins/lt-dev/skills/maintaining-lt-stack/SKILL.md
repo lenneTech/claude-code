@@ -426,8 +426,8 @@ interactive gate — the command ASKS "publish directly" vs. "maintain first"
 opt-in instead of mandatory; and the chain ends after the direct consumers.
 When a live session works in a downstream repo, the command asks up front whether this run
 releases it from a separate worktree on `origin/main` (that session's checkout stays untouched,
-with `CLAIM` before and `LANDED` after) or hands it over to that session, whose user then types
-one line to publish; a release never starts from a message.
+with `CLAIM` before and `LANDED` after) or hands it over to that session, whose user then starts
+the release there, with one line or a request in words; a release never starts from a message.
 Everything else — the no-change gate, commit-message convention, release-note
 conventions, propagation waits — applies unchanged.
 

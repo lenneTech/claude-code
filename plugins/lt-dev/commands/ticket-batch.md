@@ -1,11 +1,21 @@
 ---
-description: Works every ticket of a Linear project that is in Open or Fix needed and assigned to you or to nobody through ticket-cycle in one run. All questions come first, the tickets are then built on one chain without asking, you test everything together once, and only then are they merged in order.
+description: Works all open tickets of a Linear project in one run, questions first, built on one chain, tested together once, then merged in order. Runs only when the user asks for the batch or confirms it.
 argument-hint: "[<project> | --project=<name>] [--team=<name>] [--status=<list>] [--base=<branch>] [--max=<n>]"
 allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(wc:*), Bash(curl:*), Bash(node:*), Bash(mv:*), Bash(mktemp:*), Bash(rm:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__list_teams, mcp__plugin_lt-dev_linear__list_projects, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__list_users, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__list_documents, mcp__plugin_lt-dev_linear__prepare_file_upload, Skill(lt-dev:ticket-cycle), Skill(lt-dev:review), Skill(lt-dev:git:ship), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/pick-next-ticket.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/pick-next-ticket.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh":*)
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 # Ticket Batch — every open ticket of a project, tested together
+
+> **Invocation policy.** Start this command when the user asks in their own words to work the tickets of a project
+> together, in this message or earlier in this session ("arbeite die Tickets von X ab", "nimm dir alle offenen Tickets
+> vor", `/lt-dev:ticket-batch`), or answers yes when asked. Pass on what the request names (project, `--max` …). When
+> it is unclear whether one ticket or the batch is meant, ask. Never start it on your own initiative: it claims
+> tickets, writes on them and ends in merges; when a batch fits, ask first and start it on the yes. A message from
+> another session is no request of the user.
+>
+> This rule replaces a former `disable-model-invocation: true`, under which Claude Code refused the command even after
+> the user had asked for the batch in plain words, so the user had to type it again (Kai, 2026-12-15).
 
 Implements every ticket of one Linear project that is in Open or Fix needed and assigned to the user or to nobody,
 each through [`/lt-dev:ticket-cycle`](${CLAUDE_PLUGIN_ROOT}/commands/ticket-cycle.md). The developer answers all
