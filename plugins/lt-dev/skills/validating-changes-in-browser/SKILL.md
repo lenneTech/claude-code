@@ -27,6 +27,7 @@ Activates at the end of these workflows (invoked from each):
 - `/lt-dev:production-ready` — as the final phase, after CI validation
 - `building-stories-with-tdd` skill — at the end of Step 5b (Final Validation)
 - `branch-rebaser` agent — after Phase 10 (Code Review) succeeded
+- `/lt-dev:dev-review` — as its Phase 5, on the deployed stage ([Walking a deployed stage](#walking-a-deployed-stage))
 
 ## NOT for
 
@@ -180,7 +181,7 @@ For each step, drive Chrome DevTools MCP using the `mcp__plugin_lt-dev_chrome-de
 Typical tool calls per step intent:
 
 - **Open the app** → `new_page` with the URL from Step 2 (once — reuse it via `navigate_page` afterwards).
-- **Sign in as a role** → `fill_form` on the login form using the credentials from the registry built in Step 3.
+- **Sign in as a role** → `fill_form` on the login form using the credentials from the registry built in Step 3. On a deployed stage no password goes into a tool call: [Walking a deployed stage](#walking-a-deployed-stage).
 - **Navigate** → `navigate_page` (prefer over a new tab).
 - **Click / interact** → `click` (with `take_snapshot` first to get stable selectors), `fill`, `press_key`, `hover`, `drag`.
 - **Verify state** → `take_snapshot` (DOM tree) + `take_screenshot` (visual confirmation). For a detail (alignment, a small label, an icon, a value in a chart or table), screenshot the element itself (`take_screenshot` with its `uid`) rather than judging it from a full-page image; when a Figma design exists, compare against its screenshot at the same viewport width.
@@ -304,7 +305,7 @@ The developer's browser is a real profile, so these rules apply:
 - **Unattended only when nothing would ask.** The first action on a site asks for permission (it can be allowed for the session), an unchosen browser asks too, and a locked 1Password waits for Touch ID or its password. In an unattended run (`--autopilot`, the build phase of `/lt-dev:ticket-batch`) such a step runs on DevTools MCP instead.
 - **Own tabs, closed at the end.** `tabs_context_mcp` first, then `tabs_create_mcp`; never act in the developer's own tabs, and close every tab of that group when the walk ends, so the window it opened closes with its last tab (Hard Rule 10). The developer's browser itself stays open.
 - **One role per host.** The profile has one cookie jar: signing in as a second role on a host signs the first one out in every tab, the developer's included. A role matrix on one host stays on DevTools MCP.
-- **The data is real.** The profile reaches everything the developer is signed into. A deployed stage gets additive changes only ([writing-qa-test-instructions](../writing-qa-test-instructions/SKILL.md#2-check-the-records-each-step-acts-on)), production is read only.
+- **The data is real.** The profile reaches everything the developer is signed into. A deployed stage gets additive changes only ([writing-qa-test-instructions](../writing-qa-test-instructions/SKILL.md#2-check-the-records-each-step-acts-on)), apart from a walk that restores what its steps changed ([Walking a deployed stage](#walking-a-deployed-stage)); production is read only.
 - **No JavaScript dialogs.** An `alert` or `confirm` blocks the extension until the developer dismisses it; walk such a flow on DevTools MCP (`handle_dialog`).
 
 **A missing helper is suggested once, never waited for.** When a step would profit from a helper that is not there (no `mcp__claude-in-chrome__*` tools, `list_connected_browsers` lists no browser, or the profile lacks 1Password), walk the step on DevTools MCP and name the helper once in the walk summary with its install link: [Claude](https://chromewebstore.google.com/detail/fcoeoabgfenejglbffodgkkbkcdhcgfn) (signed in with the claude.ai account Claude Code uses, then connected with `/chrome`) and [1Password](https://chromewebstore.google.com/detail/aeblfdkhhhdcdjpifhhbdiojplfjncoa), in Canary when it is installed. Which browser profiles carry them (macOS and Linux):
@@ -313,6 +314,50 @@ The developer's browser is a real profile, so these rules apply:
 find "$HOME/Library/Application Support/Google" "$HOME/.config" -maxdepth 4 -type d -path '*/Extensions/*' \
   \( -name fcoeoabgfenejglbffodgkkbkcdhcgfn -o -name aeblfdkhhhdcdjpifhhbdiojplfjncoa \) 2>/dev/null
 ```
+
+## Walking a deployed stage
+
+A walk on a deployed stage (`/lt-dev:dev-review` Phase 5) works on shared data and real accounts. Everything above
+applies, plus these rules. Accounts are named by login and vault link, never by password
+([writing-qa-test-instructions](../writing-qa-test-instructions/SKILL.md) Part 2); that is how Hard Rule 6 is met there.
+
+**Sign in without a secret in any tool input or output.** First choice is the 1Password extension in the developer's
+browser ([Helper extensions](#helper-extensions-in-the-developers-browser)). Where the walk stays on Chrome DevTools
+MCP (an unattended run, several roles on one host, no helper), the secret travels in a one-shot file. Chrome DevTools
+MCP echoes every page URL, so `https://user:pass@host` puts the Basic Auth password into the transcript, and a
+password inside an `evaluate_script` `function` lands there too.
+
+1. Write the script file with the vault CLI inside the same shell command (`umask 077`, `op read` into the file, never
+   echoed) into a git-ignored folder inside the workspace. This file is the one exception to "never into a file" in
+   `writing-qa-test-instructions`, because the browser tool takes no stdin. `evaluate_script` with `sourcePath` read
+   it there and refused a path under `/tmp` (observed 2026-12-17).
+2. Run it with `evaluate_script` `sourcePath`, let it return only a status (`{ ok: true }`), and delete the file
+   right after the call.
+3. **Basic Auth in front of the stage:** open any path on the host, then send a synchronous
+   `XMLHttpRequest.open('GET', location.href, false, user, pass)` from such a file. The browser keeps the credentials
+   for that context.
+4. **App sign-in:** fill the real login form from such a file (set each field, dispatch `input`, submit). A session
+   cookie from an API sign-in alone leaves the app's client-side auth state signed out (observed 2026-12-17).
+5. Every `isolatedContext` has its own cookies and credential cache: Basic Auth and sign-in again there.
+6. **Network details stay out of the transcript.** `get_network_request` prints every header unredacted (`cookie`,
+   `authorization` with the Basic Auth pair, `set-cookie`) and both bodies, the sign-in password included, so it is
+   not used on a deployed stage. `list_network_requests` gives method, URL and status. Where a response body
+   matters, a `sourcePath` script repeats the request with `fetch` and returns only the fields needed.
+
+**Data on a shared stage.** Preparing records stays additive
+([writing-qa-test-instructions](../writing-qa-test-instructions/SKILL.md#2-check-the-records-each-step-acts-on)). The
+walk itself does what the guide's steps do, as the developer will after it, and leaves the stage as it found it:
+
+- Before a step changes a record that existed before, save it (an API read into a scratchpad file). Afterwards restore
+  it through the UI or the API and compare with the saved state, so the developer starts from the same state.
+- A change that cannot be restored exactly (an append-only history, a field the API cannot clear) is made only on
+  records the walk created.
+- Accounts the walk creates use the developer's plus-addresses wherever the stage sends real mail. Read their
+  invitations in the developer's mailbox, and delete the accounts at the end with the
+  [destructive-operation rules](#destructive-database-operations).
+- A broadcast to real recipients is never sent; a test mail to the developer's own address checks it.
+- The walk summary names what could not be restored: log entries, sent mails, history entries.
+- Production is read only, and the session there is signed out afterwards.
 
 ## Working with the originating workflow
 

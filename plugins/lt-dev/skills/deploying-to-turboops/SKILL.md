@@ -308,7 +308,10 @@ present in the deploy command.
 - **Build drift:** the app's `/admin/system` page shows matching App and API
   commits (no drift warning). `GET https://api.<root>/meta` `commit` equals the
   deployed CI SHA, and `build` the pipeline counter of the pipeline that built it
-  (a PROMOTE stage shows the number of the stage it was promoted from).
+  (a PROMOTE stage shows the number of the stage it was promoted from). On a
+  PROMOTE stage `commit` is the source stage's SHA, so after a `dev → test`
+  promotion it never equals `test`'s merge commit: compare the trees instead
+  (`git rev-parse <commit>^{tree}` against `git rev-parse origin/<stage>^{tree}`).
 
 ## Root Cause + Fix: uploading the compose is what makes a stage multi-service
 

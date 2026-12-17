@@ -749,6 +749,11 @@
       "name": "starter numbering and nuxt-extensions majors from before the stack version scheme",
       "pattern": "SemVer of its own|no lock-step to ng-base|`1\\.x` is Nuxt 4|the version jump is\\s*$",
       "files": ["skills/maintaining-lt-stack/recipes.md"]
+    },
+    {
+      "name": "no pre-approved get_network_request in dev-review: on a deployed stage it prints cookie, authorization and set-cookie unredacted plus the sign-in body (validating-changes-in-browser, Walking a deployed stage)",
+      "pattern": "chrome-devtools__get_network_request",
+      "files": ["commands/dev-review.md"]
     }
   ],
   "contracts": [

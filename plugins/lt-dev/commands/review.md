@@ -641,7 +641,7 @@ the attack paths you traced and found already blocked, with the guard that block
 
 #### Built-in `/security-review` Cross-Check (always)
 
-Invoke the Claude Code built-in `/security-review` skill in the **same single message** as the Agent tool calls above, so all reviewers execute in parallel. The built-in analyses the git diff vs. merge-base for generic security patterns (injection, auth issues, data exposure) and returns its findings inline.
+Invoke the Claude Code built-in `/security-review` skill in the **same single message** as the Agent tool calls above, so all reviewers execute in parallel. The built-in analyses the diff between the current branch and origin's default branch (`origin/HEAD`) for generic security patterns (injection, auth issues, data exposure) and returns its findings inline. It takes no base: when this review's base is not origin's default branch (a stage branch, a release tag) or the current branch is the default branch, it reviews a different range than this review, on `dev` with default branch `dev` an empty one. Skip it then and list the cross-check under "Nicht geprüft" with that reason, never as a clean result.
 
 ```
 Skill tool with skill "security-review":

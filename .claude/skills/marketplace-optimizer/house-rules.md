@@ -48,7 +48,7 @@ ignore it silently.
 6. **`disable-model-invocation: false` is deliberate on the commands that carry an "Invocation policy" note.** A
    command reached through the `Skill` tool from another command must stay model-invocable. So must a command the
    user starts in plain words or with a yes to Claude's question (`/lt-dev:publish`, `/lt-dev:ticket-batch`,
-   `/lt-dev:maintenance:maintain-stack`): with
+   `/lt-dev:maintenance:maintain-stack`, `/lt-dev:dev-review`): with
    `true`, Claude Code refuses the `Skill` call even after "veröffentliche das", and the user has to type the command
    again (Kai, 2026-12-15). Its note says when to start it (the user's request in this message or earlier in the
    session, or a yes) and that Claude asks first instead of starting it on its own initiative; its description ends
