@@ -39,7 +39,11 @@ stub npx 'exit 0'
 stub ps "cat '$TMP/ps.txt'"
 stub lsof "case \"\$*\" in *cwd*) sed 's/^/n/' '$TMP/cwd.txt' ;; *) exit 1 ;; esac"
 stub pgrep 'exit 1'
-stub osascript 'exit 0'
+# mds-hung makes mdls block like a hung Spotlight; the restart (osascript, as sudo wants a password) clears it.
+stub mdls "[ -f '$TMP/mds-hung' ] && exec sleep 20; exit 0"
+stub sudo 'exit 1'
+stub osascript "case \"\$*\" in *'killall mds'*) echo spotlight-restart >> '$TMP/calls.txt'; [ -f '$TMP/dialog-cancelled' ] && exit 1; rm -f '$TMP/mds-hung' ;; esac; exit 0"
+export LT_SPOTLIGHT_TIMEOUT=1
 # The real `xcrun simctl` lists this machine's simulators and starts the simulator service:
 # 2.8 s on a warm Mac; on a cold macos-latest runner the audit call that ran it took 31 s.
 stub xcrun 'exit 0'
@@ -435,6 +439,20 @@ if [ "$(uname)" = Darwin ]; then
 
   out="$(bash "$SCRIPTS/disk-guards.sh" uninstall)"
   assert_missing "$P" "uninstall removes the agent"; assert_missing "$G" "uninstall removes the copies"
+fi
+
+if [ "$(uname)" = Darwin ]; then
+  echo "Spotlight"
+  assert_no_line "$("${AUDIT[@]}")" '^spotlight-hung' "a Spotlight that answers is not listed"
+  assert_line "$("${CLEAN[@]}" spotlight-hung)" $'^refused\tspotlight-hung' "a Spotlight that answers is not restarted"
+  touch "$TMP/mds-hung"; : > "$TMP/calls.txt"
+  assert_line "$(bash "$SCRIPTS/disk-audit.sh" --no-large-files)" $'^spotlight-hung\thealth\t0' "a hung Spotlight is listed despite --min-mb"
+  assert_line "$("${CLEAN[@]}" --dry-run spotlight-hung)" $'^dry-run\tspotlight-hung' "dry run names the restart"
+  assert_no_line "$(cat "$TMP/calls.txt")" 'spotlight-restart' "audit and dry run restart nothing"
+  touch "$TMP/dialog-cancelled"
+  assert_line "$("${CLEAN[@]}" spotlight-hung)" $'^failed\tspotlight-hung\t.*sudo killall mds' "a cancelled dialog fails with the manual command"
+  rm "$TMP/dialog-cancelled"
+  assert_line "$("${CLEAN[@]}" spotlight-hung)" $'^ok\tspotlight-hung' "a hung Spotlight is restarted and answers"
 fi
 
 echo

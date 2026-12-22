@@ -288,8 +288,8 @@ git clone -q --depth 1 https://github.com/lenneTech/nuxt-base-components.git "$W
 rsync -a --exclude node_modules --exclude '.nuxt*' --exclude .output \
   "$STARTER/nuxt-base-template/" "$WORK/app/"
 cd "$WORK/app" && pnpm install --frozen-lockfile
-for c in $(ls "$WORK/nbc/components" | sed 's/\.vue$//'); do lt components add "$c" --noConfirm; done
-for b in $(ls "$WORK/nbc/blocks" | sed 's/\.vue$//'); do lt blocks add "$b" --noConfirm; done
+for c in $(ls "$WORK/nbc/components" | sed 's/\.vue$//'); do lt components add "$c" --noConfirm || echo "failed: $c"; done
+for b in $(ls "$WORK/nbc/blocks" | sed 's/\.vue$//'); do lt blocks add "$b" --noConfirm || echo "failed: $b"; done
 pnpm run lint
 pnpm run format:check
 pnpm run typecheck
@@ -298,13 +298,19 @@ pnpm run typecheck
 All three exit 0. The template has its own `pnpm-lock.yaml`, so the export installs exactly what a
 generated project gets. `rm -rf "$WORK"` when done.
 
-**Prove the copy is complete before you read a green gate.** The CLI catches its own errors and
-exits 0, and it lists files through the unauthenticated GitHub API, which allows 60 requests per
-hour per IP (`x-ratelimit-limit: 60`, measured 2026-12-13). One full run costs about 34 of them. A
-second run within the hour, or anything else on the same network using that API, leaves entries
-out, and lint and typecheck then pass on what did arrive. So a command that runs the check hands
-the two `main` commits it checked to the smoke test (`--components-checked`), which skips the same
-check on the same commits. Compare every source file with its target:
+**Prove the copy is complete before you read a green gate.** The CLI lists files through the
+GitHub API, which allows 60 requests per hour per IP without a token (`x-ratelimit-limit: 60`,
+measured 2026-12-13). One full run costs about 34 of them. A second run within the hour, or
+anything else on the same network using that API, leaves entries out, and lint and typecheck then
+pass on what did arrive. So a command that runs the check hands the two `main` commits it checked
+to the smoke test (`--components-checked`), which skips the same check on the same commits. From
+CLI 1.62.1 a failure, a rate limit or an unknown name exits 1 and the loop prints `failed:`; up to
+1.62.0 the CLI catches its own errors and exits 0, so only the comparison below shows the gap. It
+stays for every version, because a file of the same name in the starter is skipped without an
+error. From 1.62.1 the CLI sends `GITHUB_TOKEN` or `GH_TOKEN` when set (5000 requests per hour),
+and it passes its whole environment on to `pnpm add` and the formatter, so every install script of
+an entry's packages sees the token: only a fine-grained token with read access to public
+repositories, never `gh auth token`. Compare every source file with its target:
 
 ```bash
 cd "$WORK/nbc/components" && find . -type f | while read -r f; do

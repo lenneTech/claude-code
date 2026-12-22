@@ -204,6 +204,16 @@ clean_one() {
       f="$HOME/Library/Developer/Xcode/DerivedData"; [ "$kind" = xcode-device-support ] && f="$HOME/Library/Developer/Xcode/iOS DeviceSupport"
       act "$id" "empty $(tilde "$f")" bash -c 'rm -rf "$1"/*' _ "$f" ;;
 
+    spotlight-hung)
+      spotlight_hung || { report refused "$id" "Spotlight answers again; nothing to restart"; return; }
+      if [ "$DRY" = 1 ]; then report dry-run "$id" "would restart Spotlight (macOS may ask for the password)"; return; fi
+      spotlight_restart || { report failed "$id" "not restarted (dialog cancelled or no desktop session); run: sudo killall mds mds_stores"; return; }
+      for n in 1 2 3 4 5; do
+        sleep 1
+        spotlight_hung || { report ok "$id" "restarted Spotlight; it catches up on its index for a while"; return; }
+      done
+      report failed "$id" "still hangs after the restart; rebuild the index: sudo mdutil -E /" ;;
+
     xcode-simulators-unavailable) act "$id" "xcrun simctl delete unavailable" xcrun simctl delete unavailable ;;
 
     jetbrains-old)

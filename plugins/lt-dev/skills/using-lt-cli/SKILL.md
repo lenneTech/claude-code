@@ -208,9 +208,12 @@ Run in the Nuxt app (`projects/app`). Copies from [nuxt-base-components](https:/
 (`BlockLogin` becomes `app/pages/login.vue`, next to the starter's own `app/pages/auth/`), the composables an entry
 needs to `app/composables/`. The entry's npm packages are installed with `--save-exact`; a package the project already
 has is left alone, and an existing file of the same name is skipped (`already exists`). The copied files are the
-project's own from then on and must pass its `check`. Errors are printed while the command exits 0, and the file lists
-come through the unauthenticated GitHub API (60 requests per hour per IP), so confirm the files arrived before relying
-on them. A defect in a copied file belongs in nuxt-base-components (`contributing-to-lt-framework`).
+project's own from then on and must pass its `check`. From CLI 1.62.1 a failure, a rate limit or an unknown name exits
+1; up to 1.62.0 errors are printed while the command exits 0. The file lists come through the GitHub API, 60 requests
+per hour per IP without a token. From 1.62.1 a set `GITHUB_TOKEN` or `GH_TOKEN` raises that to 5000, and the CLI
+passes it on to `pnpm add`, whose install scripts see it: use a fine-grained token with read access to public
+repositories only. Confirm the files arrived before relying on them; a skipped file of the same name exits 0 in every
+version. A defect in a copied file belongs in nuxt-base-components (`contributing-to-lt-framework`).
 
 ## Best Practices
 

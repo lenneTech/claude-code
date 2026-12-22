@@ -9,6 +9,7 @@
 #   class  regenerable  rebuilt or re-downloaded on demand — safe to clean
 #          data         may hold work or database contents — needs an explicit decision
 #          personal     the user's own files — report only, never cleaned by the scripts
+#          health       a hung system service; frees nothing, disk-clean.sh restarts it
 #          info         context (store generations kept, guards installed, VM disk size)
 #   mb     allocated size; du counts APFS clones in full, so the real gain is measured with df
 #
@@ -45,7 +46,7 @@ while [ $# -gt 0 ]; do
     --throwaway) THROWAWAY+=("$(untilde "${2%/}")"); shift 2 ;;
     --min-mb) MIN_MB="$2"; shift 2 ;;
     --no-large-files) LARGE_FILES=0; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -297,6 +298,13 @@ audit_personal() {
              -o -type f -size +2G -print 2>/dev/null | head -40)
 }
 
+# ------------------------------------------------------------------ system health
+audit_health() {
+  # Printed directly: it frees nothing, so emit would drop it below MIN_MB.
+  spotlight_hung && printf '%s\t%s\t%s\t%s\n' "spotlight-hung" health 0 "Spotlight does not answer; screenshots and new files appear late until it is restarted" >> "$OUT"
+}
+
+audit_health
 audit_package_managers
 audit_docker
 audit_projects
@@ -309,5 +317,5 @@ total_pers=$(awk -F'\t' '$2 == "personal" {s += $3} END {print s + 0}' "$OUT")
 printf '# disk-audit free_mb=%s code_root=%s stale_days=%s regenerable_mb=%s data_mb=%s personal_mb=%s\n' \
   "$(free_mb)" "$(tilde "$CODE_ROOT")" "$STALE_DAYS" "$total_regen" "$total_data" "$total_pers"
 printf '# id\tclass\tmb\tnote\n'
-awk -F'\t' 'BEGIN { o["regenerable"] = 1; o["data"] = 2; o["personal"] = 3; o["info"] = 4 }
+awk -F'\t' 'BEGIN { o["health"] = 0; o["regenerable"] = 1; o["data"] = 2; o["personal"] = 3; o["info"] = 4 }
   { printf "%d\t%012d\t%s\n", o[$2], 999999999999 - $3, $0 }' "$OUT" | sort | cut -f3-

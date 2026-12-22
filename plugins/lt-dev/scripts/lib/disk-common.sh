@@ -301,3 +301,30 @@ playwright_referenced_revisions() {
     [ -f "$core/browsers.json" ] && grep -oE '"[0-9]{3,6}"' "$core/browsers.json" | tr -d '"'
   done | sort -u
 }
+
+# ---------------------------------------------------------------- Spotlight
+
+# run_limited <seconds> <command...> — ends the command after that time (exit code 142).
+# macOS ships no `timeout`; the alarm survives the exec.
+run_limited() { { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; } 2>/dev/null; }
+
+# spotlight_hung — two metadata queries in a row get no answer. macOS waits for this service when
+# it saves a screenshot, so a hung one made each screenshot take 50 s instead of 0.2 s
+# (2026-12-22). One slow query alone may be a busy moment.
+spotlight_hung() {
+  local rc
+  [ "$(uname)" = Darwin ] && command -v mdls >/dev/null 2>&1 || return 1
+  for _ in 1 2; do
+    ( run_limited "${LT_SPOTLIGHT_TIMEOUT:-5}" mdls -name kMDItemContentType "$HOME" >/dev/null ) 2>/dev/null; rc=$?
+    [ "$rc" -eq 142 ] || return 1
+  done
+}
+
+# spotlight_restart — needs administrator rights: sudo when it works without a password, otherwise
+# the macOS password dialog. launchd starts both services again; the index stays.
+# The dialog's prompt text is German on purpose: the people it appears for read German (ADR-005).
+spotlight_restart() {
+  local cmd='killall mds; killall mds_stores; true'
+  sudo -n sh -c "$cmd" >/dev/null 2>&1 && return 0
+  ( run_limited 120 osascript -e "do shell script \"$cmd\" with prompt \"Spotlight hängt und wird neu gestartet.\" with administrator privileges" >/dev/null ) 2>/dev/null
+}

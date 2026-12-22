@@ -45,10 +45,23 @@ guard:pnpm-store-guard	info	0	missing; disk-guards.sh install keeps it from grow
 
 | Class | Meaning | How to present it |
 |---|---|---|
+| `health` | a hung system service; frees no space | fix it without asking, see below |
 | `regenerable` | rebuilt or re-downloaded on demand | recommend as one block |
 | `data` | may hold work or database contents | one decision per item, with the note |
 | `personal` | the user's own files | advice only; the scripts never touch them |
 | `info` | context | mention when it changes a decision |
+
+**Hung Spotlight.** A `spotlight-hung` line means the service answers no metadata queries, and macOS waits for it on
+every screenshot (CleanShot X, `screencapture`). Restart it right away, before the selection in step 2, because it
+deletes nothing and the index stays:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/disk-clean.sh" spotlight-hung
+```
+
+Tell the user first that macOS may show a password dialog (its text is German), and never ask for the password in
+the chat. Use a Bash
+timeout of 200000 ms. On `failed`, pass on the command the line names.
 
 ### 2. Present and let the user choose
 
@@ -114,6 +127,7 @@ the LaunchAgents; run `install` again after an update to refresh them. macOS onl
 | `playwright-browser:<name>` | remove the browser | no installed Playwright references the revision |
 | `jetbrains-old:<path>` | remove the old version dir | a newer version exists; the IDE is not running |
 | `junk-file:<path>` | remove | `.hprof`, `.iso` or `.dmg` below `$HOME`; not open |
+| `spotlight-hung` | restart Spotlight (`mds`, `mds_stores`) with administrator rights | two metadata queries in a row still get no answer |
 | `mongo-log` | `logRotate`, delete rotated files | mongod reachable; file not open |
 | `xcode-derived-data`, `xcode-device-support`, `xcode-simulators-unavailable` | empty / `simctl delete unavailable` | Xcode not running |
 

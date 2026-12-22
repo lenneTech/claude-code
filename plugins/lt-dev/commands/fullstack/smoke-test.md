@@ -197,8 +197,8 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
     With `--components-checked=<starter-sha>:<components-sha>` the caller already ran this check green in the same
     run. Compare both with `git ls-remote https://github.com/lenneTech/<repo>.git main` for nuxt-base-starter and
     nuxt-base-components: both equal, skip the step and report it as checked by the caller with both SHAs; one
-    moved, run it. A second full run within the hour exceeds GitHub's 60 unauthenticated API requests (one run costs
-    about 34), and the CLI then leaves entries out while exiting 0.
+    moved, run it. A second full run within the hour exceeds GitHub's 60 API requests without a token (one run costs
+    about 34), and the CLI then leaves entries out, exiting 1 from CLI 1.62.1 and 0 up to 1.62.0.
 4. Fix each finding right away in the matching base repo, in its local clone. The path differs per machine, so search for it (`find "$HOME" -maxdepth 5 -type d -name nest-server-starter -not -path '*/node_modules/*'`) or ask instead of guessing. Mirror the fix into every smoke project it affects and repeat the step until it is green. Commit nothing in the base repos, because the user reviews the changes.
 
 ### Phase 3 — GitLab
