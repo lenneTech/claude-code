@@ -1,6 +1,6 @@
 ---
 name: creating-concepts
-description: 'Creates and edits concept folders (Konzeptmappen) on the Offers platform: protected, designed documents that hand the results of a workshop or concept phase to a customer, published under konzept.lenne.tech (demo: demo-konzept.lenne.tech). Turns workshop notes, transcripts and whiteboard photos into sources, proposes an outline, builds blocks and theme, links the folder to the offer it is based on, and prepares the sharing text. Activates on "Konzeptmappe", "Workshop-Ergebnisse aufbereiten", konzept.lenne.tech, or /lt-offers:offers:concept. NOT for offers, quotations or pricing (use creating-offers).'
+description: 'Creates and edits concept folders (Konzeptmappen) on the Offers platform: protected, designed documents that hand the results of a workshop or concept phase to a customer, published under konzept.lenne.tech. Turns workshop notes, transcripts and whiteboard photos into sources, proposes an outline, builds blocks and theme, links the folder to the offer it is based on, and prepares the sharing text. Activates on "Konzeptmappe", "Workshop-Ergebnisse aufbereiten", konzept.lenne.tech, or /lt-offers:offers:concept. NOT for offers, quotations or pricing (use creating-offers).'
 ---
 
 # Creating Concept Folders (Konzeptmappen)
@@ -77,7 +77,7 @@ to the offer for the implementation. The platform links these documents to each 
 
 - User wants to create, edit or optimize a Konzeptmappe / concept folder
 - User has workshop material (notes, transcripts, whiteboard photos) to prepare for a customer
-- User mentions konzept.lenne.tech or demo-konzept.lenne.tech
+- User mentions konzept.lenne.tech
 - User wants to link a concept folder and an offer
 
 ## Skill Boundaries
@@ -99,10 +99,17 @@ to the offer for the implementation. The platform links these documents to each 
 
 ## MCP Connection
 
-Concept folders run through the same two MCP servers as offers: `offers-api` (production, default) and
-`offers-api-demo` (demo stage, only when the user mentions the demo). Routing rule, sign-in and the full tool list are
-in `creating-offers` (`${CLAUDE_PLUGIN_ROOT}/skills/creating-offers/SKILL.md`, section "MCP Connection"); the
-`UserPromptSubmit` hook names the server for each prompt.
+Concept folders run through the same MCP server as offers, `offers-api`. Sign-in, practising in the personal demo
+mode, presenting from a demo tenant and the full tool list are in `creating-offers`
+(`${CLAUDE_PLUGIN_ROOT}/skills/creating-offers/SKILL.md`, section "MCP Connection").
+
+A connection works in **one tenant** (company), chosen on the consent page when the account belongs to several;
+concept folders, their sources, linked offers and uploaded files all stay in that tenant. A folder of another
+tenant is not reachable from this connection, not even by id: to work there, re-authorize the server in `/mcp`
+and choose that tenant (details in `creating-offers`, "One tenant per connection"). Name that tenant to the user
+before the first write, as described there.
+
+A revised folder after the customer's feedback is a new **version** of the same folder (`create_version`, `update_offer` with `version`, `activate_version`), not a copy: link and access code stay. A copy kept by hand as "Fassung 1" can be taken over with `import_version` (details in `creating-offers`).
 
 Every tool handles both kinds. What differs for concept folders:
 
@@ -113,8 +120,9 @@ Every tool handles both kinds. What differs for concept folders:
 | `update_offer` | `relatedDocumentIds` replaces the whole list (see Gotchas); switching `kind` follows the rules above |
 | `list_offers` | `kind: "concept"` lists concept folders only |
 | `get_offer` / `get_offer_context` | report `kind` and `relatedDocuments` (`id`, `kind`, `slug`, `status`, `title`) next to the raw `relatedDocumentIds` |
-| `generate_snippet` | link on the concept domain; `snippet` holds the text from the concept template, used unchanged |
-| `duplicate_offer` / `create_from_template` | keep the kind; the copy starts without links |
+| `generate_snippet` | link on the concept domain, or on the tenant's own domain while it is active; `snippet` holds the text from the concept template, used unchanged |
+| `duplicate_offer` / `create_from_template` / `save_as_template` | keep the kind; the copy starts without links |
+| `get_pdf_link` / `get_backup_link` | a one-time link to the folder's PDF or backup: works once, for 15 minutes; give it to the user in the chat, never by e-mail (details in `creating-offers`, "One-time links") |
 
 Company data comes from the account's knowledge base through `get_offer_context`, exactly as for offers. Where the
 knowledge base lacks something the folder needs, ask the user. An organization can add its own conventions on top (a

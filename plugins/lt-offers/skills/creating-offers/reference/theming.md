@@ -43,7 +43,7 @@ All 9 color slots map to NuxtUI v4 design-token families. The frontend expands e
 Order applied at render time (browser, PDF, share-preview):
 
 1. **Per-offer override**, if `offer.theme.enabled === true` and both `light` and `dark` palettes are present.
-2. **Tenant default** (`settings.defaultTheme` of the document's tenant), otherwise.
+2. **Tenant default** (`settings.defaultTheme` of the document's tenant), otherwise. A slot the default leaves open — primary or neutral — is filled from the tenant's **appearance** colours (`set_appearance`), so a company that only set its brand colour still gets it on every document.
 3. **Platform fallback** (the platform's built-in palette), if no settings default has been configured yet.
 
 The API merges the resolved theme into the offer payload before sending it down — `get_offer` and `findBySlug` both apply this. Consumers (the browser view, and the PDF printed from it) never need to read settings directly; they always see a fully resolved `theme.light` / `theme.dark`.
@@ -67,7 +67,12 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 ### Tenant default
 
 - **`set_default_theme`** — Writes `settings.defaultTheme = { light, dark }`. Settings belong to a tenant, so this writes the caller's tenant only. Tenant admins only (`owner`): the tool checks it like `PATCH /settings` and answers a member with an error. `enabled` is not part of the settings shape — the default is always "on" for offers without an override.
-- **`get_default_theme`** — Reads the current default. Returns `null` if no default has been configured yet (frontend then uses the platform fallback).
+- **`get_default_theme`** — Reads the current default. Returns `null` if no default has been configured yet; the renderer then fills primary and neutral from the tenant's appearance colours, if set, and uses the platform palette for everything else.
+
+### Tenant appearance
+
+- **`set_appearance`** / **`get_appearance`** — the tenant's name, logos, icon, `primaryColor` / `neutralColor` (a Tailwind palette name such as `blue` or `emerald`, or `#rrggbb`), legal links, address, contact line and booking link. The admin UI, the customer page ("Ein Angebot von", footer, "Termin vereinbaren"), the expiry notice and the PDF show it as the sender — nothing names lenne.Tech by itself any more. Tenant admins set it; `set_appearance` replaces the whole appearance.
+- Its colours are a brand, not a theme: they only fill what the tenant default leaves open. To colour ONE document differently, use the per-offer `theme`.
 
 ### Example — create with theme
 
@@ -134,7 +139,7 @@ Use a forced mode when the offer design is tuned for one appearance (e.g. a bran
 
 The PDF is printed from the rendered customer page, so it carries the same resolved theme (per-offer override merged over the tenant default) as the browser view. Brand colors come from theme lookups rather than hardcoded hex codes (such as `#fb6500`), so a customer-specific PDF matches the on-screen experience.
 
-**`primary` is the tone that FILLS a button or a badge; text gets a darker step derived from it.** The platform's own `#fb6500` measures 3.02:1 on white, below the 4.5:1 of WCAG AA, so a heading or a label coloured with it is unreadable to the standard — the renderer therefore uses the scale's step 700 wherever the accent carries text, online and in the PDF alike. For orange and for dark or cool brand tones there is nothing to configure: pick the tone you would put on a button, and the darker text tone is derived from it. A light primary is the exception. Mint `#10b981` still lands at 3.35:1 at step 700, and the theme editor gives no warning, so for such a brand pick a darker `primary` or measure headings and links before the offer goes out.
+**`primary` is the tone that FILLS a button or a badge; text gets a darker step derived from it.** The platform's own `#fb6500` measures 3.02:1 on white, below the 4.5:1 of WCAG AA, so a heading or a label coloured with it is unreadable to the standard — the renderer therefore uses the scale's step 700 wherever the accent carries text, online and in the PDF alike. There is nothing to configure for any brand tone: pick the tone you would put on a button, and the text tone is derived from it. That holds for light colours too — a step that would read below 4.5:1 (mint `#10b981` at step 700: 2.90:1) is darkened in light mode, lightened in dark mode, until it reaches it, online and in the PDF; the fill keeps your colour.
 
 **Light palette only.** PDFs render in light mode regardless of the customer's OS preference and of the document's `colorMode` preset. The dark palette is preserved on the document (for the browser view) but not consulted during printing.
 

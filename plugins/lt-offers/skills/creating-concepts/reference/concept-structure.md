@@ -102,7 +102,7 @@ Grundlage ist das Workshop-Angebot „Digitalisierung der Auftragsabwicklung".
 
 ```
 Hier sind die Fotos vom Whiteboard und das Transkript des Workshops mit dem
-Beispielkunden. Leg die Konzeptmappe auf der Demo-Stage an, Zugang bis Ende November.
+Beispielkunden. Leg die Konzeptmappe zum Üben im Demo-Modus an, Zugang bis Ende November.
 ```
 
 ```

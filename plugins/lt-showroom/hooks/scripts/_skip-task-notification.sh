@@ -10,7 +10,7 @@
 # Observed live in the claude-code marketplace repo (2026-09-24): notification turns
 # whose result text mentioned "plugins/lt-offers" and "plugins/lt-showroom" fired
 # both plugins' keyword detectors, and one that contained "demo" switched lt-offers
-# to its demo-stage instruction although no user had asked for the demo stage.
+# to another MCP server although no user had asked for it.
 #
 # Messages from other Claude sessions on this machine arrive the same way, wrapped in a
 # <cross-session-message from="..."> block. Observed 2026-10-18: two peer reports about

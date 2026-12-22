@@ -3,13 +3,15 @@
 # - the plugin registers only its prompt detector; it keeps no context tied to the
 #   platform's own source tree, so nothing fires differently inside that repository
 # - detect-offers-project.sh ignores <task-notification> turns and the marketplace's
-#   own plugin names / paths, so neither the keyword guard nor the demo-stage check
-#   can fire on text the user did not write
+#   own plugin names / paths, so the keyword guard cannot fire on text the user did
+#   not write
 # - the prompt comes from the stdin payload only (no CLAUDE_USER_PROMPT fallback), and
 #   without jq it is still read in full across escaped quotes and newlines
 # - detect-offers-project.sh fires only on offers intent named in the prompt; generic
-#   analytics and UI words stay quiet in every project, and the demo stage needs a
-#   user-written "demo"
+#   analytics and UI words stay quiet in every project
+# - the context names the one MCP server (offers-api), where its tenant is chosen, and asks to
+#   name that tenant before the first write;
+#   a "demo" in the prompt adds no demo server or demo instruction
 # - concept-folder intent ("Konzeptmappe", konzept.lenne.tech, /lt-offers:offers:concept)
 #   names the creating-concepts skill; "Konzept" alone is an everyday word and stays quiet
 #
@@ -33,6 +35,10 @@ assert_contains() {
 }
 assert_not_contains() {
   if printf '%s' "$1" | grep -qF -- "$2"; then fail "$3"; echo "    expected NOT to contain: $2"; echo "    actual: $1"; else pass "$3"; fi
+}
+# $1 = hook output, $2 = label: the output mentions no demo in any spelling
+assert_no_demo() {
+  if printf '%s' "$1" | grep -qi -- "demo"; then fail "$2"; echo "    expected no demo hint"; echo "    actual: $1"; else pass "$2"; fi
 }
 assert_silent() {
   if [ -z "$1" ]; then pass "$2"; else fail "$2"; echo "    expected: silent"; echo "    actual: $1"; fi
@@ -102,8 +108,9 @@ assert_hook_output "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" 'erstelle ein Angebo
 echo "detect-offers-project.sh: genuine prompts"
 OUT=$(detect "$OFFERS" 'erstelle ein Angebot für den Kunden')
 assert_contains "$OUT" "Offer-related keywords detected" "offer prompt fires inside the platform checkout too"
-assert_contains "$OUT" "Default stage" "no demo mention routes to production"
-assert_contains "$(detect "$OFFERS" 'erstelle ein Angebot auf der Demo')" "Demo stage requested" "a user-written demo mention routes to demo"
+assert_contains "$OUT" "**offers-api** MCP server" "an offer prompt names the offers-api server"
+assert_contains "$OUT" "re-authorize the server in /mcp and choose that tenant" "an offer prompt says where the tenant is chosen"
+assert_contains "$OUT" "Before the first write, name that tenant to the user" "an offer prompt asks to name the tenant before writing"
 assert_contains "$(detect "$OTHER" 'erstelle ein Angebot für den Kunden')" "Offer-related keywords detected" "offer prompt outside the project still fires"
 assert_contains "$(detect "$OFFERS" '/lt-offers:create-offer für Muster-Kunde')" "Offer-related keywords detected" "the plugin's own slash command still fires"
 
@@ -116,12 +123,12 @@ assert_silent "$(HOOK_PATH="$NOJQ_BIN" detect "$OFFERS" "$PEER")" "peer session 
 
 echo "detect-offers-project.sh: marketplace self-references"
 assert_silent "$(detect "$OTHER" 'bump the lt-offers version')" "plugin name alone does not fire"
+assert_silent "$(detect "$OTHER" 'fix the lt-offers platform docs')" "plugin name before a domain word does not fire"
 assert_silent "$(detect "$OTHER" 'review plugins/lt-offers/skills/creating-offers/SKILL.md')" "plugin path alone does not fire"
 OUT=$(detect "$OFFERS" 'erstelle ein Angebot, Notizen in plugins/lt-offers/skills/demo-notes.md')
-assert_contains "$OUT" "Default stage" "demo inside a plugin path does not route to demo"
-assert_not_contains "$OUT" "Demo stage requested" "demo inside a plugin path is not a demo request"
+assert_contains "$OUT" "Offer-related keywords detected" "an offer prompt that names a plugin path still fires"
 OUT=$(detect "$OFFERS" 'erstelle ein Angebot mit lt-offers')
-assert_contains "$OUT" "Default stage" "genuine offer prompt that names the plugin still fires"
+assert_contains "$OUT" "Offer-related keywords detected" "genuine offer prompt that names the plugin still fires"
 
 echo "detect-offers-project.sh: generic words stay quiet in every project"
 assert_silent "$(detect "$OTHER" 'add analytics for page views and downloads')" "analytics / views / downloads"
@@ -147,27 +154,30 @@ assert_contains "$(detect "$OTHER" '/lt-offers:create-offer für Muster-Kunde')"
 assert_contains "$(detect "$OTHER" '/lt-offers:offers:create Muster-Kunde')" "Offer-related keywords detected" "/lt-offers:offers:create"
 assert_silent "$(detect "$OTHER" 'the docs for /lt-offers:offers:create need a typo fix')" "a mid-prompt mention of the command is not an invocation"
 
-echo "detect-offers-project.sh: demo stage only on request"
-assert_contains "$(detect "$OTHER" 'create an offer on the demo stage')" "Demo stage requested" "English demo request"
-assert_contains "$(detect "$OTHER" 'Angebot auf demo-angebote.lenne.tech anlegen')" "Demo stage requested" "demo platform domain"
-assert_contains "$(detect "$OTHER" '/lt-offers:create-offer demo')" "Demo stage requested" "slash command with demo"
-OUT=$(detect "$OTHER" 'erstelle ein Demonstrations-Angebot')
-assert_contains "$OUT" "Default stage" "Demonstrations-Angebot stays on production"
-assert_not_contains "$OUT" "Demo stage requested" "Demonstrations-Angebot is not a demo request"
+echo "detect-offers-project.sh: a demo in the prompt adds no demo server"
+# Practice runs in the personal demo mode and presentations in a demo tenant, both through
+# offers-api, so a "Demo" the user writes changes nothing in the hint.
+for P in 'erstelle ein Angebot auf der Demo' 'create an offer for the demo' '/lt-offers:offers:create Demo' 'Demo-Angebot für die Präsentation anlegen'; do
+  OUT=$(detect "$OTHER" "$P")
+  assert_contains "$OUT" "**offers-api** MCP server" "\"$P\" names offers-api"
+  assert_no_demo "$OUT" "\"$P\" gets no demo hint"
+done
+assert_no_demo "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" 'erstelle ein Angebot auf der Demo')" "without jq: a demo prompt gets no demo hint"
 
 echo "detect-offers-project.sh: concept folders"
 OUT=$(detect "$OTHER" 'Erstelle eine Konzeptmappe für die Musterfirma aus diesen Workshop-Notizen')
 assert_contains "$OUT" "Concept-folder keywords detected" "German: Konzeptmappe"
 assert_contains "$OUT" "creating-concepts" "a concept prompt names the creating-concepts skill"
-assert_contains "$OUT" "Default stage" "a concept prompt without demo routes to production"
+assert_contains "$OUT" "**offers-api** MCP server" "a concept prompt names the offers-api server"
 assert_not_contains "$OUT" "Offer-related keywords detected" "a concept prompt is not reported as an offer prompt"
 assert_contains "$(detect "$OTHER" 'Die Konzeptmappen von Muster-Kunde überarbeiten')" "creating-concepts" "German: Konzeptmappen"
 assert_contains "$(detect "$OTHER" 'check konzept.lenne.tech/abc12345')" "creating-concepts" "concept domain"
 assert_contains "$(detect "$OTHER" '/lt-offers:offers:concept Musterfirma')" "creating-concepts" "/lt-offers:offers:concept names the concept skill"
-assert_contains "$(detect "$OTHER" 'Konzeptmappe auf der Demo-Stage anlegen')" "Demo stage requested" "concept prompt with demo routes to demo"
-OUT=$(detect "$OTHER" 'öffne demo-konzept.lenne.tech/abc12345')
-assert_contains "$OUT" "Demo stage requested" "demo concept domain routes to demo"
-assert_contains "$OUT" "creating-concepts" "demo concept domain names the concept skill"
+OUT=$(detect "$OTHER" 'Konzeptmappe für die Demo anlegen')
+assert_contains "$OUT" "creating-concepts" "a concept prompt with a demo names the concept skill"
+assert_no_demo "$OUT" "a concept prompt with a demo gets no demo hint"
+assert_contains "$(detect "$OTHER" 'öffne https://konzept.lenne.tech/abc12345')" "creating-concepts" "concept domain in a URL"
+assert_silent "$(detect "$OTHER" 'öffne x-konzept.lenne.tech/abc12345')" "a host that only ends in the concept domain stays quiet"
 OUT=$(detect "$OTHER" 'Erstelle eine Konzeptmappe auf Basis des Angebots für die Musterfirma')
 assert_contains "$OUT" "creating-concepts" "concept and offer in one prompt: concept skill"
 assert_contains "$OUT" "creating-offers" "concept and offer in one prompt: offer skill"
@@ -176,41 +186,39 @@ assert_silent "$(detect "$OTHER" 'schreib ein Konzept für die Datenbankmigratio
 assert_silent "$(detect "$OTHER" 'Konzeptpapier und Konzeptentwurf für das Caching')" "Konzept compounds other than Konzeptmappe stay quiet"
 assert_silent "$(detect "$OTHER" 'the concept of the caching layer is unclear')" "English concept stays quiet"
 assert_silent "$(detect "$OTHER" 'review plugins/lt-offers/skills/creating-concepts/SKILL.md')" "concept skill path alone does not fire"
-assert_silent "$(detect "$OFFERS" '<task-notification><result>Konzeptmappe auf demo-konzept.lenne.tech geprüft</result></task-notification>')" "concept words in a task-notification are ignored"
+assert_silent "$(detect "$OFFERS" '<task-notification><result>Konzeptmappe auf konzept.lenne.tech geprüft</result></task-notification>')" "concept words in a task-notification are ignored"
 
-echo "detect-offers-project.sh: pasted material does not choose the stage"
-# Workshop notes and customer mails arrive pasted, wrapped in <pasted_content> markers.
-# A "Live-Demo" inside them is content, not a request for the demo stage.
+echo "detect-offers-project.sh: pasted material"
+# Workshop notes and customer mails arrive pasted, wrapped in <pasted_content> markers,
+# and routinely mention a "Live-Demo": the prompt still fires, with no demo hint.
 PASTED_BLOCK=$(printf 'Erstelle eine Konzeptmappe für die Musterfirma aus diesen Workshop-Notizen:\n\n<pasted_content id="ab12">\nWorkshop 12.09.: Ziele, Personas, Live-Demo des Klick-Prototyps\n</pasted_content id="ab12">')
 OUT=$(detect "$OTHER" "$PASTED_BLOCK")
 assert_contains "$OUT" "creating-concepts" "pasted notes: the concept prompt still fires"
-assert_contains "$OUT" "Default stage" "pasted notes: a demo inside the pasted block stays on production"
-assert_contains "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$PASTED_BLOCK")" "Default stage" "pasted notes without jq: stays on production"
+assert_no_demo "$OUT" "pasted notes: no demo hint"
+assert_contains "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$PASTED_BLOCK")" "creating-concepts" "pasted notes without jq: the concept prompt still fires"
 PASTED_INLINE='Erstelle ein Angebot aus dieser Mail: <pasted_content id="cd34">Bitte zeigen Sie uns die Demo nächste Woche.</pasted_content id="cd34"> Danke'
-assert_contains "$(detect "$OTHER" "$PASTED_INLINE")" "Default stage" "pasted inline: a demo inside the pasted block stays on production"
-assert_contains "$(detect "$OTHER" "$PASTED_BLOCK
-Bitte auf der Demo-Stage anlegen")" "Demo stage requested" "a demo the user typed after the pasted block still routes to demo"
+assert_contains "$(detect "$OTHER" "$PASTED_INLINE")" "Offer-related keywords detected" "pasted inline: the offer prompt still fires"
 
 echo "detect-offers-project.sh: large prompts without jq"
 # The escape-aware fallback once took ~50 s on a 20 KB prompt (bash pattern substitution
-# over the whole string), so every large paste hit the 5 s hook timeout. The stage request
+# over the whole string), so every large paste hit the 5 s hook timeout. The offer request
 # sits at the very end, so a parser that reads only the start of the prompt fails here.
-LARGE=$(node -e 'process.stdout.write("Erstelle eine Konzeptmappe. " + "Notiz mit \"Zitat\" und Zeilenumbruch\n".repeat(600) + "Bitte auf der Demo-Stage anlegen")')
+LARGE=$(node -e 'process.stdout.write("Erstelle eine Konzeptmappe. " + "Notiz mit \"Zitat\" und Zeilenumbruch\n".repeat(600) + "Bitte auch ein Angebot dazu anlegen")')
 START=$SECONDS
 OUT=$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$LARGE")
 ELAPSED=$((SECONDS - START))
 assert_contains "$OUT" "creating-concepts" "without jq: a 20 KB prompt names the concept skill"
-assert_contains "$OUT" "Demo stage requested" "without jq: a 20 KB prompt is read to its last line"
+assert_contains "$OUT" "creating-offers" "without jq: a 20 KB prompt is read to its last line"
 if [ "$ELAPSED" -le 3 ]; then pass "without jq: a 20 KB prompt is parsed well inside the hook timeout (${ELAPSED}s)"; else fail "without jq: a 20 KB prompt took ${ELAPSED}s"; fi
 
 echo "detect-offers-project.sh: prompt parsing without jq"
 # JSON.stringify escapes the quotes and the newline; a plain "[^"]*" match stopped at
 # the first \" and never saw the rest of the prompt.
-ESCAPED=$(printf 'Kunde schrieb "bitte dringend"\nErstelle ein Angebot auf der Demo')
+ESCAPED=$(printf 'Kunde schrieb "bitte dringend"\nErstelle ein Angebot')
 OUT=$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$ESCAPED")
-assert_contains "$OUT" "Demo stage requested" "without jq: text after an escaped quote and a newline is read"
+assert_contains "$OUT" "Offer-related keywords detected" "without jq: text after an escaped quote and a newline is read"
 assert_silent "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$(printf 'the "views" and "downloads"\nare slow')")" "without jq: generic words stay quiet"
-assert_contains "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$(printf 'Kunde: "A"\ncreate an offer')")" "Default stage" "without jq: English offer after an escaped quote, default stage"
+assert_contains "$(HOOK_PATH="$NOJQ_BIN" detect "$OTHER" "$(printf 'Kunde: "A"\ncreate an offer')")" "**offers-api** MCP server" "without jq: English offer after an escaped quote names offers-api"
 
 echo "detect-offers-project.sh: prompt source"
 assert_silent "$(printf '{"hook_event_name":"UserPromptSubmit","prompt":""}' | EXTRA_PROMPT_ENV='erstelle ein Angebot auf der demo' run_script detect-offers-project.sh "$OFFERS")" "CLAUDE_USER_PROMPT is not read"

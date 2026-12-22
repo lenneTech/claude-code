@@ -78,7 +78,15 @@ Provider: `youtube` or `vimeo`. URL is the full video URL.
 }
 ```
 
-List of downloadable files. `includeInPdf` controls whether the file is listed in the generated offer PDF. Upload files beforehand via `create_upload_ticket` + HTTP POST (see Block Usage Tips).
+List of downloadable files. Upload files beforehand via `create_upload_ticket` + HTTP POST (see Block Usage Tips).
+
+`includeInPdf` (default `true`) puts the file into the PDF of the document, and how depends on the file itself, not on its name:
+
+- **PDF** — appended after the printed document.
+- **Image** (PNG, JPEG, GIF, WebP) — printed in the chapter „Anhang" at the end of the document, at about the size it would have on the page.
+- **Anything else** (Word, Excel, ZIP, SVG, an encrypted PDF) — named in that chapter with a short note that it can be downloaded on the document page.
+
+The table of contents ends on „Anhang" and lists every appended PDF and printed image with its page. Set `includeInPdf: false` for a file the PDF should not carry at all, such as a large archive or an internal working file. The uploaded offer PDF (`offerPdfFileId`) is never appended. In the PDF, „Herunterladen" leads to the document page, where the reader enters the access code.
 
 ---
 
@@ -279,6 +287,12 @@ in the light palette.
 }
 ```
 
+`price` is a **number** or a **text**. A number prints in German notation with the currency after it
+(`13500` → „13.500 EUR“, `1450.5` → „1.450,50 EUR“), on the customer page and in every PDF engine. A text
+prints exactly as stored (`"ab 390 / Monat"`), followed by the currency only when it contains a digit, so
+`"auf Anfrage"` stays „auf Anfrage“. Send amounts as numbers; a text such as `"13.500"` is not
+reformatted. The editor's pricing editor stores German input („13.500“, „1.450,50“) as a number.
+
 **Offers only.** A concept folder (`kind: "concept"`) rejects this block: `create_offer` and `update_offer` fail, and
 switching an existing offer to `concept` fails as long as the block is present. Prices for a concept folder's next
 step belong in the linked offer.
@@ -361,7 +375,7 @@ The field is named `fileId` on purpose: orphan-file cleanup and backup remapping
 - **ShowInToc**: Set to `true` for major sections, `false` for dividers/small blocks. It arrives over MCP since DEV-3422 — before that the server dropped the key silently and every block created this way ended up in the table of contents, whatever was sent. If a document created before that fix has stray entries, re-send its blocks with `showInToc` and they disappear.
 - **Unknown block keys are rejected by name** (DEV-3422). A block has exactly six properties: `type`, `title`, `content`, `order`, `visible`, `showInToc`. A typo in one of them now fails the call with a message naming the key and the block, instead of being dropped. `content` stays a free object — it differs per block type.
 - **File references**: Use existing `fileId` values from uploaded files. For Lottie files, use `add_lottie_animation`; for HTML embeds, use `add_html_embed` or an upload ticket; for offer-source files (briefing material, NOT content blocks) use `upload_offer_source_file`.
-- **Uploading new files via MCP**: `create_upload_ticket` (`purpose`: `"html-embed"` | `"image"` | `"file"`) returns a single-use upload URL valid for 15 minutes. `POST` the file as multipart form-data (field `file`) to that URL — no session required, the token IS the authorization. Purpose selects the server-side validation: `html-embed` (validated HTML, ≤ 5 MB), `image` (`image/*`, ≤ 10 MB), `file` (any type, ≤ 25 MB). Caveat: `curl` sends `application/octet-stream` for less-common extensions like `.webp` — set the MIME type explicitly (`-F "file=@shot.webp;type=image/webp"`), otherwise an `image` ticket rejects the upload with 400 and the single-use ticket is burned.
+- **Uploading new files via MCP**: `create_upload_ticket` (`purpose`: `"html-embed"` | `"image"` | `"file"` | `"backup"`) returns a single-use upload URL valid for 15 minutes. `POST` the file as multipart form-data (field `file`) to that URL — no session required, the token IS the authorization. Purpose selects the server-side validation: `html-embed` (validated HTML, ≤ 5 MB), `image` (`image/*`, ≤ 10 MB), `file` (any type, ≤ 25 MB), `backup` (a backup ZIP, recognised by its bytes, ≤ 100 MB; its file id is only for `restore_backup`, never for a block). Caveat: `curl` sends `application/octet-stream` for less-common extensions like `.webp` — set the MIME type explicitly (`-F "file=@shot.webp;type=image/webp"`), otherwise an `image` ticket rejects the upload with 400 and the single-use ticket is burned.
 - **Image tokens**: Inside `text`, `custom-html`, `rich-component` blocks, embed GridFS images via `{{fileUrl:<24-hex-id>}}` — the renderer expands these at view/PDF time and keeps the HTML portable across environments.
 - **Jump marks**: A long document can carry its own navigation. Give the target an `id`
   (`<p id="simulator">`, `<h2 id="auf-einen-blick">`) and link to it with `<a href="#simulator">`.

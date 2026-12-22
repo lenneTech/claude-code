@@ -11,16 +11,15 @@ In a Claude Code session:
 /plugin install lt-offers@lenne-tech
 ```
 
-## MCP Servers
+## MCP Server
 
 | Server | Type | Purpose |
 |--------|------|---------|
-| `offers-api` | http | Offer and concept-folder CRUD, content block management, templates, knowledge base, source uploads (production, default) |
-| `offers-api-demo` | http | Same operations as `offers-api` on the platform's demo instance (`api.demo-angebote.lenne.tech`), which has its own accounts |
+| `offers-api` | http | Everything a user can do in the app, with the same rights: documents and their versions, templates, global blocks, knowledge base, sources and uploads, one-time PDF and backup links, restore, analytics, settings and appearance, the own account, members, and for platform admins the platform administration |
 
-Both servers sign in through OAuth in the browser on first use.
+The server signs in through OAuth in the browser on first use, on the API's consent page: sign in, choose the tenant the connection works in, allow. To work in another tenant, re-authorize the server in `/mcp` and choose that tenant. The full tool list, with who may use each tool, is in the `creating-offers` skill.
 
-**Stage routing:** `/lt-offers:offers:create` and `/lt-offers:offers:optimize` are granted tools on both `offers-api` and `offers-api-demo`. The `detect-offers-project` hook decides which one a prompt should use: any explicit mention of "demo" (whole-word, so "Demonstrations-Angebot" doesn't false-positive) routes to `offers-api-demo`; everything else defaults to the production `offers-api`. `/lt-offers:offers:concept` is granted the same tools and follows the same routing.
+**Practising and presenting:** practise in the personal demo mode (`set_demo_mode`, or Einstellungen → Demo-Modus in the app): while it is on, lists, new documents and the dashboard show only demo documents, and documents created then are marked as demo documents. Present from a dedicated demo tenant with a fictitious company, chosen on the consent page when the server is authorized.
 
 ## Your company data
 
@@ -56,7 +55,7 @@ All commands have `disable-model-invocation: true` set — they are user-trigger
 
 One `UserPromptSubmit` hook injects skill context automatically:
 
-- **detect-offers-project** — Activates when offer-related keywords or a concept folder („Konzeptmappe", konzept.lenne.tech) appear in the prompt, names the matching skill, and names the MCP server (production or demo) the prompt should use. „Konzept" alone does not fire
+- **detect-offers-project** — Activates when offer-related keywords or a concept folder („Konzeptmappe", konzept.lenne.tech) appear in the prompt, names the matching skill, and names the `offers-api` MCP server and where its tenant is chosen. „Konzept" alone does not fire
 
 ## Reference
 

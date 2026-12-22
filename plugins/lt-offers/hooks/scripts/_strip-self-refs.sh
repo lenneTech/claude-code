@@ -4,7 +4,7 @@
 #
 # "lt-offers" contains "offer" and "lt-showroom" contains "showroom", so a prompt that
 # merely names the plugins (or a path such as plugins/lt-offers/skills/demo-notes.md)
-# would otherwise pass the keyword guard and, for lt-offers, even the demo-stage check.
+# would otherwise pass the keyword guard.
 # A whole plugins/lt-<name>/... path is removed, not only its prefix, because the rest
 # of the path (skills/creating-offers/...) repeats the same keywords.
 #

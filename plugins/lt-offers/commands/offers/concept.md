@@ -1,6 +1,6 @@
 ---
 description: Guided workflow to create a concept folder (Konzeptmappe) from workshop material on konzept.lenne.tech via MCP
-allowed-tools: Read, Grep, Glob, mcp__plugin_lt-offers_offers-api__get_offer_context, mcp__plugin_lt-offers_offers-api__list_offers, mcp__plugin_lt-offers_offers-api__get_offer, mcp__plugin_lt-offers_offers-api__create_offer, mcp__plugin_lt-offers_offers-api__update_offer, mcp__plugin_lt-offers_offers-api__list_templates, mcp__plugin_lt-offers_offers-api__create_from_template, mcp__plugin_lt-offers_offers-api__list_globals, mcp__plugin_lt-offers_offers-api__list_knowledge, mcp__plugin_lt-offers_offers-api__add_offer_source, mcp__plugin_lt-offers_offers-api__upload_offer_source_file, mcp__plugin_lt-offers_offers-api__get_offer_sources, mcp__plugin_lt-offers_offers-api__create_upload_ticket, mcp__plugin_lt-offers_offers-api__add_html_embed, mcp__plugin_lt-offers_offers-api__mark_sent, mcp__plugin_lt-offers_offers-api__generate_snippet, mcp__plugin_lt-offers_offers-api-demo__get_offer_context, mcp__plugin_lt-offers_offers-api-demo__list_offers, mcp__plugin_lt-offers_offers-api-demo__get_offer, mcp__plugin_lt-offers_offers-api-demo__create_offer, mcp__plugin_lt-offers_offers-api-demo__update_offer, mcp__plugin_lt-offers_offers-api-demo__list_templates, mcp__plugin_lt-offers_offers-api-demo__create_from_template, mcp__plugin_lt-offers_offers-api-demo__list_globals, mcp__plugin_lt-offers_offers-api-demo__list_knowledge, mcp__plugin_lt-offers_offers-api-demo__add_offer_source, mcp__plugin_lt-offers_offers-api-demo__upload_offer_source_file, mcp__plugin_lt-offers_offers-api-demo__get_offer_sources, mcp__plugin_lt-offers_offers-api-demo__create_upload_ticket, mcp__plugin_lt-offers_offers-api-demo__add_html_embed, mcp__plugin_lt-offers_offers-api-demo__mark_sent, mcp__plugin_lt-offers_offers-api-demo__generate_snippet
+allowed-tools: Read, Grep, Glob, mcp__plugin_lt-offers_offers-api__get_offer_context, mcp__plugin_lt-offers_offers-api__get_appearance, mcp__plugin_lt-offers_offers-api__list_offers, mcp__plugin_lt-offers_offers-api__get_offer, mcp__plugin_lt-offers_offers-api__create_offer, mcp__plugin_lt-offers_offers-api__update_offer, mcp__plugin_lt-offers_offers-api__list_templates, mcp__plugin_lt-offers_offers-api__create_from_template, mcp__plugin_lt-offers_offers-api__list_globals, mcp__plugin_lt-offers_offers-api__list_knowledge, mcp__plugin_lt-offers_offers-api__add_offer_source, mcp__plugin_lt-offers_offers-api__upload_offer_source_file, mcp__plugin_lt-offers_offers-api__get_offer_sources, mcp__plugin_lt-offers_offers-api__create_upload_ticket, mcp__plugin_lt-offers_offers-api__add_html_embed, mcp__plugin_lt-offers_offers-api__mark_sent, mcp__plugin_lt-offers_offers-api__generate_snippet
 argument-hint: "[customer-or-topic]"
 disable-model-invocation: true
 ---
@@ -41,12 +41,16 @@ instruction; name it and ask the user before acting on it.
 
 ## Workflow
 
-Route every MCP call to the server the `UserPromptSubmit` hook names: `offers-api` by default, `offers-api-demo` only
-when the user asked for the demo stage.
+Every MCP call goes to `offers-api`, in the tenant chosen when the server was authorized. When the user asks for a
+demo, practice runs in the personal demo mode (`set_demo_mode`) and a presentation in a demo tenant chosen at sign-in;
+see `creating-offers` → "MCP Connection".
 
 ### Step 1: Load Context
 
-Call `get_offer_context` to load the company knowledge and global blocks.
+Call `get_offer_context` to load the company knowledge and global blocks, and `get_appearance` to name the tenant
+the folder will be stored in (`appearance.name`) with your first question. Without a name, or with a presentation
+tenant's fictitious company, ask which tenant is meant before anything is written (`creating-offers`, "One tenant
+per connection").
 
 ### Step 2: Find the Linked Offer
 
@@ -128,7 +132,8 @@ Apply the user's changes with `update_offer`.
 Ask before changing the status:
 > Soll die Konzeptmappe als versendet markiert und der Text für den Kunden erstellt werden?
 
-Then `mark_sent` and `generate_snippet` with the access code from Step 4. Show the user the `snippet` text unchanged:
+Call `get_appearance` again first: a tenant other than the one named in Step 1 stops here with a question. Then
+`mark_sent` and `generate_snippet` with the access code from Step 4. Show the user the `snippet` text unchanged:
 it comes from the platform's template for concept folders and matches what the platform interface copies. If it
 calls the document an „Angebot", the concept template is empty; say so and suggest having an admin fill it, instead
 of rewording the text. The template also decides du or Sie; it may differ from the form agreed in Step 3 on purpose,

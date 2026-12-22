@@ -136,7 +136,8 @@ Example:
 - **`text-primary` is a FILL tone, not a text colour.** It is the shade that fills a button or a
   badge, and on the platform's white page it measures 3.02:1 — fine for an icon (non-text content
   needs 3:1), below AA for anything a customer reads. For text use `text-primary-700
-  dark:text-primary-400`, and `text-primary-800 dark:text-primary-300` when it sits on a
+  dark:text-primary-400` — the platform keeps those two steps at 4.5:1 for any brand colour —
+  and `text-primary-800 dark:text-primary-300` when it sits on a
   `bg-primary/10` or `/15` tint. A tint lowers whatever stands on it, and in dark mode the tint
   is mixed from the 400 itself, so the text has to move away from it: darker in light mode,
   lighter in dark mode. Keeping `dark:text-primary-400` there fails on customer palettes

@@ -1,5 +1,5 @@
 {
-  "description": "Detects offer and concept-folder prompts to activate the creating-offers or creating-concepts skill and names the MCP server (production or demo) the prompt should use",
+  "description": "Detects offer and concept-folder prompts to activate the creating-offers or creating-concepts skill and names the offers-api MCP server and where its tenant is chosen",
   "hooks": {
     "UserPromptSubmit": [
       {

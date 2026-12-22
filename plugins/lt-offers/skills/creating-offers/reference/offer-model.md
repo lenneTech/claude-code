@@ -20,7 +20,7 @@
 | `subtitle` | string | Overrides the line under the document title, which otherwise reads `<customerCompany> — <customerName>`. Plain text, no HTML. Useful for a concept folder: „für Musterfirma GmbH" instead of „Musterfirma GmbH — Max Mustermann". An empty string falls back to the automatic line, so clearing it restores the default. Applies online and in the PDF. `duplicate_offer` and `create_from_template` carry it; `save_as_template` drops it like every other customer field, because a line naming one customer has no place in a reusable template |
 | `contentBlocks` | array | Content blocks (see content-blocks.md) |
 | `tags` | string[] | Tags for categorization |
-| `theme` | object | Per-offer theme override `{ enabled, light, dark }` — see [theming.md](./theming.md). When `enabled: false` (or missing), the renderer falls back to the default theme of the document's tenant (`set_default_theme`); when neither is configured, the platform palette applies. |
+| `theme` | object | Per-offer theme override `{ enabled, light, dark }` — see [theming.md](./theming.md). When `enabled: false` (or missing), the renderer falls back to the default theme of the document's tenant (`set_default_theme`); a primary or neutral slot it leaves open is filled from the tenant's appearance colours (`set_appearance`), and only what neither sets falls back to the platform palette. |
 | `colorMode` | string | `'system'` / `'light'` / `'dark'` (default `'system'`). Forces the customer-facing offer page into light or dark mode on load; `'system'` follows the browser preference. Independent of `theme` — the theme defines the palettes, `colorMode` picks which one is active. |
 | `validUntil` | Date | Expiration date (optional). The editor labels it „Gültig bis" for an offer and „Zugang bis" for a concept folder: the folder's content does not expire, the customer's access does |
 | `showTableOfContents` | boolean | Show TOC on offer page (default: true) |
@@ -97,12 +97,23 @@ Per-offer briefing materials. Each source has:
 - `type` (string) — 'file' | 'text' | 'link'
 - `url` (string, optional) — URL (type: link)
 
+## Versions (versionNumber, versions[], versionAccess)
+
+A document can have several versions. The current one IS the document: its content fields (`title`, `subtitle`, `description`, `greeting`, `contentBlocks`, `theme`, `colorMode`, `showTableOfContents`, `offerPdfFileId`) plus `versionNumber`, `versionDate`, `versionNote` (internal) and `versionNotice` (shown to the customer at the top, HTML). Other versions are in `versions[]`; `get_offer` returns them as summaries, `get_offer` with `version` reads one in full.
+
+| Field | Meaning |
+|---|---|
+| `versionAccess` | `none` (default): the customer learns nothing about other versions. `all`: every earlier version. `selected`: the numbers in `releasedVersions` |
+| `releasedVersions` | Earlier versions the customer may open under `selected` |
+
+Rules: a new version is made from the current one and is invisible to the customer until activated; earlier versions are read-only except their note; a version that was never current is never shown to the customer and can be deleted; link, access code, status, validity, customer data, sources, tags and linked documents belong to the document, not to a version. Activating a version starts the statistic afresh.
+
 ## Access Model
 
-- **Employees** (authenticated via Better Auth): Full access to ALL offers. No per-user restrictions.
+- **Employees** (authenticated via Better Auth): every member of a tenant has full access to all documents of that tenant, none of another. Three things are for the tenant admin or the document's creator only, in the app and over MCP alike: the covering letter (`generate_snippet`), the analytics (`get_offer_analytics`, `reset_offer_analytics`) and a new access code (`reset_access_code`).
 - **Customers**: Access via slug + accessCode. Can only view, not edit.
 - **Access Code**: 8-char alphanumeric code, shared with customer. Shown once after creation.
-- **Taking access back**: resetting the access code (`reset-password`) invalidates every session
+- **Taking access back**: resetting the access code (`reset_access_code`; in the API `reset-password`) invalidates every session
   already issued, so a forwarded link stops working immediately. The customer gets back in with
   the new code without waiting.
 
@@ -122,3 +133,12 @@ offer domain first.
 
 The concept domain is configured per stage and may legitimately be unset; then a concept folder
 stays reachable under the main domain and nothing redirects.
+
+**A tenant's own domain.** A tenant can have its own domain such as `angebote.kunde.de` (entered
+and checked by a platform admin). While it is active, new links of that tenant go there for both
+kinds: `https://angebote.kunde.de/angebot/{slug}` and `https://angebote.kunde.de/{slug}`. Under
+that domain only the tenant's own documents open; links already sent to the platform domains keep
+working. `generate_snippet` and `create_offer` return the right link either way — one more reason
+never to assemble it. Do not open such a link to check a document: under the tenant's domain the
+employee's sign-in does not arrive, so the visit counts as the customer's (status `viewed`,
+first-view mail). Check it with `get_offer`, or in the editor with „Als Mitarbeiter öffnen“.
