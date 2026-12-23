@@ -10,7 +10,7 @@
 # - detect-offers-project.sh fires only on offers intent named in the prompt; generic
 #   analytics and UI words stay quiet in every project
 # - the context names the one MCP server (offers-api), where its tenant is chosen, and asks to
-#   name that tenant before the first write;
+#   name that tenant (list_my_tenants, current: true) before the first write;
 #   a "demo" in the prompt adds no demo server or demo instruction
 # - concept-folder intent ("Konzeptmappe", konzept.lenne.tech, /lt-offers:offers:concept)
 #   names the creating-concepts skill; "Konzept" alone is an everyday word and stays quiet
@@ -111,6 +111,7 @@ assert_contains "$OUT" "Offer-related keywords detected" "offer prompt fires ins
 assert_contains "$OUT" "**offers-api** MCP server" "an offer prompt names the offers-api server"
 assert_contains "$OUT" "re-authorize the server in /mcp and choose that tenant" "an offer prompt says where the tenant is chosen"
 assert_contains "$OUT" "Before the first write, name that tenant to the user" "an offer prompt asks to name the tenant before writing"
+assert_contains "$OUT" "list_my_tenants marks it with current: true" "an offer prompt names the tool that marks the connection's tenant"
 assert_contains "$(detect "$OTHER" 'erstelle ein Angebot für den Kunden')" "Offer-related keywords detected" "offer prompt outside the project still fires"
 assert_contains "$(detect "$OFFERS" '/lt-offers:create-offer für Muster-Kunde')" "Offer-related keywords detected" "the plugin's own slash command still fires"
 

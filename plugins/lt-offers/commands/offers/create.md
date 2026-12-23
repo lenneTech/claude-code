@@ -1,6 +1,6 @@
 ---
 description: Guided workflow to create a new business offer on angebote.lenne.tech via MCP
-allowed-tools: Read, Grep, Glob, mcp__plugin_lt-offers_offers-api__get_offer_context, mcp__plugin_lt-offers_offers-api__get_appearance, mcp__plugin_lt-offers_offers-api__list_offers, mcp__plugin_lt-offers_offers-api__get_offer, mcp__plugin_lt-offers_offers-api__create_offer, mcp__plugin_lt-offers_offers-api__update_offer, mcp__plugin_lt-offers_offers-api__list_templates, mcp__plugin_lt-offers_offers-api__create_from_template, mcp__plugin_lt-offers_offers-api__list_globals, mcp__plugin_lt-offers_offers-api__list_knowledge, mcp__plugin_lt-offers_offers-api__create_knowledge, mcp__plugin_lt-offers_offers-api__add_offer_source, mcp__plugin_lt-offers_offers-api__upload_offer_source_file, mcp__plugin_lt-offers_offers-api__mark_sent, mcp__plugin_lt-offers_offers-api__generate_snippet
+allowed-tools: Read, Grep, Glob, mcp__plugin_lt-offers_offers-api__get_offer_context, mcp__plugin_lt-offers_offers-api__list_my_tenants, mcp__plugin_lt-offers_offers-api__list_offers, mcp__plugin_lt-offers_offers-api__get_offer, mcp__plugin_lt-offers_offers-api__create_offer, mcp__plugin_lt-offers_offers-api__update_offer, mcp__plugin_lt-offers_offers-api__list_templates, mcp__plugin_lt-offers_offers-api__create_from_template, mcp__plugin_lt-offers_offers-api__list_globals, mcp__plugin_lt-offers_offers-api__list_knowledge, mcp__plugin_lt-offers_offers-api__create_knowledge, mcp__plugin_lt-offers_offers-api__add_offer_source, mcp__plugin_lt-offers_offers-api__upload_offer_source_file, mcp__plugin_lt-offers_offers-api__mark_sent, mcp__plugin_lt-offers_offers-api__generate_snippet
 argument-hint: "[customer-name-or-description]"
 disable-model-invocation: true
 ---
@@ -35,7 +35,7 @@ For a concept folder (Konzeptmappe), use `/lt-offers:offers:concept`.
 ### Step 1: Load Context
 
 1. Call `get_offer_context` to load company knowledge and global blocks — use this information to inform content creation
-2. Call `get_appearance` and ask: "Ich lege das Angebot im Mandanten „<appearance.name>“ an. Gibt es zusätzliche Unterlagen oder Briefing-Dokumente für dieses Angebot?" Without a name, or with a presentation tenant's fictitious company, ask which tenant is meant before anything is written (`creating-offers` skill, "One tenant per connection")
+2. Call `list_my_tenants`; the entry with `current: true` is the tenant the offer goes into. Ask: "Ich lege das Angebot im Mandanten „<its name>“ an. Gibt es zusätzliche Unterlagen oder Briefing-Dokumente für dieses Angebot?" With no marked entry (a connection without a tenant), or with a presentation tenant while the work is real, ask which tenant is meant before anything is written (`creating-offers` skill, "Name the tenant before the first write")
 3. Keep provided files/text at hand; they are stored as sources in Step 5, because a source needs an existing offer
 4. If the offer follows a concept folder (typically the implementation offer after a workshop), find the folder with `list_offers` (`kind: "concept"`) and read it with `get_offer`: its results, open questions and next step are the basis of this offer. Pass its id in `relatedDocumentIds` in Step 5, which links both documents
 
@@ -97,7 +97,7 @@ Ask if the user wants to:
 - Mark as sent (`mark_sent`)
 - Generate a sharing snippet (`generate_snippet`)
 
-Before `mark_sent` and `generate_snippet`, call `get_appearance` again: a tenant other than the one named in Step 1 stops here with a question, because the customer would receive the link from that sender.
+Before `mark_sent` and `generate_snippet`, call `list_my_tenants` again: a tenant other than the one named in Step 1 stops here with a question, because the customer would receive the link from that tenant.
 
 ## Output
 

@@ -64,7 +64,7 @@ if [ "$INTENT" -eq 1 ] || [ "$CONCEPT_INTENT" -eq 1 ]; then
   # is chosen, and asks Claude to name that tenant before it writes: a forgotten switch back
   # from a presentation tenant, or a sign-in in another session, changes the tenant silently.
   # A "demo" in the prompt changes neither.
-  SERVER_HINT="Use the **offers-api** MCP server (https://api.angebote.lenne.tech/mcp). It works in the tenant chosen on the consent page when the server was authorized; to work in another tenant, re-authorize the server in /mcp and choose that tenant. Before the first write, name that tenant to the user (get_appearance, appearance.name)."
+  SERVER_HINT="Use the **offers-api** MCP server (https://api.angebote.lenne.tech/mcp). It works in the tenant chosen on the consent page when the server was authorized; to work in another tenant, re-authorize the server in /mcp and choose that tenant. Before the first write, name that tenant to the user (list_my_tenants marks it with current: true)."
 
   if [ "$INTENT" -eq 1 ] && [ "$CONCEPT_INTENT" -eq 1 ]; then
     CONTEXT="Offer and concept-folder keywords detected. ${SERVER_HINT} Use the creating-concepts skill for the concept folder (Konzeptmappe) and the creating-offers skill for the offer."
