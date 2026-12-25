@@ -669,6 +669,15 @@ if [ "$F" -gt 4096 ]; then
   grep -q 'npm cache clean' "$TMP/calls.txt" && ok "fast growth starts the cleanup early" || fail "fast growth starts the cleanup early"
 fi
 
+# The user may let the low-space steps start earlier than "low"; the alarm and the emergency pace stay at "low".
+START="$HOME/.config/lt-dev/disk-guard-start-gb"; mkdir -p "${START%/*}"
+start_case() { reset; printf '%s\n' "$1" > "$START"; LOW=1 guard >/dev/null; grep -c 'npm cache clean' "$TMP/calls.txt"; }
+is "$(start_case 999999)" 1 "a higher start value starts the low-space steps early"
+assert_missing "$L/notified" "without the disk-full notification"
+is "$(start_case 0)" 0 "a value below the limit changes nothing"
+is "$(start_case 'x$(touch pwned)')" 0 "nor does one that is no number"
+rm "$START"
+
 # A Docker that does not answer costs seconds, not the run.
 reset; cp "$STUB/docker" "$TMP/docker.off"; stub docker "[ \"\$1\" = info ] && { trap '' ALRM; exec sleep 60; }; exit 1"
 sed 's/run_killed 20 docker info/run_killed 1 docker info/' "$SCRIPTS/guards/disk-cleanup-guard.sh" > "$TMP/guard-fast.sh"

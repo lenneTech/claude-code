@@ -67,6 +67,8 @@ CHROME_MCP_CHANNEL=stable claude   # force stable even if Canary is installed
 CHROME_MCP_CHANNEL=canary claude   # force canary (only useful for testing the flag)
 ```
 
+The server starts with the first browser call, not with the session: until then the launcher answers the handshake and the tool list from the server's last answers (`~/.cache/lt-dev/chrome-mcp/`) and needs about 3 MB instead of 140 MB per session. The first call takes about two seconds longer. `CHROME_MCP_LAZY=0` starts it at once.
+
 chrome-devtools-mcp never closes its last page, so an `about:blank` window would stay open until the session ends. The PostToolUse hook `close-idle-chrome-mcp.sh` ends this session's automation Chrome, window included, as soon as a `close_page` leaves only `about:blank`; the next DevTools call starts a fresh one. It only touches Chrome on a temporary puppeteer profile below this session's own process, never another session's browser or the developer's profile. `CHROME_MCP_KEEP_BROWSER=1` keeps the browser open.
 
 ### Helper extensions in the developer's browser
@@ -96,6 +98,10 @@ Claude Code sessions can list and message each other (v2.1.224+, on by default).
 **`/lt-dev:desktop-sessions` brings sessions back after an account switch.** Claude Desktop keeps its session list per Claude account, so switching accounts (a weekly limit is the usual reason) hides the previous account's sessions although their transcripts are shared. The command lists them with context (folder, last activity, what they were doing, PRs, sub-sessions), carries the ones you pick into the active account with their history, and reconnects a main session with its sub-sessions by message. A `SessionStart` hook (`detect-desktop-sessions.sh`) names such sessions once in a new Desktop session; outside Desktop, or without a second account, it ends in plain shell before any Node starts. On Windows the command prints the `claude --desktop --resume` line per session to run in PowerShell.
 
 **One setup caveat.** With `crossSessionInbound` unset, Claude Code decides per message from both sessions' permission modes and delivers only when the two match (both bypassing prompts, or both prompting). Mixed in either direction means an approval dialog that expires after `dialogExpiry`, five minutes by default — which is exactly how coordination fails on unattended sessions. Setting `crossSessionInbound: "accept"` in user settings (or via `/config` → "Messages from your other sessions") removes the classification and is the fix; matching permission modes is the workaround when the default has to stay.
+
+### Test queue (off by default)
+
+Parallel sessions can run their large test suites one after another instead of all at once. `mkdir -p ~/.config/lt-dev && echo 1 > ~/.config/lt-dev/test-queue` switches it on; the number is how many may run at a time. The PreToolUse hook `queue-heavy-tests.sh` then puts a wait in front of `check`, `test`, `test:*`, Playwright, Vitest, Jest and `lt dev test` runs that name no single test file. A run that waited 15 minutes starts all the same, and a killed one frees its slot. With permission prompts, allow exactly `Bash(bash ~/.local/share/lt-dev/test-queue.sh acquire)` in addition to your test commands. `bash ~/.local/share/lt-dev/test-queue.sh status` shows who runs and who waits; `LT_TEST_QUEUE=0 <command>` skips the queue once. Loops and containers started another way are not covered.
 
 ## Unattended processing with /loop
 

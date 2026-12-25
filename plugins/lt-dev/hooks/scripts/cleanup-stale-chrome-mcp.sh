@@ -71,6 +71,11 @@ while IFS= read -r line; do
   age=$(etime_to_secs "$etime")
   if [ "$ppid" -eq 1 ] || [ "$age" -ge "$MAX_AGE_SECS" ]; then
     belongs_to_this_session "$pid" && continue
+    # A launcher without a child waits for the first browser call: 3 MB, and killing it would take the
+    # browser tools away from a session that is still open.
+    case "$line" in
+      *chrome-devtools-mcp-launcher.sh*) [ "$ppid" -ne 1 ] && ! pgrep -P "$pid" >/dev/null 2>&1 && continue ;;
+    esac
     victims="$victims $pid"
   fi
 done < <(ps -axo pid=,ppid=,etime=,command= \

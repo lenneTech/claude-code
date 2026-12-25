@@ -99,6 +99,66 @@ case "$out" in "$NPX_START"*) pass "the pinned version starts through npx" ;; *)
 [ -d "$NPX_PREFIX" ] && pass "the npx prefix folder exists in the user's home" || fail "the npx prefix folder exists in the user's home"
 [ -z "$(ls -A "$NPX_PREFIX" 2>/dev/null)" ] && pass "the npx prefix folder stays empty (no project config inside)" || fail "the npx prefix folder stays empty"
 
+echo "start on first use"
+# A stand-in MCP server: logs its start and every line it gets, asks for the roots before it answers, like the real one.
+Z="$TMP_ROOT/z"; unix_layout "$Z" "$PIN"; mkdir -p "$Z/tools"; stub "$Z/tools/npx" NPX; stub "$Z/tools/node" NODE
+cat > "$Z/lib/node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js" <<'S'
+#!/bin/bash
+echo "start $*" >> "$SRV_LOG"
+while IFS= read -r l; do
+  echo "$l" >> "$SRV_LOG"; id="${l##*\"id\":}"; id="${id%\}}"
+  case "$l" in
+    *'"method":"initialize"'*) echo '{"method":"roots/list","jsonrpc":"2.0","id":0}'; echo '{"result":{"protocolVersion":"P1","capabilities":{"tools":{}}},"jsonrpc":"2.0","id":'"$id}" ;;
+    *'"method":"tools/list"'*) echo '{"result":{"tools":[{"name":"click"}]},"jsonrpc":"2.0","id":'"$id}" ;;
+    *'"method":"tools/call"'*) echo '{"result":{"content":["done"]},"jsonrpc":"2.0","id":'"$id}"; [ -z "${SRV_DIES:-}" ] || exit 7 ;;
+  esac
+done
+S
+INIT='{"method":"initialize","params":{"protocolVersion":"P1","clientInfo":{"name":"c"}},"jsonrpc":"2.0","id":0}'
+READY='{"method":"notifications/initialized","jsonrpc":"2.0"}'
+LIST='{"method":"tools/list","jsonrpc":"2.0","id":1}'
+CALL='{"method":"tools/call","params":{"name":"click","arguments":{"value":"\"method\":\"tools/list\" ü"}},"jsonrpc":"2.0","id":2}'
+# session <env...> -- <line>... : a client that sends the lines and leaves; the answers go to stdout.
+session() {
+  local e=(); while [ "$1" != -- ]; do e+=("$1"); shift; done; shift
+  : > "$Z/log"
+  { for l in "$@"; do printf '%s\n' "$l"; done; sleep 1; } |
+    env ${e[@]+"${e[@]}"} SRV_LOG="$Z/log" HOME="$Z/home" CHROME_MCP_CHANNEL=stable CHROME_MCP_SUPERVISE=0 PATH="$Z/bin:$Z/tools:/usr/bin:/bin" bash "$LAUNCHER" --isolated 2>"$Z/err"
+}
+has() { case "$2" in *"$1"*) pass "$3" ;; *) fail "$3 (got: $2)" ;; esac; }
+started() { grep -c '^start' "$Z/log"; }
+TOOLS='{"result":{"tools":[{"name":"click"}]},"jsonrpc":"2.0","id":'
+
+out=$(session -- "$INIT" "$READY" "$LIST")
+has "$TOOLS"1} "$out" "the first session gets its answers from the server"
+[ "$(started)" = 1 ] && pass "which it starts right away, to learn them" || fail "which it starts right away, to learn them"
+out=$(session -- "$INIT" "$READY" "$LIST" '{"method":"ping","jsonrpc":"2.0","id":"p-1"}')
+has '"protocolVersion":"P1"' "$out" "later sessions connect"
+has "$TOOLS"1} "$out" "and list the tools"
+has '{"result":{},"jsonrpc":"2.0","id":"p-1"}' "$out" "and answer a ping"
+[ "$(started)" = 0 ] && pass "without starting the server" || fail "without starting the server"
+out=$(session -- "$INIT" "$READY" "$LIST" "$CALL" "${CALL%2\}}3}")
+[ "$(started)" = 1 ] && pass "the first tool call starts it once" || fail "the first tool call starts it once ($(started))"
+has '{"result":{"content":["done"]},"jsonrpc":"2.0","id":2}' "$out" "and gets its answer"
+has '"id":3}' "$out" "as do the calls after it"
+[ "$(printf '%s\n' "$out" | grep -c protocolVersion)" = 1 ] && pass "the client sees one handshake, not two" || fail "the client sees one handshake, not two"
+has '"method":"roots/list"' "$out" "a request of the server reaches the client"
+[ "$(sed -n 2,4p "$Z/log")" = "$INIT
+$READY
+$CALL" ] && pass "the server gets handshake and call unchanged" || fail "the server gets handshake and call unchanged: $(cat "$Z/log")"
+session -- "${INIT/P1/P2}" "$READY" "$LIST" >/dev/null
+[ "$(started)" = 1 ] && pass "another protocol version asks the server again" || fail "another protocol version asks the server again"
+session -- "$INIT" '{"method":"tools/unknown","jsonrpc":"2.0","id":5}' >/dev/null
+[ "$(started)" = 1 ] && pass "a request it does not know starts the server" || fail "a request it does not know starts the server"
+session CHROME_MCP_LAZY=0 -- "$INIT" >/dev/null
+[ "$(started)" = 1 ] && pass "CHROME_MCP_LAZY=0 starts it at once" || fail "CHROME_MCP_LAZY=0 starts it at once"
+t0=$SECONDS
+{ printf '%s\n' "$INIT" "$READY" "$CALL"; exec sleep 20; } > >(SRV_DIES=1 SRV_LOG="$Z/log" HOME="$Z/home" CHROME_MCP_CHANNEL=stable CHROME_MCP_SUPERVISE=0 PATH="$Z/bin:$Z/tools:/usr/bin:/bin" bash "$LAUNCHER" --isolated >/dev/null 2>&1; echo $? > "$Z/rc") &
+feeder=$!
+for _ in $(seq 100); do [ -s "$Z/rc" ] && break; sleep 0.1; done
+[ "$(cat "$Z/rc" 2>/dev/null)" = 7 ] && [ $((SECONDS - t0)) -lt 15 ] && pass "a server that dies ends the launcher, so the client notices" || fail "a server that dies ends the launcher (rc $(cat "$Z/rc" 2>/dev/null))"
+kill "$feeder" 2>/dev/null; wait "$feeder" 2>/dev/null
+
 echo ""
 echo "─────────────────────────────────────────"
 echo "Total: $((PASS + FAIL)) | Passed: $PASS | Failed: $FAIL"

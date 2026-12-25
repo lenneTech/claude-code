@@ -10,7 +10,8 @@
 #                  worktree, when a lockfile exists, git tracks nothing in it and no file was edited
 #                  after the install; Playwright browsers no install uses
 #   space is low   also npm/yarn/bun cache, Docker build cache, unused registry images, Xcode
-#                  derived data. Low is below LOW_GB, or on course to get there within a day
+#                  derived data. Low is below LOW_GB, or the higher number in
+#                  ~/.config/lt-dev/disk-guard-start-gb, or on course to get there within a day
 #
 # Learned (lib/disk-learn.sh): the step with the most space per minute goes first, a step that gains
 # nothing pauses longer (up to 14 days), a refused folder is not read again every day, and fast growth
@@ -43,6 +44,10 @@ export PATH="${LT_DISK_GUARD_PATH:-$HOME/.docker/bin:/usr/local/bin:/opt/homebre
 ensure_node_on_path >/dev/null 2>&1 || true
 
 LOW_MB=$(( ${LT_DISK_GUARD_LOW_GB:-80} * 1024 ))
+# The low-space steps may start earlier than "low": the user's own number in this file, in GB.
+START_MB="$(head -n 1 "$HOME/.config/lt-dev/disk-guard-start-gb" 2>/dev/null | tr -cd '0-9')"
+START_MB=$(( 10#${START_MB:-0} * 1024 ))
+[ "$START_MB" -gt "$LOW_MB" ] || START_MB=$LOW_MB
 MAX_LOAD="${LT_DISK_GUARD_MAX_LOAD:-4}"
 MIN_IDLE="${LT_DISK_GUARD_MIN_IDLE:-10}"
 BUDGET="${LT_DISK_GUARD_BUDGET:-1200}"
@@ -91,8 +96,8 @@ hours_of() {
 }
 
 free=$(free_mb); growth=$(learn_growth "$free")
-low=0; [ "$free" -lt "$LOW_MB" ] && low=1
-early=0; [ "$low" = 0 ] && [ $((free - growth)) -lt "$LOW_MB" ] && [ "$growth" -gt 0 ] && early=1
+low=0; [ "$free" -lt "$START_MB" ] && low=1
+early=0; [ "$low" = 0 ] && [ $((free - growth)) -lt "$START_MB" ] && [ "$growth" -gt 0 ] && early=1
 
 if [ "$mode" = report ]; then
   echo "free $((free / 1024)) GB, fills up by $((growth / 1024)) GB a day, low-space steps: $([ $((low + early)) -gt 0 ] && echo on || echo off)"

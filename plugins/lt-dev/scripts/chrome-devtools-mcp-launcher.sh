@@ -29,7 +29,13 @@
 # handshake after a version bump). A clean exit (EOF on stdin = session
 # closed) ends the launcher, and rapid crash loops abort after 5 attempts.
 #
+# Start on first use: every Claude Code session connects this server, few use it. Measured
+# 2026-12-25: 24 sessions held 67 idle processes and 3.2 GB. The launcher therefore answers the
+# handshake and the tool list itself, from what the server answered last time, and starts the
+# server with the first request that needs it. Section "start on first use" below.
+#
 # Overrides:
+#   CHROME_MCP_LAZY=0                  start the server at once
 #   CHROME_MCP_CHANNEL=stable|canary   force browser channel
 #   CHROME_MCP_VERSION=<exact version> override the pinned npx fallback version
 #   CHROME_MCP_SUPERVISE=0             disable the respawn supervisor (debug)
@@ -228,6 +234,79 @@ ensure_node_on_path || true
 channel="$(resolve_channel)"
 if [ "$channel" = "canary" ]; then
   set -- --channel=canary "$@"
+fi
+
+# ── Start on first use ──
+# MCP over stdio is one JSON message per line, so plain bash can stand in for the server until it
+# is needed. The answers are recorded from the real server, per version, arguments and protocol
+# version; without a recording the server starts at once and the recording is made on the way.
+# Anything but the few requests answered here starts the server, so a wrong guess costs memory,
+# never a function.
+
+# answer <recorded body> <request line> — the body with the id of this request.
+answer() { printf '%s,"jsonrpc":"2.0","id":%s\n' "$1" "${2##*\"id\":}"; }
+
+# record <file> — pass the server's output through and keep its two answers on the way.
+record() {
+  _rec_init=""
+  while IFS= read -r _rec_line; do
+    printf '%s\n' "$_rec_line"
+    _rec_body="${_rec_line%,\"jsonrpc\":\"2.0\",\"id\":*}"
+    [ "$_rec_body" != "$_rec_line" ] || continue
+    case "$_rec_body" in
+      '{"result":{"protocolVersion"'*) _rec_init="$_rec_body" ;;
+      '{"result":{"tools":['*']}')   # ends with the list: no second page
+        [ -z "$_rec_init" ] || {
+          mkdir -p "${1%/*}" && printf '%s\n' "$_rec_init" "$_rec_body" > "$1.$$" && mv -f "$1.$$" "$1"
+        } 2>/dev/null || true
+        break ;;
+    esac
+  done
+  exec cat
+}
+
+# skip_handshake — drop the server's answer to the replayed initialize; the client has one already.
+skip_handshake() {
+  while IFS= read -r _skip_line; do
+    case "$_skip_line" in '{"result":{"protocolVersion"'*) break ;; esac
+    printf '%s\n' "$_skip_line"
+  done
+  exec cat
+}
+
+# wait_for_use <server args...> — returns when the server is needed, with stdin and stdout wired so
+# that it sees a complete session. Only redirections: the server then starts exactly as without this.
+wait_for_use() {
+  IFS= read -r _use_init || return 0
+  _use_proto="${_use_init#*\"protocolVersion\":\"}"
+  _use_file="$HOME/.cache/lt-dev/chrome-mcp/$(printf '%s\n' "$CHROME_MCP_PINNED_VERSION" "${_use_proto%%\"*}" "$@" | cksum | tr -c '0-9\n' '-')"
+  exec 3<&0
+  { IFS= read -r _use_hello && IFS= read -r _use_tools; } 2>/dev/null < "$_use_file" || _use_tools=""
+  case "$_use_init" in *'"method":"initialize"'*',"id":'*'}') ;; *) _use_tools="" ;; esac
+  if [ -z "$_use_tools" ]; then
+    exec < <(printf '%s\n' "$_use_init"; exec cat <&3 2>/dev/null) > >(record "$_use_file")
+    exec 3<&-
+    return 0
+  fi
+
+  answer "$_use_hello" "$_use_init"
+  while :; do
+    IFS= read -r _use_line || exit 0   # the session ended without needing the server
+    case "$_use_line" in
+      *'"method":"tools/call"'*) break ;;
+      '{"method":"tools/list"'*',"id":'*'}') answer "$_use_tools" "$_use_line" ;;
+      '{"method":"ping"'*',"id":'*'}' | '{"method":"logging/setLevel"'*',"id":'*'}') answer '{"result":{}' "$_use_line" ;;
+      '{"method":"notifications/'*) ;;
+      *) break ;;
+    esac
+  done
+  exec < <(printf '%s\n' "$_use_init" '{"method":"notifications/initialized","jsonrpc":"2.0"}' "$_use_line"; exec cat <&3 2>/dev/null) \
+    > >(skip_handshake)
+  exec 3<&-
+}
+
+if [ "${CHROME_MCP_LAZY:-1}" != "0" ]; then
+  wait_for_use "$@"
 fi
 
 # Fast path: globally installed binary (no npm/npx wrapper chain), at the pinned version only.
