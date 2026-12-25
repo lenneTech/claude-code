@@ -44,6 +44,8 @@ stub mdls "[ -f '$TMP/mds-hung' ] && exec sleep 20; exit 0"
 stub sudo 'exit 1'
 stub osascript "case \"\$*\" in *'killall mds'*) echo spotlight-restart >> '$TMP/calls.txt'; [ -f '$TMP/dialog-cancelled' ] && exit 1; rm -f '$TMP/mds-hung' ;; esac; exit 0"
 export LT_SPOTLIGHT_TIMEOUT=1
+export LT_DISK_TMP_ROOT="$TMP/none"   # never size the real /tmp
+export LT_DISK_LOAD=1                # nor depend on how busy this machine is
 # The real `xcrun simctl` lists this machine's simulators and starts the simulator service:
 # 2.8 s on a warm Mac; on a cold macos-latest runner the audit call that ran it took 31 s.
 stub xcrun 'exit 0'
@@ -556,6 +558,222 @@ for r in redis:7 library/redis grafana/grafana@sha256:a docker.io/x/y ghcr.io/a/
 for r in registry.example.com/a/b:1 localhost/a localhost:5000/a git.example.com:5050/a/b ghcr.io.example.com/a; do
   (. "$SCRIPTS/lib/disk-common.sh"; docker_public_ref "$r") && fail "private: $r" || ok "private: $r"; done
 
+# ---------------------------------------------------------------- learning
+# Run from the plugin folder, so Linux CI covers it too. The rule under test: history changes order,
+# timing and effort, never what may be deleted.
+echo "disk-cleanup-guard.sh learns"
+# Free space comes from a stub: on a busy machine the real value moves by hundreds of MB during a test.
+echo 0 > "$TMP/df.drop"; echo 0 > "$TMP/df.n"
+cat > "$STUB/df" <<E
+#!/bin/bash
+n=\$(cat "$TMP/df.n"); echo \$((n + 1)) > "$TMP/df.n"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\\n/dev/x 1 1 %s 1%% /\\n' "\$((900000000 - n * \$(cat "$TMP/df.drop")))"
+E
+chmod +x "$STUB/df"
+L="$TMP/learn"; NOW0=$(date +%s); H=3600
+guard() { env LT_DISK_LEARN_DIR="$L" LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin" LT_DISK_LOAD="${LOAD:-1}" LT_DISK_IDLE="${IDLE-0}" LT_DISK_GUARD_LOW_GB="${LOW:-0}" "$@" bash "$SCRIPTS/guards/disk-cleanup-guard.sh" ${MODE:-}; }
+learn() { LT_DISK_LEARN_DIR="$L" LT_DISK_NOW="$NOW0" bash -c '. "$1/lib/disk-common.sh"; . "$1/lib/disk-learn.sh"; shift; "$@"' _ "$SCRIPTS" "$@"; }
+row() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$((NOW0 - $1 * H))" "$2" "$3" "$([ "${5:-ok}" = busy ] && echo 0 || echo 1)" 0 "$4" "${5:-ok}" >> "$L/runs.tsv"; }
+reset() { rm -rf "$L"; mkdir -p "$L"; : > "$TMP/calls.txt"; : > "$TMP/ps.txt"; }
+is() { [ "$1" = "$2" ] && ok "$3" || fail "$3" "got '$1', expected '$2'"; }
+
+reset
+is "$(learn learn_interval x 24 336)" 24 "without history the base interval applies"
+row 300 x 10 0; is "$(learn learn_interval x 24 336)" 24 "one empty run changes nothing"
+row 200 x 10 0; is "$(learn learn_interval x 24 336)" 48 "a second one doubles the pause"
+for i in 1 2 3 4 5 6 7 8; do row $((100 - i)) x 10 0; done
+is "$(learn learn_interval x 24 336)" 336 "the pause never exceeds its cap"
+row 50 x 10 5000; is "$(learn learn_interval x 24 336)" 24 "a good run brings the base interval back"
+learn learn_due x 24 336 && ok "due after the pause" || fail "due after the pause"
+row 1 x 10 5000; learn learn_due x 24 336 && fail "not due right after a run" || ok "not due right after a run"
+
+reset; row 30 b 10 5000; row 2 b 10 0 busy
+learn learn_due b 24 336 && ok "a busy attempt does not start the pause" || fail "a busy attempt does not start the pause"
+for i in 1 2 3 4 5; do row 1 b 10 0 busy; done
+learn learn_due b 24 336 && fail "at most six busy attempts a day" || ok "at most six busy attempts a day"
+reset; for i in 1 2 3 4 5 6 7; do printf '%s\tb\t10\t5\t0\t0\ttimeout\n' "$((NOW0 - i * H))" >> "$L/runs.tsv"; done
+learn learn_due b 24 336 && ok "attempts that removed something are not capped" || fail "attempts that removed something are not capped"
+reset; row 60 u 10 0 unclear; row 30 u 10 0 unclear
+is "$(learn learn_interval u 24 336)" 24 "an unclear gain does not lengthen the pause"
+row 1 u 10 0 unclear; learn learn_due u 24 336 && fail "but the step has run" || ok "but the step has run"
+
+reset; for g in 100 100 90000 100 100; do row 40 m 60 $g; done
+is "$(learn learn_rate m)" 100 "one outlier does not move the rate"
+is "$(learn learn_rate new)" 999999999 "a step never measured goes first"
+
+reset; is "$(learn learn_growth 100000)" 0 "no forecast without history"
+printf '%s\t%s\n' "$((NOW0 - 12 * H))" 150000 > "$L/ticks.tsv"
+is "$(learn learn_growth 100000)" 100000 "growth is scaled to a day"
+is "$(learn learn_growth 200000)" 0 "a disk that empties has no growth"
+
+reset; learn learn_refused 'node-modules:~/code/a b/node_modules'
+is "$(printf 'node-modules:~/code/a b/node_modules\nother\n' | learn learn_skip_refused)" other "a refused folder pauses"
+printf '%s\t1\tz\n' "$((NOW0 - 49 * H))" > "$L/refusals.tsv"
+is "$(echo z | learn learn_skip_refused)" z "and is looked at again after two days"
+printf '%s\t9\tz\n' "$((NOW0 - 337 * H))" > "$L/refusals.tsv"
+is "$(echo z | learn learn_skip_refused)" z "at the latest after 14 days"
+
+# The boundary: history that names other kinds, is broken or lies about gains deletes nothing extra.
+reset
+{ printf '%s\tdocker-volumes-anonymous\t1\t9\t0\t99999\tok\n' "$((NOW0 - 400 * H))"
+  printf '%s\tproject-dir:~/code/old\t1\t9\t0\t99999\tok\n' "$((NOW0 - 400 * H))"
+  printf 'garbage\n\t\t\t\n%s\tnpm-cache\t1\t1\t0\t-5\tok\n99999999999\tnpm-cache\t1\t1\t0\t5\tok\n$(touch %s/pwned)\tnpm-cache\t`touch %s/pwned`\t1\t0\t5\tok\n' "$NOW0" "$TMP" "$TMP"; } > "$L/runs.tsv"
+printf 'x\ty\n$(touch %s/pwned)\t1\n' "$TMP" > "$L/ticks.tsv"; printf 'a\tb\tc\n' > "$L/refusals.tsv"
+mkdir -p "$HOME/.npm"
+out="$(LOW=999999 guard)"; debug tampered "$out"
+grep -qE 'volume rm|docker rm |simctl' "$TMP/calls.txt" && fail "history never adds a kind to delete" || ok "history never adds a kind to delete"
+assert_missing "$TMP/pwned" "history is never executed"
+assert_exists "$HOME/code/old/package.json" "a project named in the history stays"
+grep -q 'npm cache clean' "$TMP/calls.txt" && ok "broken lines are ignored, the defaults apply" || fail "broken lines are ignored, the defaults apply" "$out"
+is "$(awk -F'\t' 'NF == 7 && $2 == "npm-cache" && $7 == "ok" && $1 + 0 >= '"$NOW0"' && $1 + 0 < 99999999999 && $6 >= 0' "$L/runs.tsv" | wc -l | tr -d ' ')" 1 "the run is recorded"
+awk -F'\t' 'NF == 7 && $1 > '"$((NOW0 - H))"' && $1 < 99999999999' "$L/runs.tsv" | grep -q '/' && fail "run records hold no paths" || ok "run records hold no paths"
+
+# Order: the step with the most space per minute goes first.
+reset; row 400 npm-cache 600 100; row 400 docker-build-cache 60 9000
+for s in node-modules playwright-browser yarn-cache bun-cache docker-images xcode-derived-data; do row 1 $s 1 900; done
+guard LT_DISK_GUARD_LOW_GB=999999 >/dev/null
+is "$(grep -nE 'npm cache clean|builder prune' "$TMP/calls.txt" | head -1 | grep -c builder)" 1 "the more productive step runs first"
+
+# A pause learned in quiet times ends when space runs out, for the steps that always run too.
+quiet() { reset; for i in 6 5 4 3 2; do row $((i * 24)) node-modules 10 0; done; }
+quiet; LOW=1 guard >/dev/null; is "$(awk -F'\t' '$2 == "node-modules"' "$L/runs.tsv" | wc -l | tr -d ' ')" 5 "a learned pause holds while there is space"
+quiet; LOW=999999 guard >/dev/null; is "$(awk -F'\t' '$2 == "node-modules"' "$L/runs.tsv" | wc -l | tr -d ' ')" 6 "it does not hold node_modules back when space runs out"
+
+# A machine under load is left alone, but not for ever.
+reset; out="$(LOAD=99999 LOW=0 guard)"
+assert_line "$out" 'overloaded' "an overloaded machine is left alone"
+assert_missing "$L/runs.tsv" "and nothing is recorded as a run"
+reset; out="$(LOAD=99999 IDLE=56 LOW=0 guard)"
+assert_no_line "$out" 'overloaded' "a high load with an idle CPU does not hold it back"
+for t in '3.10 wait' '61.25 run'; do
+  stub top "printf 'CPU usage: 1.0%% user, 1.0%% sys, 98.0%% idle \\nCPU usage: 9.0%% user, 9.0%% sys, ${t%% *}%% idle \\n'"
+  reset; out="$(LOAD=99999 IDLE= LOW=0 guard env -u LT_DISK_IDLE)"
+  case "$t" in
+    *wait*) assert_line "$out" 'overloaded' "the second sample of top decides: busy" ;;
+    *) assert_no_line "$out" 'overloaded' "the second sample of top decides: idle" ;;
+  esac
+done
+rm -f "$STUB/top"
+row 60 npm-cache 1 900; out="$(LOAD=99999 LOW=0 guard)"
+assert_no_line "$out" 'overloaded' "after two days without a run it cleans all the same"
+reset; out="$(LOAD=99999 LOW=999999 guard)"
+assert_no_line "$out" 'overloaded' "as it does when space is nearly gone"
+
+# Fast growth starts the low-space steps early: free now is above the limit, tomorrow it would not be.
+reset; F="$("$STUB/df" -Pk "$HOME" | awk 'NR==2 {print int($4 / 1024)}')"
+out="$(LOW=0 guard)"; grep -q 'npm cache clean' "$TMP/calls.txt" && fail "plenty of space, no low-space step" || ok "plenty of space, no low-space step"
+if [ "$F" -gt 4096 ]; then
+  reset; printf '%s\t%s\n' "$((NOW0 - 12 * H))" "$((F * 3))" > "$L/ticks.tsv"
+  out="$(LOW=1 guard)"
+  assert_line "$out" 'cleaning before space is low' "fast growth is announced"
+  grep -q 'npm cache clean' "$TMP/calls.txt" && ok "fast growth starts the cleanup early" || fail "fast growth starts the cleanup early"
+fi
+
+# A Docker that does not answer costs seconds, not the run.
+reset; cp "$STUB/docker" "$TMP/docker.off"; stub docker "[ \"\$1\" = info ] && { trap '' ALRM; exec sleep 60; }; exit 1"
+sed 's/run_killed 20 docker info/run_killed 1 docker info/' "$SCRIPTS/guards/disk-cleanup-guard.sh" > "$TMP/guard-fast.sh"
+mkdir -p "$TMP/hang/lib"; cp "$SCRIPTS"/lib/disk-*.sh "$SCRIPTS/lib/ensure-node-path.sh" "$TMP/hang/lib/"; cp "$SCRIPTS"/disk-audit.sh "$SCRIPTS"/disk-clean.sh "$TMP/hang/"; cp "$TMP/guard-fast.sh" "$TMP/hang/guard.sh"
+t0=$(date +%s); LT_DISK_LEARN_DIR="$L" LT_DISK_LOAD=1 LT_DISK_GUARD_LOW_GB=999999 LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin" bash "$TMP/hang/guard.sh" >/dev/null 2>&1
+[ $(( $(date +%s) - t0 )) -lt 50 ] && ok "a hanging Docker does not hold the run" || fail "a hanging Docker does not hold the run"
+is "$(awk -F'\t' '$2 ~ /^docker-/ && $7 == "timeout"' "$L/runs.tsv" | wc -l | tr -d ' ')" 2 "both Docker steps are recorded for a retry"
+# The time budget belongs to the deleting; a slow search must not use it up.
+cat > "$TMP/hang/disk-audit.sh" <<'E'
+case "$*" in *projects*) sleep "${SEARCH:-0}"; for n in 1 2 3 4 5 6 7; do printf 'node-modules:~/p%s\tregenerable\t0\tx\n' "$n"; done ;; esac
+E
+printf 'shift; for id in "$@"; do printf "ok\\t%%s\\tx\\n" "$id"; done\n' > "$TMP/hang/disk-clean.sh"
+budget() { reset; env LT_DISK_LEARN_DIR="$L" LT_DISK_GUARD_LOW_GB=0 LT_DISK_GUARD_BUDGET="$1" SEARCH="$2" LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin" bash "$TMP/hang/guard.sh" >/dev/null 2>&1; awk -F'\t' '$2 == "node-modules" { print $4, $7 }' "$L/runs.tsv"; }
+is "$(budget 0 0)" "5 timeout" "a used-up budget leaves the rest for the next start"
+is "$(cat "$L/left-node-modules" | tr '\n' ' ')" "node-modules:~/p6 node-modules:~/p7 " "and remembers it"
+again() { env LT_DISK_LEARN_DIR="$L" LT_DISK_GUARD_LOW_GB=0 LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin" bash "$TMP/hang/guard.sh" 2>&1; awk -F'\t' '$2 == "node-modules" { r = $4 " " $7 } END { print "last: " r }' "$L/runs.tsv"; }
+echo 'project-dir:~/code/old' >> "$L/left-node-modules"
+assert_line "$(again)" '^last: 2 ok$' "the next start goes on there without searching, and takes no other kind"
+assert_missing "$L/left-node-modules" "a finished list is dropped"
+budget 0 0 >/dev/null; touch -t 202001010000 "$L/left-node-modules"
+assert_line "$(again)" '^last: 7 ok$' "a list older than a day is searched anew"
+budget 0 0 >/dev/null; out="$(MODE=--report guard)"; printf '%s\n' "$out" | grep -q $'^node-modules\t1\t-\t-\t5\t0\t24\t1 timeout$' && ok "the report counts a run cut short" || fail "the report counts a run cut short" "$out"
+# Free space falls by 1 GB during the step: another process wrote, so the gain says nothing.
+echo 1048576 > "$TMP/df.drop"
+is "$(budget 99 0)" "7 unclear" "a gain hidden by other writers is marked unclear"
+echo 0 > "$TMP/df.drop"
+is "$(budget 8 9)" "7 ok" "a slow search does not use up the budget"
+cp "$TMP/docker.off" "$STUB/docker"
+# A prune stopped by a build keeps what it freed: the gain counts, the step still comes back. Free space grows by 1 GB per reading.
+prune_case() { reset; printf 'for id in "$@"; do case "$id" in docker-build-cache) printf "refused\\t%%s\\t%s\\n" "$id" ;; esac; done\n' "$1" > "$TMP/hang/disk-clean.sh"
+  echo -1048576 > "$TMP/df.drop"
+  env LT_DISK_LEARN_DIR="$L" LT_DISK_GUARD_LOW_GB=999999 LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin" bash "$TMP/hang/guard.sh" >/dev/null 2>&1; echo 0 > "$TMP/df.drop"
+  awk -F'\t' '$2 == "docker-build-cache" { print $4, ($6 > 0 ? "gain" : "none"), $7 }' "$L/runs.tsv"; }
+is "$(prune_case 'stopped: a Docker build started; what was pruned so far stays freed')" "0 gain busy" "a prune stopped halfway counts what it freed"
+is "$(prune_case 'Docker is pulling, building or creating right now')" "0 none busy" "a prune that never started counts nothing"
+t0=$(date +%s); learn run_group_killed 1 bash -c 'sleep 30 & sleep 30'; rc=$?
+[ "$rc" = 142 ] && [ $(( $(date +%s) - t0 )) -lt 20 ] && ok "a time limit ends a script and its children" || fail "a time limit ends a script and its children" "rc $rc"
+
+# The user's own exclusions.
+rm -f "$STUB/df"
+mkproject "$HOME/code/kept/wt" old; echo x > "$HOME/code/kept/wt/node_modules/.modules.yaml"; touch -t $OLD "$HOME/code/kept/wt/node_modules/pkg/index.js"
+mkproject "$HOME/code/kept2" old; echo x > "$HOME/code/kept2/node_modules/.modules.yaml"; touch -t $OLD "$HOME/code/kept2/node_modules/pkg/index.js"
+mkdir -p "$HOME/.config/lt-dev"; printf '# at work\n~/code/kept/   # a session\n' > "$HOME/.config/lt-dev/node-modules-keep"
+assert_line "$(bash "$SCRIPTS/disk-clean.sh" --unattended "node-modules:$HOME/code/kept/wt/node_modules")" $'^refused\t.*node-modules-keep' "the executor honours the keep list"
+reset; guard >/dev/null
+assert_exists "$HOME/code/kept/wt/node_modules" "an excluded folder keeps its node_modules"
+assert_missing "$HOME/code/kept2/node_modules" "a folder with a similar name does not"
+# Every spelling of the same folder protects it: a line that silently misses costs the user the folder.
+KEEP="$HOME/.config/lt-dev/node-modules-keep"; mkproject "$HOME/code/c#app" old; echo x > "$HOME/code/c#app/node_modules/.modules.yaml"; touch -t $OLD "$HOME/code/c#app/node_modules/pkg/index.js"
+mkdir -p "$HOME/work"; ln -s "$HOME/code/kept" "$HOME/work/link"
+keep_case() { printf "$1\n" > "$KEEP"; assert_line "$(bash "$SCRIPTS/disk-clean.sh" --dry-run --unattended "node-modules:$2/node_modules")" $'^refused\t.*node-modules-keep' "kept: $3"; }
+keep_case '~/code/kept//' '~/code/kept/wt' "trailing slashes"
+keep_case ' \t~/code/kept/wt \r' '~/code/kept/wt' "spaces around it, CRLF"
+keep_case '~/code/kept/wt/node_modules/' '~/code/kept/wt' "the node_modules itself"
+keep_case '~/code/c#app # mine' '~/code/c#app' "a # inside a name"
+keep_case '~/work/link' '~/code/kept/wt' "a symlink to it"
+[ -d "$HOME/CODE" ] && keep_case '~/Code/KEPT' '~/code/kept/wt' "another case on a case-insensitive disk"
+printf '~/code/kept-no\n#~/code/kept\n~/code/kep\n' > "$KEEP"
+assert_line "$(bash "$SCRIPTS/disk-clean.sh" --dry-run --unattended "node-modules:~/code/kept/wt/node_modules")" '^dry-run' "similar names and comments protect nothing"
+assert_line "$(MODE=--report guard)" 'keep list.*~/code/kept-no' "the report names an entry that matches no folder"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$KEEP"; assert_line "$(bash "$SCRIPTS/disk-clean.sh" --dry-run --unattended "node-modules:~/code/kept/wt/node_modules")" $'^refused\t.*node-modules-keep' "an unreadable keep list protects everything"; chmod 644 "$KEEP"
+fi
+rm "$KEEP"
+
+# An id is taken literally: `..` or a symlink on the way would get past every check that compares paths.
+mkproject "$HOME/other/foo" old; echo x > "$HOME/other/foo/node_modules/.modules.yaml"; touch -t $OLD "$HOME/other/foo/node_modules/pkg/index.js"
+mkdir -p "$HOME/code/x"; ln -s "$HOME/other/foo" "$HOME/code/moved"; ln -s "$HOME/code/kept" "$HOME/code/alias"
+for t in '~/code/x/../kept/wt' '~/code/../other/foo' '~/code/./kept/wt' '~/code/moved' '~/code/alias/wt'; do
+  reset; echo "node-modules:$t/node_modules" > "$L/left-node-modules"; guard >/dev/null
+  [ -d "$HOME/code/kept/wt/node_modules" ] && [ -d "$HOME/other/foo/node_modules" ] && ok "a stored id cannot reach further: $t" || fail "a stored id cannot reach further: $t"
+  mkproject "$HOME/code/kept/wt" old; mkproject "$HOME/other/foo" old
+  for q in "$HOME/code/kept/wt" "$HOME/other/foo"; do echo x > "$q/node_modules/.modules.yaml"; touch -t $OLD "$q/node_modules/pkg/index.js"; done
+done
+for id in 'project-dir:~/code/alias/wt' 'project-dir:~/code/x/../kept/wt' 'project-dir:~/code/x/..' 'node-modules-all:~/code/alias/wt' 'node-modules-all:~/code/alias/'; do
+  assert_line "$("${CLEAN[@]}" --dry-run "$id")" '^refused' "nor can a picked one: $id"; done
+assert_line "$("${CLEAN[@]}" --dry-run 'project-dir:~/code/kept/wt/')" '^dry-run' "a trailing slash alone is fine"
+rm -rf "$HOME/code/kept" "$HOME/code/kept2" "$HOME/code/c#app" "$HOME/work" "$HOME/other" "$HOME/code/x" "$HOME/code/moved" "$HOME/code/alias"
+
+# Dry run and report change nothing.
+reset; MODE=--dry-run LOW=999999 guard >/dev/null
+assert_missing "$L/runs.tsv" "a dry run is not learned from"; assert_missing "$L/lock" "and takes no lock"
+row 5 npm-cache 60 900; out="$(MODE=--report guard)"
+assert_line "$out" $'^npm-cache\t1\t900\t60\t' "the report shows gain and time per step"
+is "$(wc -l < "$TMP/calls.txt" | tr -d ' ')" 0 "the report runs nothing"
+reset; mkdir "$L/lock"; echo $$ > "$L/lock/pid"; echo "/bin/bash $HOME/.local/share/lt-dev/guards/disk-cleanup-guard.sh" > "$TMP/ps.txt"
+assert_line "$(guard)" 'already running' "two runs never overlap"
+assert_exists "$L/lock/pid" "and the lock of the first one stays"
+# After a crash or a reboot the pid in a leftover lock may belong to any other process.
+echo 'sleep 60' > "$TMP/ps.txt"; assert_no_line "$(guard)" 'already running' "a lock whose pid now belongs to another process is taken over"
+assert_missing "$L/lock" "and released after the run"
+mkdir -p "$L/lock"
+echo 999999 > "$L/lock/pid"; guard >/dev/null; assert_missing "$L/lock" "the lock of a dead run is taken over"
+
+# Temporary folders are shown, never taken.
+mkdir -p "$TMP/tmproot/left"; echo x > "$TMP/tmproot/left/f"
+out="$(LT_DISK_TMP_ROOT="$TMP/tmproot" bash "$SCRIPTS/disk-audit.sh" --only temp --min-mb 0)"
+assert_line "$out" $'^temp-dir:.*/left\tdata\t' "the audit lists temporary folders"
+assert_line "$("${CLEAN[@]}" "temp-dir:$TMP/tmproot/left")" $'^refused\t' "the executor leaves them alone"
+assert_no_line "$(LT_DISK_TMP_ROOT="$TMP/tmproot" bash "$SCRIPTS/disk-audit.sh" --auto --only temp --min-mb 0)" '^temp-dir' "the unattended audit does not even look"
+stub du "echo du >> '$TMP/calls.txt'; exec /usr/bin/du \"\$@\""; : > "$TMP/calls.txt"
+bash "$SCRIPTS/disk-audit.sh" --auto --only projects --no-sizes >/dev/null
+grep -q '^du' "$TMP/calls.txt" && fail "--no-sizes measures nothing" || ok "--no-sizes measures nothing"
+rm "$STUB/du"
+
 # ---------------------------------------------------------------- guards
 if [ "$(uname)" = Darwin ]; then
   echo "disk-guards.sh + guards"
@@ -622,6 +840,8 @@ if [ "$(uname)" = Darwin ]; then
   assert_line "$(bash "$SCRIPTS/disk-guards.sh" status)" $'^disk-cleanup-guard\toff' "status names it as off"
   bash "$SCRIPTS/disk-guards.sh" install disk-cleanup-guard >/dev/null
   assert_exists "$PC" "an install that names it turns it on"
+  grep -q '<key>Hour</key>' "$PC" && fail "it starts every hour" || ok "it starts every hour"
+  assert_exists "$G/lib/disk-learn.sh" "the learning library is installed"
   grep -q 'launchctl enable .*disk-cleanup-guard' "$TMP/calls.txt" && ok "and lifts an earlier switch-off" || fail "and lifts an earlier switch-off"
   printf '\t\t"tech.lenne.lt-dev.disk-cleanup-guard" => disabled\n' > "$TMP/disabled.txt"; : > "$TMP/calls.txt"; echo stale > "$G/disk-cleanup-guard.sh"
   assert_line "$(bash "$SCRIPTS/disk-guards.sh" install)" $'^disk-cleanup-guard\tinstalled, switched off' "a switched-off guard stays off on a plain install"

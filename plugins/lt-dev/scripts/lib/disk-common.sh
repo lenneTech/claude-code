@@ -222,7 +222,7 @@ docker_pulled_unused() {
   local keep="$HOME/.config/lt-dev/docker-image-keep"
   [ -f "$keep" ] || keep=/dev/null
   docker_unused_images | awk -F'\t' -v keep="$keep" '
-    BEGIN { OFS = "\t"; while ((getline l < keep) > 0) { sub(/[ \t]*(#.*)?$/, "", l); if (l != "") k[++n] = l } }
+    BEGIN { OFS = "\t"; while ((getline l < keep) > 0) { sub(/^[ \t]+/, "", l); sub(/[ \t\r]*(#.*)?$/, "", l); if (l != "") k[++n] = l } }
     $1 == "pulled" && $6 != "" {
       m = split($6, r, " ")
       for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) if (index(r[i], k[j]) == 1) next
@@ -236,6 +236,13 @@ docker_pulled_unused() {
 run_killed() {
   perl -e '$t = shift; $p = fork; defined $p or exit 127; if (!$p) { exec @ARGV; exit 127 }
     $SIG{ALRM} = sub { kill "KILL", $p; waitpid $p, 0; exit 142 }; alarm $t; waitpid $p, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+}
+
+# run_group_killed <seconds> <command...> — like run_killed, for a script: it ends the children too.
+run_group_killed() {
+  perl -e '$t = shift; $p = fork; defined $p or exit 127; if (!$p) { setpgrp(0, 0); exec @ARGV; exit 127 }
+    $SIG{ALRM} = sub { kill "KILL", -$p; waitpid $p, 0; exit 142 }; alarm $t; waitpid $p, 0;
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
 }
 
@@ -409,6 +416,41 @@ node_modules_reproducible() {
         exit (bad || older * 2 > dirs)
       }'
   )
+}
+
+# node_modules_kept <project-dir> — true when the user excluded it: ~/.config/lt-dev/node-modules-keep holds
+# one folder per line (~ allowed, # at the start or after a space is a comment) and covers everything
+# below it, for example the worktrees of a session that is still at work. Folders are compared by
+# identity as well as by name, so a symlink or another case still protects; a list that cannot be read
+# protects everything.
+node_modules_kept() {
+  local keep="$HOME/.config/lt-dev/node-modules-keep" line d
+  [ -e "$keep" ] || return 1
+  [ -r "$keep" ] || return 0
+  while IFS= read -r line; do
+    case "$1/" in "$line"/*) return 0 ;; esac
+    d="$1"
+    while [ -e "$line" ] && [ "${#d}" -gt 1 ]; do
+      [ "$d" -ef "$line" ] && return 0
+      case "$d" in */*) d="${d%/*}" ;; *) break ;; esac
+    done
+  done < <(node_modules_keep_list)
+  return 1
+}
+
+# node_modules_keep_list — the folders of that file, one absolute path per line.
+node_modules_keep_list() {
+  local keep="$HOME/.config/lt-dev/node-modules-keep" line
+  [ -r "$keep" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in '#'*) continue ;; esac
+    line="${line%%[[:space:]]#*}"; line="${line%"${line##*[![:space:]]}"}"
+    while [ "${line%/}" != "$line" ]; do line="${line%/}"; done
+    line="${line%/node_modules}"
+    [ -n "$line" ] && untilde "$line"
+  done < "$keep"
+  return 0
 }
 
 # git_safety <dir> — one word describing what deleting <dir> would lose:

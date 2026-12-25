@@ -104,10 +104,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/disk-guards.sh" install   # also: status, un
 | `pnpm-store-guard` | daily 13:00 | prunes the pnpm store above 15 GB, at most every 14 days, never during an install |
 | `mongo-log-guard` | daily 13:05 | rotates a Homebrew MongoDB log above 1 GB via `logRotate`, keeps the newest rotated file |
 | `docker-image-guard` | daily 13:10, acts at most every 7 days | removes images no container uses, running or stopped, when a public registry still serves their exact digest; never a local build or an image from a private registry; skipped while Docker is off or something pulls, builds or creates |
-| `disk-cleanup-guard` | daily 13:15, **off until the user asks for it** | removes `node_modules` of projects untouched for 90 days (14 in a linked git worktree) when an install restores them, and unused Playwright browsers. Below 80 GB free (`LT_DISK_GUARD_LOW_GB`), at most every 3 days, also the npm/yarn/bun cache, Docker build cache, unused registry images and Xcode derived data |
+| `disk-cleanup-guard` | hourly, **off until the user asks for it**; most starts only note the free space | removes `node_modules` of projects untouched for 90 days (14 in a linked git worktree) when an install restores them, and unused Playwright browsers. Below 80 GB free (`LT_DISK_GUARD_LOW_GB`), or when the disk is on course to get there within a day, also the npm/yarn/bun cache, Docker build cache, unused registry images and Xcode derived data |
 
 `disk-cleanup-guard` deletes without asking, so a plain `install` never turns it on. Offer it separately: after the
-plain `install`, run `bash ~/.local/share/lt-dev/guards/disk-cleanup-guard.sh --dry-run` in the background (10 minutes or more with many projects), show the
+plain `install`, run `bash ~/.local/share/lt-dev/guards/disk-cleanup-guard.sh --dry-run` in the background (some minutes with many projects), show the
 list, and only on the user's yes run `disk-guards.sh install disk-cleanup-guard`. It takes only what a command brings
 back unchanged. Docker volumes, build output, simulators, device support, stopped containers, local images, project
 folders and personal files are never its business; the audit lists them, and the user decides.
@@ -115,6 +115,34 @@ folders and personal files are never its business; the audit lists them, and the
 The guard scripts are copied to `~/.local/share/lt-dev/guards`, so a plugin update cannot break
 the LaunchAgents; run `install` again after an update to refresh them. While a guard runs, `install` stops without
 changing anything; run it again afterwards. macOS only.
+
+### 5. Read what the runs taught
+
+`disk-cleanup-guard` records every run (time, items, gain by `df`) and adapts to it. Read the summary whenever disk
+space comes up and the guard is on; it takes seconds and deletes nothing:
+
+```bash
+bash ~/.local/share/lt-dev/guards/disk-cleanup-guard.sh --report
+```
+
+| Learned | Effect |
+|---|---|
+| space gained per minute | the most productive step runs first |
+| runs that gain under 200 MB | the step pauses twice as long each time, 14 days at most, one day below 40 GB free; one good run resets it. A run during which others wrote more than it freed counts as `unclear` and changes nothing |
+| a folder the executor refused | is read again after 2, 4, 8, then 14 days |
+| folders found but not reached in time | the next start goes on there without a new search, for a day; every check runs again before each deletion |
+| free space per hour | fast growth starts the low-space steps before space is low |
+| Docker busy or not answering | next try an hour later, at most six a day that remove nothing |
+
+**Learning never widens what gets deleted.** The kinds are fixed in the code, and every check runs fresh before each
+deletion, whatever the history says. When the report shows growth the guard may not touch (`disk-audit.sh --only temp`
+lists temporary folders), show the user the numbers and let them decide; a new kind to delete is a code change they
+approve, never a setting.
+
+The guard waits, two days at most, while the load exceeds four times the CPU cores and less than 10 % of the CPU is
+idle, unless space is nearly gone. The user
+excludes folders in `~/.config/lt-dev/node-modules-keep`, one per line, with everything below them;
+`--report` names entries that match no folder.
 
 ## Ids the executor accepts
 
@@ -135,6 +163,7 @@ changing anything; run it again afterwards. macOS only.
 | `playwright-browser:<name>` | remove the browser | no installed Playwright references the revision |
 | `jetbrains-old:<path>` | remove the old version dir | a newer version exists; the IDE is not running |
 | `junk-file:<path>` | remove | `.hprof`, `.iso` or `.dmg` below `$HOME`; not open |
+| `temp-dir:<path>` | none, report only | the session or person who made the folder decides |
 | `spotlight-hung` | restart Spotlight (`mds`, `mds_stores`) with administrator rights | two metadata queries in a row still get no answer |
 | `mongo-log` | `logRotate`, delete rotated files | mongod reachable; file not open |
 | `xcode-derived-data`, `xcode-device-support`, `xcode-simulators-unavailable` | empty / `simctl delete unavailable` | Xcode not running |
@@ -183,6 +212,9 @@ have a lockfile, no file edited after its install, and a project nobody has touc
   private registries (2026-12-09 and 12-17) without asking; the tags still existed, but nothing had checked. So private images are
   `docker-image-local` lines, and a public one goes only after its registry confirmed the digest.
   Offline, nothing goes.
+- **An unattended run measures nothing it does not need.** Sizes only inform a reader. On 2026-12-25 a run spent 88
+  minutes on `du` at load 200, which it made worse, and was stopped before it deleted anything; without sizes the same
+  search and all checks took under 5 minutes.
 - **Data first gets a decision.** An unused Docker volume can be a project's only copy of its
   database. Volumes of containers removed in the same run become unused only afterwards and do
   not appear in that run's audit; they show up in the next one, as `data`.
@@ -199,6 +231,7 @@ have a lockfile, no file edited after its install, and a project nobody has touc
 | `pnpm store prune` / `npm cache clean --force` inside a project script | empties the cache of every other project and races parallel installs | keep project scripts project-scoped |
 | test suites against a local MongoDB | connection logging fills `mongo.log` (15 GB in nine months) | `mongo-log-guard` |
 | compose stacks, CI reproductions and test suites | pull images nothing removes: 9 images (6.3 GB) were back a day after a cleanup (2026-11-03) | `docker-image-guard` |
+| sessions and test suites working in `/private/tmp` and `$TMPDIR` | 25 GB in a day, 17 GB of test leftovers (2026-12-25) | each run cleans up one folder of its own; `disk-audit.sh --only temp` shows the rest |
 | probe and test builds, throwaway stacks | stay behind as images, build cache and anonymous volumes | the cleanup rule in `managing-dev-servers` |
 
 Registry images that must stay although no container uses them (an offline rollback, for example) go into

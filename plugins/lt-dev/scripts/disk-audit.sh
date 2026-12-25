@@ -18,6 +18,7 @@
 #
 # Usage: disk-audit.sh [--code-root DIR] [--stale-days N] [--stopped-days N] [--throwaway DIR]...
 #                      [--worktree-days N] [--min-mb N] [--no-large-files] [--auto]
+#                      [--only SECTION] [--no-sizes]
 #   --code-root DIR    project root to scan for stale node_modules / build output (default ~/code)
 #   --stale-days N     a project is stale when package.json, lockfile and git index are older (90)
 #   --worktree-days N  the same limit for linked git worktrees, which live only for one task (14)
@@ -28,6 +29,9 @@
 #   --no-large-files   skip the scan for single files over 2 GB in the home directory
 #   --auto             for disk-cleanup-guard: skips personal files, downloads and app containers, so
 #                      an unattended run is short and raises no macOS privacy dialog
+#   --only SECTION     just one of packages, docker, projects, playwright, tools, temp, personal, health
+#   --no-sizes         every size is 0 and --min-mb is ignored. The sizes only inform a reader: du took
+#                      over 4 minutes for one node_modules under load, 88 for a whole run (2026-12-25)
 
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/disk-common.sh"
@@ -41,6 +45,7 @@ STOPPED_DAYS=3
 MIN_MB=50
 LARGE_FILES=1
 THROWAWAY=()
+ONLY=""
 
 # shellcheck disable=SC2034  # WORKTREE_DAYS is read by stale_limit in lib/disk-common.sh
 while [ $# -gt 0 ]; do
@@ -49,15 +54,19 @@ while [ $# -gt 0 ]; do
     --stale-days) STALE_DAYS="$2"; shift 2 ;;
     --worktree-days) WORKTREE_DAYS="$2"; shift 2 ;;
     --auto) AUTO=1; shift ;;
+    --only) ONLY="$2"; shift 2 ;;
+    --no-sizes) MIN_MB=0; NO_SIZES=1; shift ;;
     --stopped-days) STOPPED_DAYS="$2"; shift 2 ;;
     --throwaway) THROWAWAY+=("$(untilde "${2%/}")"); shift 2 ;;
     --min-mb) MIN_MB="$2"; shift 2 ;;
     --no-large-files) LARGE_FILES=0; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 CODE_ROOT="${CODE_ROOT%/}"
+if [ "${NO_SIZES:-0}" = 1 ]; then MIN_MB=0; size_mb() { echo 0; }; fi
+case "$ONLY" in ''|packages|docker|projects|playwright|tools|temp|personal|health) ;; *) echo "unknown section: $ONLY" >&2; exit 2 ;; esac
 
 NOW=$(date +%s)
 OUT="$(mktemp)"
@@ -175,12 +184,14 @@ audit_projects() {
     dir="$(dirname "$nm")"
     last=$(project_last_touched "$dir"); [ "$last" -eq 0 ] && continue
     age=$(( (NOW - last) / 86400 )); [ "$age" -lt "$(stale_limit "$dir")" ] && continue
+    [ "$AUTO" = 1 ] && node_modules_kept "$dir" && continue
     path_in_use "$dir" && continue
     git_tracks_files "$nm" && continue
     class=regenerable; note="project untouched ${age}d (since $(day_of "$last"))"
     has_lockfile "$dir" || { class=data; note="$note; no lockfile, a reinstall may resolve newer versions"; }
     emit "node-modules:$(tilde "$nm")" "$class" "$(size_mb "$nm")" "$note"
-  done < <(find "$CODE_ROOT" -name node_modules -type d -prune 2>/dev/null)
+  done < <(find "$CODE_ROOT" -name .git -prune -o -name node_modules -type d -prune -print 2>/dev/null)
+  [ "$AUTO" = 1 ] && return 0   # nothing below is ever cleaned unattended
 
   # Build output of stale projects.
   while IFS= read -r out; do
@@ -214,8 +225,8 @@ audit_projects() {
 }
 
 # ------------------------------------------------------------------ tools and caches
-audit_tools() {
-  local pw refs d name rev log mb base prod dirs i n
+audit_playwright() {
+  local pw refs d name rev
   pw="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
   [ -d "$pw" ] || pw="$HOME/.cache/ms-playwright"
   if [ -d "$pw" ]; then
@@ -232,7 +243,10 @@ audit_tools() {
       done
     fi
   fi
+}
 
+audit_tools() {
+  local d name log mb base prod dirs i n g
   d="$HOME/Library/Developer/Xcode/DerivedData"
   [ -d "$d" ] && emit "xcode-derived-data" regenerable "$(size_mb "$d")" "rebuilt by the next Xcode build"
   d="$HOME/Library/Developer/Xcode/iOS DeviceSupport"
@@ -280,6 +294,23 @@ audit_tools() {
   fi
 }
 
+# ------------------------------------------------------------------ temporary folders (report only)
+# Sessions, test suites and probes leave work here that nothing removes: 25 GB in one day and 17 GB of
+# test leftovers in $TMPDIR (2026-12-25). Another session may still need a folder, so its owner decides.
+audit_temp() {
+  local root="${LT_DISK_TMP_ROOT:-/tmp}" d kb note
+  root="$(cd "$root" 2>/dev/null && pwd -P)" || return 0
+  for d in "$root"/*/ "${LT_DISK_TMP_ROOT:-${TMPDIR:-}}"; do
+    d="${d%/}"; [ -n "$d" ] && [ -d "$d" ] && [ -O "$d" ] && [ "$d" != "$root" ] || continue
+    kb="$(run_killed 60 du -sk "$d" 2>/dev/null | awk '{ print $1 + 0 }')"
+    [ -n "$kb" ] || { emit "temp-dir:$d" info 0 "not sized within 60 s; many files"; continue; }
+    note="last touched $(day_of "$(mtime_of "$d")")"
+    [ -e "$d/.git" ] && note="$note; git=$(git_safety "$d")"
+    path_in_use "$d" && note="$note; in use by a running process"
+    emit "temp-dir:$d" data $((kb / 1024)) "$note; ask the session that made it, a restart usually empties it"
+  done
+}
+
 # ------------------------------------------------------------------ personal files (report only)
 audit_personal() {
   local d mb models f
@@ -315,12 +346,15 @@ audit_health() {
   spotlight_hung && printf '%s\t%s\t%s\t%s\n' "spotlight-hung" health 0 "Spotlight does not answer; screenshots and new files appear late until it is restarted" >> "$OUT"
 }
 
-[ "$AUTO" = 1 ] || audit_health
-audit_package_managers
-audit_docker
-audit_projects
-audit_tools
-[ "$AUTO" = 1 ] || audit_personal
+section() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
+[ "$AUTO" = 1 ] || { section health && audit_health; }
+section packages && audit_package_managers
+section docker && audit_docker
+section projects && audit_projects
+section playwright && audit_playwright
+section tools && audit_tools
+[ "$AUTO" = 1 ] || { section temp && audit_temp; }
+[ "$AUTO" = 1 ] || { section personal && audit_personal; }
 
 total_regen=$(awk -F'\t' '$2 == "regenerable" {s += $3} END {print s + 0}' "$OUT")
 total_data=$(awk -F'\t' '$2 == "data" {s += $3} END {print s + 0}' "$OUT")

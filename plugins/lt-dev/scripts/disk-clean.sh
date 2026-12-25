@@ -81,10 +81,16 @@ prune_build_cache() {
   if [ "$rc" = 0 ]; then report ok "$id" "docker builder prune -a"; else report failed "$id" "docker builder prune -a"; fi
 }
 
-# under_home <path> — a real path strictly below $HOME that is not a symlink.
+# under_home <path> — a path strictly below $HOME that is spelled the way it lies on disk. With `..` or a
+# symlink on the way, the checks after this one (code root, in use, keep list) would compare the wrong text:
+# a project moved elsewhere and linked back passed them all while a process worked in it (2026-12-25).
 under_home() {
-  case "$1" in "$HOME"/?*) ;; *) return 1 ;; esac
-  [ ! -L "$1" ]
+  local p="${1%/}" dir
+  case "$p" in "$HOME"/?*) ;; *) return 1 ;; esac
+  case "$p/" in */../*|*/./*) return 1 ;; esac
+  [ ! -L "$p" ] || return 1
+  dir="$(dirname "$p")"
+  [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$(cd "$HOME" && pwd -P)${dir#"$HOME"}" ]
 }
 
 clean_one() {
@@ -183,9 +189,10 @@ clean_one() {
       # An unattended run deletes minutes after its audit: look at the processes of this moment, and
       # at the age again, because someone may have resumed the project since.
       [ "$UNATTENDED" = 1 ] && _DISK_PROC_SNAPSHOT=""
-      [ "$(basename "$p")" = node_modules ] && under_home "$p" && [ -d "$p" ] || { report refused "$id" "not a node_modules directory below \$HOME"; return; }
+      [ "$(basename "$p")" = node_modules ] && under_home "$p" && [ -d "$p" ] || { report refused "$id" "not a node_modules directory below \$HOME, or its path has a symlink or .. in it"; return; }
       case "$p" in "$CODE_ROOT"/*) ;; *) report refused "$id" "outside the code root $(tilde "$CODE_ROOT")"; return ;; esac
       path_in_use "$(dirname "$p")" && { report refused "$id" "a running process uses this project"; return; }
+      [ "$UNATTENDED" = 1 ] && node_modules_kept "$(dirname "$p")" && { report refused "$id" "excluded in ~/.config/lt-dev/node-modules-keep"; return; }
       git_tracks_files "$p" && { report refused "$id" "git tracks files in it (or cannot read the repository)"; return; }
       if [ "$UNATTENDED" = 1 ] && [ $(( ($(date +%s) - $(project_last_touched "$(dirname "$p")")) / 86400 )) -lt "$(stale_limit "$(dirname "$p")")" ]; then
         report refused "$id" "someone worked on the project recently"; return
@@ -284,7 +291,7 @@ clean_one() {
         report ok "$id" "rotated $(tilde "$log"), deleted $n rotated files"
       done ;;
 
-    photos-library|media|ollama-models|vm|large-file|claude-transcripts|guard|docker-disk|pnpm-store-kept|docker|code-root|throwaway-root|playwright)
+    temp-dir|photos-library|media|ollama-models|vm|large-file|claude-transcripts|guard|docker-disk|pnpm-store-kept|docker|code-root|throwaway-root|playwright)
       report refused "$id" "report only; the user decides and acts on it" ;;
 
     *) report refused "$id" "unknown id" ;;

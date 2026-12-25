@@ -62,6 +62,8 @@ applies() {  # applies <guard> — whether the guard has anything to watch on th
 }
 
 write_plist() {  # write_plist <guard> <minute>
+  local when="<key>Hour</key><integer>$HOUR</integer>"
+  [ "$1" = disk-cleanup-guard ] && when=""   # every hour; the guard decides what is due
   cat > "$(plist "$1")" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -71,7 +73,7 @@ write_plist() {  # write_plist <guard> <minute>
   <key>ProgramArguments</key>
   <array><string>/bin/bash</string><string>$DEST/$1.sh</string></array>
   <key>StartCalendarInterval</key>
-  <dict><key>Hour</key><integer>$HOUR</integer><key>Minute</key><integer>$2</integer></dict>
+  <dict>$when<key>Minute</key><integer>$2</integer></dict>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/lt-dev-$1.err.log</string>
   <key>ProcessType</key><string>Background</string>
   <key>LowPriorityIO</key><true/>
@@ -103,7 +105,7 @@ case "$action" in
       # A guard starts audit and executor by path, so new files would mix versions within its run.
       running "$g" && { echo "$g is running; nothing changed. Run install again when it is done." >&2; exit 1; }
     done
-    for f in lib/disk-common.sh lib/ensure-node-path.sh disk-audit.sh disk-clean.sh; do replace "$SRC/$f" "$DEST/$f"; done
+    for f in lib/disk-common.sh lib/disk-learn.sh lib/ensure-node-path.sh disk-audit.sh disk-clean.sh; do replace "$SRC/$f" "$DEST/$f"; done
     minute=0
     for g in $GUARDS; do
       if ! applies "$g"; then minute=$((minute + 5)); continue; fi
