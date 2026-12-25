@@ -243,8 +243,18 @@ fi
 # Anything but the few requests answered here starts the server, so a wrong guess costs memory,
 # never a function.
 
-# answer <recorded body> <request line> — the body with the id of this request.
-answer() { printf '%s,"jsonrpc":"2.0","id":%s\n' "$1" "${2##*\"id\":}"; }
+# parse <line> — sets _method and _id; both empty when the line is no plain request or notification.
+# Clients order the keys differently: Claude Code sends "jsonrpc" first in some messages, last in others.
+parse() {
+  _method=""; _id=""
+  _parse_id='"id":("[^"]*"|[0-9]+)'
+  [[ "$1" =~ ^\{(\"jsonrpc\":\"2.0\",)?($_parse_id,)?\"method\":\"([^\"]+)\" ]] || return 0
+  _method="${BASH_REMATCH[4]}"; _id="${BASH_REMATCH[3]}"
+  if [ -z "$_id" ] && [[ "$1" =~ ,$_parse_id\}$ ]]; then _id="${BASH_REMATCH[1]}"; fi
+}
+
+# answer <recorded body> — the body with the id of the request parsed last.
+answer() { printf '%s,"jsonrpc":"2.0","id":%s}\n' "$1" "$_id"; }
 
 # record <file> — pass the server's output through and keep its two answers on the way.
 record() {
@@ -277,26 +287,33 @@ skip_handshake() {
 # wait_for_use <server args...> — returns when the server is needed, with stdin and stdout wired so
 # that it sees a complete session. Only redirections: the server then starts exactly as without this.
 wait_for_use() {
-  IFS= read -r _use_init || return 0
+  while :; do
+    IFS= read -r _use_init || return 0
+    parse "$_use_init"
+    # Claude Code asks for a newer protocol first and falls back to initialize when it is declined.
+    [ "$_method" = server/discover ] && [ -n "$_id" ] || break
+    printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32601,"message":"Method not found"}}\n' "$_id"
+  done
   _use_proto="${_use_init#*\"protocolVersion\":\"}"
   _use_file="$HOME/.cache/lt-dev/chrome-mcp/$(printf '%s\n' "$CHROME_MCP_PINNED_VERSION" "${_use_proto%%\"*}" "$@" | cksum | tr -c '0-9\n' '-')"
   exec 3<&0
   { IFS= read -r _use_hello && IFS= read -r _use_tools; } 2>/dev/null < "$_use_file" || _use_tools=""
-  case "$_use_init" in *'"method":"initialize"'*',"id":'*'}') ;; *) _use_tools="" ;; esac
+  [ "$_method" = initialize ] && [ -n "$_id" ] || _use_tools=""
   if [ -z "$_use_tools" ]; then
     exec < <(printf '%s\n' "$_use_init"; exec cat <&3 2>/dev/null) > >(record "$_use_file")
     exec 3<&-
     return 0
   fi
 
-  answer "$_use_hello" "$_use_init"
+  answer "$_use_hello"
   while :; do
     IFS= read -r _use_line || exit 0   # the session ended without needing the server
-    case "$_use_line" in
-      *'"method":"tools/call"'*) break ;;
-      '{"method":"tools/list"'*',"id":'*'}') answer "$_use_tools" "$_use_line" ;;
-      '{"method":"ping"'*',"id":'*'}' | '{"method":"logging/setLevel"'*',"id":'*'}') answer '{"result":{}' "$_use_line" ;;
-      '{"method":"notifications/'*) ;;
+    parse "$_use_line"
+    case "$_method${_id:+ id}" in
+      'tools/list id') answer "$_use_tools" ;;
+      'ping id' | 'logging/setLevel id') answer '{"result":{}' ;;
+      notifications/*' id') break ;;
+      notifications/*) ;;
       *) break ;;
     esac
   done

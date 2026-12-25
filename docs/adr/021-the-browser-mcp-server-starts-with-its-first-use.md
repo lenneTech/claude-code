@@ -30,5 +30,8 @@ reconnect a stdio server that died, so ending idle servers from outside takes th
 ## Consequences
 
 - The launcher depends on MCP over stdio being one JSON message per line and on the key order the pinned server and
-  Claude Code write. After a bump of the pinned version, check that the second session start answers from the recording.
+  Claude Code write. After a bump of the pinned version, check in a real Claude Code session, the second one after the
+  bump, that the launcher has no child process before the first browser call. A client written for the test is no proof:
+  Claude Code 2.1.358 sends `server/discover` before `initialize`, which started the server in every session while all
+  tests were green (2026-12-25).
 - A server that cannot start shows with the first browser call instead of at session start.

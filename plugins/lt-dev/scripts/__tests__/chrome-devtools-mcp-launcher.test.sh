@@ -114,6 +114,8 @@ while IFS= read -r l; do
   esac
 done
 S
+# Git Bash on Windows copied the stand-in instead of linking it, so link (or copy) the new one.
+ln -sf ../lib/node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js "$Z/bin/chrome-devtools-mcp"
 INIT='{"method":"initialize","params":{"protocolVersion":"P1","clientInfo":{"name":"c"}},"jsonrpc":"2.0","id":0}'
 READY='{"method":"notifications/initialized","jsonrpc":"2.0"}'
 LIST='{"method":"tools/list","jsonrpc":"2.0","id":1}'
@@ -150,6 +152,20 @@ session -- "${INIT/P1/P2}" "$READY" "$LIST" >/dev/null
 [ "$(started)" = 1 ] && pass "another protocol version asks the server again" || fail "another protocol version asks the server again"
 session -- "$INIT" '{"method":"tools/unknown","jsonrpc":"2.0","id":5}' >/dev/null
 [ "$(started)" = 1 ] && pass "a request it does not know starts the server" || fail "a request it does not know starts the server"
+# The lines Claude Code 2.1.358 really sends: a probe for the newer protocol first, and another key order.
+# Without an answer to the probe the server started in every session (2026-12-25).
+PROBE='{"jsonrpc":"2.0","id":"server-discover-probe-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
+READY2='{"jsonrpc":"2.0","method":"notifications/initialized"}'
+out=$(session -- "$PROBE" "$INIT" "$READY2" "$LIST")
+has '"id":"server-discover-probe-1","error":{"code":-32601' "$out" "the protocol probe is declined, as the server does"
+has "$TOOLS"1} "$out" "then the session connects"
+[ "$(started)" = 0 ] && pass "still without starting the server" || fail "still without starting the server"
+out=$(session -- "$PROBE" "$INIT" "$READY2" "$LIST" "$CALL")
+has '"id":2}' "$out" "and its first tool call works"
+[ "$(sed -n 2p "$Z/log")" = "$INIT" ] && pass "the server never sees the probe" || fail "the server never sees the probe"
+rm -rf "$Z/home/.cache/lt-dev/chrome-mcp"; session -- "$PROBE" "$INIT" "$READY2" "$LIST" >/dev/null
+session -- "$PROBE" "$INIT" "$READY2" "$LIST" >/dev/null
+[ "$(started)" = 0 ] && pass "a recording made after a probe is found again" || fail "a recording made after a probe is found again"
 session CHROME_MCP_LAZY=0 -- "$INIT" >/dev/null
 [ "$(started)" = 1 ] && pass "CHROME_MCP_LAZY=0 starts it at once" || fail "CHROME_MCP_LAZY=0 starts it at once"
 t0=$SECONDS
