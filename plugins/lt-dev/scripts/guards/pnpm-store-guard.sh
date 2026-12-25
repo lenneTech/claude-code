@@ -13,7 +13,8 @@
 # Store generations: pnpm 10 writes store/v10, pnpm 11 store/v11. The active generation is
 # pruned with `pnpm store prune`; an OLDER one is removed outright (equivalent here) unless it
 # holds a global virtual store (links/), whose symlinks only its own pnpm can resolve. A newer
-# generation is never touched — that happens when an older pnpm wins on PATH.
+# generation (an older pnpm wins on PATH) is pruned by a matching pnpm from the Corepack cache,
+# and left alone when there is none.
 #
 # Usage: pnpm-store-guard.sh [--dry-run] [--force]
 # Env:   LT_PNPM_STORE_GUARD_THRESHOLD_GB (15) or LT_PNPM_STORE_GUARD_THRESHOLD_MB (finer, wins),
@@ -26,6 +27,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # launchd starts with a bare PATH; resolve Node/pnpm the way the plugin's other scripts do.
 export PATH="${LT_DISK_GUARD_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
 ensure_node_on_path >/dev/null 2>&1 || true
+ensure_pnpm_on_path || true
 
 THRESHOLD_GB="${LT_PNPM_STORE_GUARD_THRESHOLD_GB:-15}"
 THRESHOLD_MB="${LT_PNPM_STORE_GUARD_THRESHOLD_MB:-$((THRESHOLD_GB * 1024))}"
@@ -50,7 +52,7 @@ log() {
   if [ "$(wc -l < "$LOG" | tr -d ' ')" -gt 500 ]; then tail -n 300 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; fi
 }
 
-command -v pnpm >/dev/null 2>&1 || { log "pnpm not found — nothing to do"; exit 0; }
+command -v pnpm >/dev/null 2>&1 || { log "WARNING: pnpm not found — the store is not being watched"; exit 0; }
 root="$(pnpm_store_root)"
 [ -d "$root" ] || { log "no store at $(tilde "$root") — nothing to do"; exit 0; }
 
@@ -81,6 +83,9 @@ for d in "$root"/v*; do
     log "  $g: holds a global virtual store — left alone"
   elif [ "${g#v}" -lt "${active#v}" ] 2>/dev/null; then
     if [ "$dry_run" = 1 ]; then log "  $g: would be removed"; else rm -rf "$d" && log "  $g: removed"; fi
+  elif own="$(pnpm_script_for_generation "$g")"; then
+    if [ "$dry_run" = 1 ]; then log "  $g: would run pnpm store prune with $(tilde "$own")"
+    else (cd "$HOME" && node "$own" store prune 2>&1) | { grep -E '^Removed [0-9]' || true; } | while IFS= read -r l; do log "  $g: $l"; done; fi
   else
     log "  $g: newer than the active generation — left alone"
   fi

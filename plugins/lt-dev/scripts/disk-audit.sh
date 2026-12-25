@@ -17,36 +17,43 @@
 # of du/find/docker calls, and the same answer on every run.
 #
 # Usage: disk-audit.sh [--code-root DIR] [--stale-days N] [--stopped-days N] [--throwaway DIR]...
-#                      [--min-mb N] [--no-large-files]
+#                      [--worktree-days N] [--min-mb N] [--no-large-files] [--auto]
 #   --code-root DIR    project root to scan for stale node_modules / build output (default ~/code)
 #   --stale-days N     a project is stale when package.json, lockfile and git index are older (90)
+#   --worktree-days N  the same limit for linked git worktrees, which live only for one task (14)
 #   --stopped-days N   a stopped Docker container is listed after this many days (3)
 #   --throwaway DIR    a directory of throwaway projects; every subdirectory becomes a project-dir
 #                      finding with its git safety state (repeatable)
 #   --min-mb N         hide findings smaller than this (50)
 #   --no-large-files   skip the scan for single files over 2 GB in the home directory
+#   --auto             for disk-cleanup-guard: skips personal files, downloads and app containers, so
+#                      an unattended run is short and raises no macOS privacy dialog
 
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/disk-common.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/lib/ensure-node-path.sh"
 ensure_node_on_path >/dev/null 2>&1 || true
+ensure_pnpm_on_path || true
 
 CODE_ROOT="${LT_DISK_CODE_ROOT:-$HOME/code}"
-STALE_DAYS=90
+AUTO=0
 STOPPED_DAYS=3
 MIN_MB=50
 LARGE_FILES=1
 THROWAWAY=()
 
+# shellcheck disable=SC2034  # WORKTREE_DAYS is read by stale_limit in lib/disk-common.sh
 while [ $# -gt 0 ]; do
   case "$1" in
     --code-root) CODE_ROOT="$(untilde "$2")"; shift 2 ;;
     --stale-days) STALE_DAYS="$2"; shift 2 ;;
+    --worktree-days) WORKTREE_DAYS="$2"; shift 2 ;;
+    --auto) AUTO=1; shift ;;
     --stopped-days) STOPPED_DAYS="$2"; shift 2 ;;
     --throwaway) THROWAWAY+=("$(untilde "${2%/}")"); shift 2 ;;
     --min-mb) MIN_MB="$2"; shift 2 ;;
     --no-large-files) LARGE_FILES=0; shift ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -152,7 +159,7 @@ audit_docker() {
   [ "$anon_n" -gt 0 ] && emit "docker-volumes-anonymous" data "$anon_mb" "$anon_n anonymous volumes no container uses"
 
   v="$HOME/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
-  [ -f "$v" ] && emit "docker-disk" info "$(size_mb "$v")" "Docker Desktop disk (allocated); shrinks after the prunes above"
+  [ "$AUTO" = 0 ] && [ -f "$v" ] && emit "docker-disk" info "$(size_mb "$v")" "Docker Desktop disk (allocated); shrinks after the prunes above"
 }
 
 # ------------------------------------------------------------------ projects
@@ -166,8 +173,9 @@ audit_projects() {
     is_throwaway "$nm" && continue
     dir="$(dirname "$nm")"
     last=$(project_last_touched "$dir"); [ "$last" -eq 0 ] && continue
-    age=$(( (NOW - last) / 86400 )); [ "$age" -lt "$STALE_DAYS" ] && continue
+    age=$(( (NOW - last) / 86400 )); [ "$age" -lt "$(stale_limit "$dir")" ] && continue
     path_in_use "$dir" && continue
+    git_tracks_files "$nm" && continue
     class=regenerable; note="project untouched ${age}d (since $(day_of "$last"))"
     has_lockfile "$dir" || { class=data; note="$note; no lockfile, a reinstall may resolve newer versions"; }
     emit "node-modules:$(tilde "$nm")" "$class" "$(size_mb "$nm")" "$note"
@@ -179,8 +187,9 @@ audit_projects() {
     dir="$(dirname "$out")"
     [ -f "$dir/package.json" ] || continue
     last=$(project_last_touched "$dir"); [ "$last" -eq 0 ] && continue
-    age=$(( (NOW - last) / 86400 )); [ "$age" -lt "$STALE_DAYS" ] && continue
+    age=$(( (NOW - last) / 86400 )); [ "$age" -lt "$(stale_limit "$dir")" ] && continue
     path_in_use "$dir" && continue
+    git_tracks_files "$out" && continue
     emit "build-output:$(tilde "$out")" regenerable "$(size_mb "$out")" "project untouched ${age}d; rebuilt by its build"
   done < <(find "$CODE_ROOT" \( -name node_modules -o -name .git \) -prune -o -type d \
              \( -name .nuxt -o -name .output -o -name dist -o -name coverage -o -name .turbo -o -name .next \) -prune -print 2>/dev/null)
@@ -247,10 +256,10 @@ audit_tools() {
     done
   done
 
-  while IFS= read -r d; do
+  [ "$AUTO" = 1 ] || while IFS= read -r d; do
     emit "junk-file:$(tilde "$d")" regenerable "$(size_mb "$d")" "heap dump of a crashed JVM"
   done < <(find "$HOME" -maxdepth 1 -type f -name '*.hprof' 2>/dev/null)
-  while IFS= read -r d; do
+  [ "$AUTO" = 1 ] || while IFS= read -r d; do
     emit "junk-file:$(tilde "$d")" regenerable "$(size_mb "$d")" "installer image from $(day_of "$(mtime_of "$d")"); downloadable again"
   done < <(find "$HOME/Downloads" "$HOME/Library/Parallels/Downloads" -maxdepth 1 -type f \( -name '*.iso' -o -name '*.dmg' \) 2>/dev/null)
 
@@ -261,9 +270,10 @@ audit_tools() {
   done
 
   if [ "$(uname)" = "Darwin" ]; then
-    for g in pnpm-store-guard mongo-log-guard docker-image-guard; do
+    for g in pnpm-store-guard mongo-log-guard docker-image-guard disk-cleanup-guard; do
       [ "$g" = docker-image-guard ] && ! command -v docker >/dev/null 2>&1 && continue
       if [ -f "$HOME/Library/LaunchAgents/tech.lenne.lt-dev.$g.plist" ]; then emit "guard:$g" info 0 "installed"
+      elif [ "$g" = disk-cleanup-guard ]; then emit "guard:$g" info 0 "off; deletes unattended, so only on request: disk-guards.sh install disk-cleanup-guard"
       else emit "guard:$g" info 0 "missing; disk-guards.sh install keeps it from growing back"; fi
     done
   fi
@@ -304,12 +314,12 @@ audit_health() {
   spotlight_hung && printf '%s\t%s\t%s\t%s\n' "spotlight-hung" health 0 "Spotlight does not answer; screenshots and new files appear late until it is restarted" >> "$OUT"
 }
 
-audit_health
+[ "$AUTO" = 1 ] || audit_health
 audit_package_managers
 audit_docker
 audit_projects
 audit_tools
-audit_personal
+[ "$AUTO" = 1 ] || audit_personal
 
 total_regen=$(awk -F'\t' '$2 == "regenerable" {s += $3} END {print s + 0}' "$OUT")
 total_data=$(awk -F'\t' '$2 == "data" {s += $3} END {print s + 0}' "$OUT")

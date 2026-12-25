@@ -104,6 +104,13 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/disk-guards.sh" install   # also: status, un
 | `pnpm-store-guard` | daily 13:00 | prunes the pnpm store above 15 GB, at most every 14 days, never during an install |
 | `mongo-log-guard` | daily 13:05 | rotates a Homebrew MongoDB log above 1 GB via `logRotate`, keeps the newest rotated file |
 | `docker-image-guard` | daily 13:10, acts at most every 7 days | removes images pulled from a registry that no container uses, running or stopped; never a local build; skipped while Docker is off or something pulls, builds or creates |
+| `disk-cleanup-guard` | daily 13:15, **off until the user asks for it** | removes `node_modules` of projects untouched for 90 days (14 in a linked git worktree) when an install restores them, and unused Playwright browsers. Below 80 GB free (`LT_DISK_GUARD_LOW_GB`), at most every 3 days, also the npm/yarn/bun cache, Docker build cache, unused registry images and Xcode derived data |
+
+`disk-cleanup-guard` deletes without asking, so a plain `install` never turns it on. Offer it separately: after the
+plain `install`, run `bash ~/.local/share/lt-dev/guards/disk-cleanup-guard.sh --dry-run` in the background (10 minutes or more with many projects), show the
+list, and only on the user's yes run `disk-guards.sh install disk-cleanup-guard`. It takes only what a command brings
+back unchanged. Docker volumes, build output, simulators, device support, stopped containers, local images, project
+folders and personal files are never its business; the audit lists them, and the user decides.
 
 The guard scripts are copied to `~/.local/share/lt-dev/guards`, so a plugin update cannot break
 the LaunchAgents; run `install` again after an update to refresh them. macOS only.
@@ -120,9 +127,9 @@ the LaunchAgents; run `install` again after an update to refresh them. macOS onl
 | `docker-image-local:<image id>` | `docker image rm` of one local build (or loaded image) | still unused by any container; still not a pulled image |
 | `docker-container:<name>` | `docker rm` | still stopped |
 | `docker-volume:<name>`, `docker-volumes-anonymous` | `docker volume rm` | still attached to no container |
-| `node-modules:<path>` | remove | a `node_modules` dir below the code root; project not in use |
+| `node-modules:<path>` | remove | a `node_modules` dir below the code root; project not in use; git tracks nothing in it |
 | `node-modules-all:<dir>` | remove every `node_modules` inside | not in use |
-| `build-output:<path>` | remove `.nuxt` / `.output` / `dist` / `coverage` / `.turbo` / `.next` | inside a project; not in use |
+| `build-output:<path>` | remove `.nuxt` / `.output` / `dist` / `coverage` / `.turbo` / `.next` | inside a project; not in use; git tracks nothing in it |
 | `project-dir:<dir>` | remove the folder | not top-level; not in use; git `safe` or `no-git` (else `--accept-data-loss`) |
 | `playwright-browser:<name>` | remove the browser | no installed Playwright references the revision |
 | `jetbrains-old:<path>` | remove the old version dir | a newer version exists; the IDE is not running |
@@ -133,6 +140,10 @@ the LaunchAgents; run `install` again after an update to refresh them. macOS onl
 
 "In use" means a running process names a path inside the project or has its working directory
 there — that is how dev servers of parallel sessions are protected.
+
+With `--unattended` (what `disk-cleanup-guard` passes) the executor accepts only `node-modules`, `playwright-browser`,
+the package caches, `docker-build-cache`, `docker-images` and `xcode-derived-data`. A `node_modules` must then also
+have a lockfile, no file edited after its install, and a project nobody has touched since the audit.
 
 ## Rules and their reasons
 
@@ -163,6 +174,9 @@ there — that is how dev servers of parallel sessions are protected.
   every rebuild had replaced its predecessor. An unattended removal would gain close to nothing
   and could delete a build nobody can reproduce, so the audit lists each unused local image as
   `data` and `docker-images` leaves them alone.
+- **Nothing goes unasked unless a command restores it unchanged** (Kai, 2026-12-25). The first draft of the unattended
+  guard also deleted anonymous Docker volumes by age, a `dist/` that could be committed, and hand-patched
+  `node_modules`. Age proves nothing about content, so these need the user's pick.
 - **Data first gets a decision.** An unused Docker volume can be a project's only copy of its
   database. Volumes of containers removed in the same run become unused only afterwards and do
   not appear in that run's audit; they show up in the next one, as `data`.
@@ -180,6 +194,17 @@ there — that is how dev servers of parallel sessions are protected.
 | test suites against a local MongoDB | connection logging fills `mongo.log` (15 GB in nine months) | `mongo-log-guard` |
 | compose stacks, CI reproductions and test suites | pull images nothing removes: 9 images (6.3 GB) were back a day after a cleanup (2026-11-03) | `docker-image-guard` |
 | probe and test builds, throwaway stacks | stay behind as images, build cache and anonymous volumes | the cleanup rule in `managing-dev-servers` |
+
+Registry images that must stay although no container uses them (an offline rollback, for example) go into
+`~/.config/lt-dev/docker-image-keep`, one reference prefix per line; both image guards and the `docker-images` id
+honour it.
+
+## When a guard does nothing
+
+`disk-guards.sh status` shows each guard's last log line; read it before anything else. A Node upgrade that did not
+carry the global packages over left `pnpm-store-guard` without a pnpm for 13 days (2026-12-12 to 12-24), and it
+logged that as "nothing to do". It now also looks in the Homebrew and pnpm directories, logs a `WARNING` when it finds
+none, and prunes a store generation newer than the pnpm on `PATH` with a matching pnpm from the Corepack cache.
 
 ## Related Skills
 

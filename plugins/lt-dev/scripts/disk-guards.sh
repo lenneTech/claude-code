@@ -5,13 +5,16 @@
 #   mongo-log-guard   rotates a Homebrew MongoDB log above 1 GB (only installed when one exists)
 #   docker-image-guard  removes registry images no container uses, at most every 7 days; never a
 #                       local build (only installed where a docker CLI exists)
+#   disk-cleanup-guard  removes stale node_modules an install restores and unused Playwright
+#                       browsers, and the caches when space is low. It deletes without asking, so
+#                       `install` never turns it on; only `install disk-cleanup-guard` does
 #
-# The guard scripts are COPIED to ~/.local/share/lt-dev/guards, together with the two libraries
-# they source. A LaunchAgent must not point into the plugin cache: its path contains the plugin
-# version and disappears on the next plugin update, after which the agent would fail silently
+# The guard scripts are COPIED to ~/.local/share/lt-dev/guards, together with the audit, the
+# executor and the two libraries they source. A LaunchAgent must not point into the plugin
+# cache: its path contains the plugin version and disappears on the next plugin update, after which the agent would fail silently
 # every day. Re-run `install` after a plugin update to refresh the copies.
 #
-# Usage: disk-guards.sh install|status|uninstall [--dry-run]
+# Usage: disk-guards.sh install [disk-cleanup-guard]|status|uninstall [--dry-run]
 # Env:   LT_DISK_GUARD_HOUR (13) — hour of the daily run; a run missed during sleep fires on wake
 
 set -uo pipefail
@@ -19,10 +22,17 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="$HOME/.local/share/lt-dev/guards"
 AGENTS="$HOME/Library/LaunchAgents"
 HOUR="${LT_DISK_GUARD_HOUR:-13}"
-GUARDS="pnpm-store-guard mongo-log-guard docker-image-guard"
+GUARDS="pnpm-store-guard mongo-log-guard docker-image-guard disk-cleanup-guard"
 
 action="${1:-status}"
-dry_run=0; [ "${2:-}" = "--dry-run" ] && dry_run=1
+dry_run=0; opt_in=0
+for arg in "${@:2}"; do
+  case "$arg" in
+    --dry-run) dry_run=1 ;;
+    disk-cleanup-guard) opt_in=1 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
 
 if [ "$(uname)" != "Darwin" ]; then
   echo "disk guards use launchd and are macOS-only; on Linux run the guard scripts from a systemd user timer"
@@ -31,6 +41,8 @@ fi
 
 label() { echo "tech.lenne.lt-dev.$1"; }
 plist() { echo "$AGENTS/$(label "$1").plist"; }
+
+disabled() { launchctl print-disabled "gui/$(id -u)" 2>/dev/null | grep -q "\"$(label "$1")\" => \(disabled\|true\)"; }
 
 applies() {  # applies <guard> — whether the guard has anything to watch on this machine
   case "$1" in
@@ -64,8 +76,10 @@ status() {
   local g state last
   for g in $GUARDS; do
     if [ ! -f "$(plist "$g")" ]; then
-      state="not installed"; applies "$g" || state="not installed (nothing to watch on this machine)"
+      state="not installed"; [ "$g" = disk-cleanup-guard ] && state="off (opt-in: install disk-cleanup-guard)"
+      applies "$g" || state="not installed (nothing to watch on this machine)"
     elif launchctl print "gui/$(id -u)/$(label "$g")" >/dev/null 2>&1; then state="active"
+    elif disabled "$g"; then state="installed, switched off"
     else state="installed but not loaded"; fi
     last="$(tail -n 1 "$HOME/Library/Logs/lt-dev-$g.log" 2>/dev/null)"
     printf '%s\t%s\t%s\n' "$g" "$state" "${last:--}"
@@ -74,13 +88,20 @@ status() {
 
 case "$action" in
   install)
-    [ "$dry_run" = 1 ] && { echo "would copy guards to ${DEST/#$HOME/~} and load: $GUARDS"; exit 0; }
+    [ "$dry_run" = 1 ] && { echo "would copy guards to ${DEST/#$HOME/~} and load the guards$([ "$opt_in" = 1 ] && echo ", disk-cleanup-guard included")"; exit 0; }
     mkdir -p "$DEST/lib" "$AGENTS"
     cp "$SRC/lib/disk-common.sh" "$SRC/lib/ensure-node-path.sh" "$DEST/lib/"
+    cp "$SRC/disk-audit.sh" "$SRC/disk-clean.sh" "$DEST/"
     minute=0
     for g in $GUARDS; do
       if ! applies "$g"; then minute=$((minute + 5)); continue; fi
       cp "$SRC/guards/$g.sh" "$DEST/$g.sh"; chmod +x "$DEST/$g.sh"
+      # The cleanup guard deletes without asking: a plain install refreshes its copy and leaves it
+      # off, or switched off, where the user has not turned it on.
+      if [ "$g" = disk-cleanup-guard ]; then
+        if [ "$opt_in" = 1 ]; then launchctl enable "gui/$(id -u)/$(label "$g")"
+        elif [ ! -f "$(plist "$g")" ] || disabled "$g"; then continue; fi
+      fi
       write_plist "$g" "$minute"
       launchctl bootout "gui/$(id -u)/$(label "$g")" >/dev/null 2>&1 || true
       launchctl bootstrap "gui/$(id -u)" "$(plist "$g")" || echo "failed to load $(label "$g")" >&2
@@ -96,5 +117,5 @@ case "$action" in
     [ "$dry_run" = 1 ] || rm -rf "$DEST"
     status ;;
   status) status ;;
-  *) echo "usage: disk-guards.sh install|status|uninstall [--dry-run]" >&2; exit 2 ;;
+  *) echo "usage: disk-guards.sh install [disk-cleanup-guard]|status|uninstall [--dry-run]" >&2; exit 2 ;;
 esac

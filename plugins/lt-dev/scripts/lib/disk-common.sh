@@ -197,9 +197,19 @@ docker_unused_images() {
 }
 
 # docker_pulled_unused — "<image id> TAB <size bytes> TAB <refs>" for every unused image pulled from
-# a registry: what the image guard and the `docker-images` id remove. A local build never appears.
+# a registry: what the image guard and the `docker-images` id remove. A local build never appears,
+# nor does an image listed in ~/.config/lt-dev/docker-image-keep: one reference prefix per line
+# (`postgres:18`, `chrislusf/seaweedfs`), for images that must be there without a network.
 docker_pulled_unused() {
-  docker_unused_images | awk -F'\t' 'BEGIN { OFS = "\t" } $1 == "pulled" && $6 != "" { print $2, $3, $6 }'
+  local keep="$HOME/.config/lt-dev/docker-image-keep"
+  [ -f "$keep" ] || keep=/dev/null
+  docker_unused_images | awk -F'\t' -v keep="$keep" '
+    BEGIN { OFS = "\t"; while ((getline l < keep) > 0) { sub(/[ \t]*(#.*)?$/, "", l); if (l != "") k[++n] = l } }
+    $1 == "pulled" && $6 != "" {
+      m = split($6, r, " ")
+      for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) if (index(r[i], k[j]) == 1) next
+      print $2, $3, $6
+    }'
 }
 
 # ---------------------------------------------------------------- projects
@@ -223,6 +233,18 @@ git_index_of() {
   case "$g" in /*) ;; *) g="$root/$g" ;; esac
   echo "$g/index"
 }
+
+# in_linked_worktree <dir> — 0 when <dir> belongs to a `git worktree add` checkout (.git is a file
+# that points into .git/worktrees/; a submodule points into .git/modules/).
+in_linked_worktree() {
+  local root
+  root="$(git_root_of "$1")" && [ -f "$root/.git" ] && grep -q '/worktrees/' "$root/.git"
+}
+
+# stale_limit <dir> — days without a change after which a project counts as stale.
+STALE_DAYS=90
+WORKTREE_DAYS=14
+stale_limit() { if in_linked_worktree "$1"; then echo "$WORKTREE_DAYS"; else echo "$STALE_DAYS"; fi; }
 
 # project_last_touched <project-dir> — newest mtime of the signals that move when someone works
 # on the project: its package.json, its lockfile and the git index of its repository.
@@ -249,6 +271,70 @@ has_lockfile() {
   return 1
 }
 
+# git_tracks_files <dir> — 0 when git tracks a file inside <dir>, so it is no plain install or build
+# result: a committed dist/ would show up as deleted, and uncommitted edits in it would be lost.
+# A repository git cannot read (a worktree whose main checkout is gone) counts as tracking.
+git_tracks_files() {
+  local parent out
+  parent="$(dirname "$1")"
+  git_root_of "$parent" >/dev/null || return 1
+  out="$(git -C "$parent" ls-files -- "$(basename "$1")" 2>/dev/null)" || return 0
+  [ -n "$out" ]
+}
+
+# node_modules_reproducible <node_modules> — 0 when an install restores exactly this directory: a
+# lockfile exists and nobody edited a file (a debugging patch, say, that exists nowhere else).
+# The marker a package manager writes at the end of an install is not enough to tell: the next
+# install renews it and keeps the edit. What no install resets is the time inside one package. Its
+# files are created together and keep an older content time (mtime), so a file whose content is
+# younger than the first inode change (ctime) of its package was written afterwards. Later installs
+# only chmod bin files, which moves ctime alone. Also kept: files younger than the marker, files
+# pnpm did not link in, and, without a marker, any regular file (bun writes none; a pnpm workspace
+# package holds only links). Generated .bin scripts and tool caches in dot directories do not count.
+# A tree copied or restored with its timestamps is kept as well, because its ctimes only date the
+# copy. Its marker shows that until the next install, its directories for good: they are older than
+# the files in them (all of them after a copy, under 1 % in eight real installs).
+# Not detectable: an edit within a minute of the install, or one in a tree copied without timestamps.
+node_modules_reproducible() {
+  local nm="$1" marker="" f opt=-f fmt='%m|%c|%N'
+  has_lockfile "$(dirname "$nm")" || return 1
+  stat -c %Y / >/dev/null 2>&1 && { opt=-c; fmt='%Y|%Z|%n'; }
+  for f in .modules.yaml .package-lock.json .yarn-integrity; do [ -f "$nm/$f" ] && { marker="$f"; break; }; done
+  # Relative paths: a "[id]" in the project path would otherwise be read as a pattern. Any failure
+  # on the way (pipefail) means something was not looked at, so the directory stays.
+  (
+    set -o pipefail
+    cd "$nm" 2>/dev/null || exit 1
+    pnpm=0; [ -d .pnpm ] && pnpm=1
+    { [ -z "$marker" ] || stat "$opt" "f|$fmt" "./$marker"
+      find . \( -path './.*' ! -path './.pnpm' ! -path './.pnpm/*' \) -prune -o -name .bin -prune -o \
+        -type d -exec stat "$opt" "d|$fmt" {} + -o \
+        -type f ! -path './.pnpm/lock.yaml' -exec stat "$opt" "f|$fmt" {} +
+    } 2>/dev/null | awk -F'|' -v marker="$marker" -v pnpm="$pnpm" '
+      function keep() { bad = 1; exit }
+      NF < 4 || $1 !~ /^[df]$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ { keep() }
+      $1 == "d" { dir[substr($0, length($2) + length($3) + 5)] = $2; next }
+      marker == "" { keep() }
+      !seen { seen = 1; limit = $2; if ($3 > $2 + 60) keep(); next }
+      {
+        path = substr($0, length($2) + length($3) + 7)   # behind "f|<mtime>|<ctime>|./"
+        if ($2 > limit || (pnpm && path !~ /^\.pnpm\//)) keep()
+        pre = ""; rest = path
+        while ((i = index(rest, "node_modules/")) > 0) { pre = pre substr(rest, 1, i + 12); rest = substr(rest, i + 13) }
+        n = split(rest, a, "/"); pkg = pre a[1]; if (a[1] ~ /^@/ && n > 2) pkg = pkg "/" a[2]
+        if (!(pkg in born) || $3 < born[pkg]) born[pkg] = $3
+        if (!(pkg in last) || $2 > last[pkg]) last[pkg] = $2
+        d = "./" path; sub(/\/[^\/]*$/, "", d)
+        if (!(d in first) || $3 < first[d]) first[d] = $3
+      }
+      END {
+        if (!bad) for (p in born) if (last[p] > born[p] + 60) bad = 1
+        for (d in first) { dirs++; if (dir[d] + 60 < first[d]) older++ }
+        exit (bad || older * 2 > dirs)
+      }'
+  )
+}
+
 # git_safety <dir> — one word describing what deleting <dir> would lose:
 #   no-git        no repository at all
 #   safe          has a remote, nothing uncommitted (node_modules ignored), nothing unpushed
@@ -270,6 +356,38 @@ git_safety() {
 }
 
 # ---------------------------------------------------------------- pnpm
+
+# ensure_pnpm_on_path — finds a pnpm that is not installed next to the active Node. Global packages
+# belong to one Node version: after a Node upgrade that did not carry them over, pnpm was gone from
+# that directory and the store guard did nothing for 13 days (2026-12-12 to 12-24).
+ensure_pnpm_on_path() {
+  local d
+  command -v pnpm >/dev/null 2>&1 && return 0
+  while IFS= read -r d; do
+    if [ -n "$d" ] && [ -x "$d/pnpm" ]; then PATH="$PATH:$d"; export PATH; return 0; fi
+  done <<< "$(printf '%s\n' "${LT_PNPM_FALLBACK_DIRS:-${PNPM_HOME:-$HOME/Library/pnpm}:$HOME/.local/share/pnpm:/opt/homebrew/bin:/usr/local/bin}" | tr ':' '\n')"
+  return 1
+}
+
+# pnpm_script_for_generation <vN> — a pnpm from the Corepack cache whose store is that generation.
+# Projects pin their pnpm, so the store in daily use can be newer than the pnpm on PATH. Only
+# versions already on disk are asked, newest first and one per major; nothing is downloaded.
+pnpm_script_for_generation() {
+  local base="$HOME/.cache/node/corepack/v1/pnpm" v f p seen=" "
+  [ -d "$base" ] || return 1
+  # shellcheck disable=SC2010,SC2045  # the directory names are version numbers
+  for v in $(ls "$base" | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1nr -k2,2nr -k3,3nr); do
+    case "$seen" in *" ${v%%.*} "*) continue ;; esac
+    seen="$seen${v%%.*} "
+    for f in "$base/$v/bin/pnpm.cjs" "$base/$v/bin/pnpm.mjs"; do
+      [ -f "$f" ] || continue
+      p="$(cd "$HOME" && node "$f" store path 2>/dev/null)"
+      [ -n "$p" ] && [ "$(basename "$p")" = "$1" ] && { echo "$f"; return 0; }
+      break
+    done
+  done
+  return 1
+}
 
 # pnpm_active_generation — "v11" etc. for the pnpm on PATH, empty when pnpm is unavailable.
 # Run from $HOME so a project's packageManager pin cannot switch the version under us.

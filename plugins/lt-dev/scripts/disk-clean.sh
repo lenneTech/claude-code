@@ -10,28 +10,34 @@
 #   ok | dry-run | refused | failed
 # then "# freed_mb=<df delta> free_mb=<now>". The gain is measured with df, never du.
 #
-# Usage: disk-clean.sh [--dry-run] [--accept-data-loss] [--code-root DIR] <id>...
+# Usage: disk-clean.sh [--dry-run] [--accept-data-loss] [--unattended] [--code-root DIR] <id>...
 #   --dry-run            report what would happen, change nothing
 #   --accept-data-loss   allow deleting a project-dir whose git state is not "safe"
 #                        (uncommitted work, unpushed commits, no remote). Only after the user
 #                        confirmed that exact directory.
+#   --unattended         nobody confirmed these ids (disk-cleanup-guard): only kinds that can always be
+#                        restored are accepted, and a node_modules must prove it (lockfile, no file
+#                        edited after the install). Everything else is refused.
 #   --code-root DIR      root that node-modules / build-output ids must live under (default ~/code)
 
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/disk-common.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/lib/ensure-node-path.sh"
 ensure_node_on_path >/dev/null 2>&1 || true
+ensure_pnpm_on_path || true
 
 DRY=0
 ACCEPT_LOSS=0
+UNATTENDED=0
 CODE_ROOT="${LT_DISK_CODE_ROOT:-$HOME/code}"
 IDS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1; shift ;;
     --accept-data-loss) ACCEPT_LOSS=1; shift ;;
+    --unattended) UNATTENDED=1; shift ;;
     --code-root) CODE_ROOT="$(untilde "$2")"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) IDS+=("$1"); shift ;;
   esac
 done
@@ -85,6 +91,14 @@ clean_one() {
   local id="$1" kind="${1%%:*}" target="" p name rev refs active safety base pw log f n
   [ "$kind" != "$id" ] && target="${id#*:}"
   p="$(untilde "$target")"
+
+  # An allowlist, so a kind added later is refused until someone decides it belongs here.
+  if [ "$UNATTENDED" = 1 ]; then
+    case "$kind" in
+      node-modules|playwright-browser|npm-cache|yarn-cache|bun-cache|docker-build-cache|docker-images|xcode-derived-data) ;;
+      *) report refused "$id" "not restorable for certain; only after the user picked it"; return ;;
+    esac
+  fi
 
   case "$kind" in
     pnpm-store)
@@ -158,9 +172,19 @@ clean_one() {
       report "$([ "$DRY" = 1 ] && echo dry-run || echo ok)" "$id" "$n anonymous volumes" ;;
 
     node-modules)
+      # An unattended run deletes minutes after its audit: look at the processes of this moment, and
+      # at the age again, because someone may have resumed the project since.
+      [ "$UNATTENDED" = 1 ] && _DISK_PROC_SNAPSHOT=""
       [ "$(basename "$p")" = node_modules ] && under_home "$p" && [ -d "$p" ] || { report refused "$id" "not a node_modules directory below \$HOME"; return; }
       case "$p" in "$CODE_ROOT"/*) ;; *) report refused "$id" "outside the code root $(tilde "$CODE_ROOT")"; return ;; esac
       path_in_use "$(dirname "$p")" && { report refused "$id" "a running process uses this project"; return; }
+      git_tracks_files "$p" && { report refused "$id" "git tracks files in it (or cannot read the repository)"; return; }
+      if [ "$UNATTENDED" = 1 ] && [ $(( ($(date +%s) - $(project_last_touched "$(dirname "$p")")) / 86400 )) -lt "$(stale_limit "$(dirname "$p")")" ]; then
+        report refused "$id" "someone worked on the project recently"; return
+      fi
+      if [ "$UNATTENDED" = 1 ] && ! node_modules_reproducible "$p"; then
+        report refused "$id" "an install may not restore it: no lockfile, or files edited after the install"; return
+      fi
       act "$id" "remove $(tilde "$p")" rm -rf "$p" ;;
 
     node-modules-all)
@@ -168,6 +192,7 @@ clean_one() {
       path_in_use "$p" && { report refused "$id" "a running process uses this project"; return; }
       n=0
       while IFS= read -r f; do
+        git_tracks_files "$f" && continue
         if [ "$DRY" = 1 ] || rm -rf "$f"; then n=$((n + 1)); fi
       done < <(find "$p" -name node_modules -type d -prune 2>/dev/null)
       report "$([ "$DRY" = 1 ] && echo dry-run || echo ok)" "$id" "$n node_modules directories" ;;
@@ -177,6 +202,7 @@ clean_one() {
       case "$name" in .nuxt|.output|dist|coverage|.turbo|.next) ;; *) report refused "$id" "not a build output directory"; return ;; esac
       under_home "$p" && [ -d "$p" ] && [ -f "$(dirname "$p")/package.json" ] || { report refused "$id" "not inside a project below \$HOME"; return; }
       path_in_use "$(dirname "$p")" && { report refused "$id" "a running process uses this project"; return; }
+      git_tracks_files "$p" && { report refused "$id" "git tracks files in it (or cannot read the repository)"; return; }
       act "$id" "remove $(tilde "$p")" rm -rf "$p" ;;
 
     project-dir)

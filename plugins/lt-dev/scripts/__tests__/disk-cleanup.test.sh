@@ -49,7 +49,7 @@ export LT_SPOTLIGHT_TIMEOUT=1
 stub xcrun 'exit 0'
 stub npm "echo \"npm \$*\" >> '$TMP/calls.txt'"
 stub mongosh "echo \"mongosh \$*\" >> '$TMP/calls.txt'"
-stub launchctl "echo \"launchctl \$*\" >> '$TMP/calls.txt'; case \"\$1\" in print) [ -f '$TMP/loaded' ] ;; esac"
+stub launchctl "echo \"launchctl \$*\" >> '$TMP/calls.txt'; case \"\$1\" in print) [ -f '$TMP/loaded' ] ;; print-disabled) cat '$TMP/disabled.txt' 2>/dev/null ;; esac"
 stub pnpm "case \"\$*\" in
   'store path') echo \"\$HOME/Library/pnpm/store/v11\" ;;
   'store prune') echo 'Removed 3 files (1 MB)'; echo pruned >> '$TMP/calls.txt' ;;
@@ -315,6 +315,77 @@ out="$(PATH=/usr/bin:/bin:/usr/sbin:/sbin bash -c '. "$1/lib/disk-common.sh"
 assert_line "$out" '^path:MISS$' "path_in_use does not match its own matcher process"
 assert_line "$out" '^mention:MISS$' "proc_mentions does not match its own matcher process"
 
+# ---------------------------------------------------------------- linked worktrees, volume age
+echo "linked worktrees and volume age"
+W="$HOME/code/wtmain"; mkproject "$W" old; git init -q "$W"; echo node_modules > "$W/.gitignore"; gitc "$W" add -A; gitc "$W" commit -m init
+gitc "$W" worktree add "$W/.claude/worktrees/agent-1" -b agent-1
+WT="$W/.claude/worktrees/agent-1"; mkdir -p "$WT/node_modules/pkg"; echo x > "$WT/node_modules/pkg/i.js"
+D20="$(date -v-20d +%Y%m%d%H%M 2>/dev/null || date -d '20 days ago' +%Y%m%d%H%M)"
+touch -t "$D20" "$WT/package.json" "$WT/pnpm-lock.yaml" "$W/.git/worktrees/agent-1/index" "$W/.git/index"
+out="$("${AUDIT[@]}")"
+assert_line    "$out" $'^node-modules:~/code/wtmain/.claude/worktrees/agent-1/node_modules\tregenerable' "a linked worktree is stale after 14 days"
+assert_no_line "$out" $'^node-modules:~/code/wtmain/node_modules\t' "its main checkout still has 90 days"
+rm -rf "$W"
+
+# ---------------------------------------------------------------- tracked files, unattended runs
+echo "tracked files and --unattended"
+T="$HOME/code/tracked"; mkproject "$T" old; mkdir -p "$T/dist" "$T/.nuxt"; echo built > "$T/dist/a.js"; echo x > "$T/.nuxt/x"
+git init -q "$T"; printf 'node_modules\n.nuxt\n' > "$T/.gitignore"; gitc "$T" add -A; gitc "$T" commit -m init; touch -t $OLD "$T/.git/index"
+out="$("${AUDIT[@]}")"
+assert_no_line "$out" $'^build-output:~/code/tracked/dist\t' "a committed dist is no finding"
+assert_line    "$out" $'^build-output:~/code/tracked/.nuxt\tregenerable' "an ignored build output still is"
+assert_line "$("${CLEAN[@]}" 'build-output:~/code/tracked/dist')" $'^refused\t.*git tracks files' "a committed dist is refused even when picked"
+assert_exists "$T/dist/a.js" "the committed dist survives"
+mv "$T/.git" "$T/.git-away"; echo "gitdir: $TMP/gone" > "$T/.git"
+assert_line "$("${CLEAN[@]}" 'build-output:~/code/tracked/dist')" $'^refused\t' "an unreadable repository is refused"
+rm "$T/.git"; mv "$T/.git-away" "$T/.git"
+V="$HOME/code/vendored"; mkproject "$V" old; git init -q "$V"; gitc "$V" add -A; gitc "$V" commit -m init; touch -t $OLD "$V/.git/index"
+echo uncommitted > "$V/node_modules/pkg/index.js"
+assert_no_line "$("${AUDIT[@]}")" $'^node-modules:~/code/vendored/' "a committed node_modules is no finding"
+assert_line "$("${CLEAN[@]}" 'node-modules:~/code/vendored/node_modules')" $'^refused\t.*git tracks files' "a committed node_modules is refused"
+"${CLEAN[@]}" 'node-modules-all:~/code/vendored' >/dev/null
+assert_exists "$V/node_modules/pkg/index.js" "node-modules-all skips a committed node_modules"
+rm -rf "$V"
+
+for id in "docker-volumes-anonymous" "docker-volume:$anon" "docker-container:old_db" "docker-image-local:sha256:ccc" \
+  "build-output:~/code/tracked/.nuxt" "xcode-simulators-unavailable" "xcode-device-support" "project-dir:~/tests/clean" \
+  "node-modules-all:~/tests/clean" "junk-file:~/Downloads/win.iso" "mongo-log" "some-later-kind"; do
+  assert_line "$("${CLEAN[@]}" --unattended --dry-run "$id")" $'^refused\t.*only after the user picked it' "unattended: ${id%%:*} is refused"
+done
+NM="$T/node_modules"; U=("${CLEAN[@]}" --unattended 'node-modules:~/code/tracked/node_modules')
+at() { date -v"$1" +%Y%m%d%H%M.%S 2>/dev/null || date -d "$2" +%Y%m%d%H%M.%S; }
+IN5="$(at +5M '5 minutes')"; IN9="$(at +9M '9 minutes')"; AGO5="$(at -5M '5 minutes ago')"
+assert_line "$("${U[@]}")" 'may not restore it' "unattended: node_modules without an install marker stays"
+touch -t $OLD "$NM/pkg/index.js"; echo '{}' > "$NM/pkg/package.json"; echo x > "$NM/.package-lock.json"; touch -t "$AGO5" "$NM/.package-lock.json"
+assert_line "$("${U[@]}")" 'may not restore it' "unattended: a copied or restored tree stays"
+echo x > "$NM/.package-lock.json"; touch -t "$IN5" "$NM/pkg/index.js"
+assert_line "$("${U[@]}")" 'files edited after the install' "unattended: a hand-edited package stays"
+# Real installs renew the marker and leave the edit: it must still count (review of 8.51.0).
+touch -t "$IN9" "$NM/.package-lock.json"
+assert_line "$("${U[@]}")" 'files edited after the install' "unattended: a later install does not hide the edit"
+touch -t $OLD "$NM/pkg/index.js"; touch -t "$IN5" "$NM/pkg/package.json"
+assert_line "$("${U[@]}")" 'files edited after the install' "unattended: an edited package.json counts too"
+touch -t $OLD "$NM/pkg/package.json" "$NM/pkg"
+assert_line "$("${U[@]}")" 'files edited after the install' "unattended: a tree copied with its timestamps stays after the next install"
+touch "$NM/pkg"
+assert_exists "$NM/pkg/index.js" "the hand edits survive"
+rm "$NM/.package-lock.json"; mkdir -p "$NM/.cache" "$NM/.pnpm/a@1/node_modules/@s/a" "$NM/.bin"
+echo x > "$NM/.modules.yaml"; touch -t "$IN9" "$NM/.modules.yaml"; touch -t $OLD "$NM/pkg/"*
+assert_line "$("${U[@]}")" 'may not restore it' "unattended: a folder pnpm did not link in stays"
+rm -r "$NM/pkg"; A="$NM/.pnpm/a@1/node_modules/@s/a"; echo '{}' > "$A/package.json"; echo patched > "$A/index.js"; touch -t "$IN5" "$A/index.js"
+assert_line "$("${U[@]}")" 'files edited after the install' "unattended: a hand edit in the virtual store counts"
+touch -t $OLD "$A/index.js"
+touch "$T/package.json"
+assert_line "$("${U[@]}")" 'worked on the project recently' "unattended: a project resumed since the audit stays"
+touch -t $OLD "$T/package.json"
+for f in "$NM/.cache/c" "$NM/.bin/tool" "$NM/.pnpm/lock.yaml"; do echo x > "$f"; touch -t "$IN5" "$f"; done
+mv "$T/pnpm-lock.yaml" "$TMP/lock"
+assert_line "$("${U[@]}")" 'may not restore it' "unattended: an untouched install without a lockfile stays"
+mv "$TMP/lock" "$T/pnpm-lock.yaml"
+assert_line "$("${U[@]}")" $'^ok\t' "unattended: an untouched install goes, caches and .bin do not count"
+assert_missing "$NM" "the untouched install is removed"
+rm -rf "$T"; : > "$TMP/calls.txt"
+
 # ---------------------------------------------------------------- docker image guard
 # Run from a copy laid out like the installed one, so it is tested on Linux CI too. The rule it
 # encodes: remove only images pulled from a registry that no container uses, never a local build.
@@ -348,6 +419,10 @@ echo '[["driver-type","io.containerd.snapshotter.v1"]]' > "$D/driver.txt"
 out="$(. "$SCRIPTS/lib/disk-common.sh"; docker_pulled_unused | cut -f1 | tr '\n' ' ')"
 [ "$out" = "sha256:pulled sha256:raced sha256:untagged " ] && ok "containerd store: only pulled, unused images are candidates" || fail "containerd store candidates" "got: $out"
 echo 'sha256:raced' > "$D/refuse.txt"
+mkdir -p "$HOME/.config/lt-dev"; printf '# offline rollback\nredis:7  # keep\n' > "$HOME/.config/lt-dev/docker-image-keep"
+out="$("${GUARD[@]}" --dry-run)"
+assert_no_line "$out" 'would remove redis:7' "an image on the keep list stays"
+rm "$HOME/.config/lt-dev/docker-image-keep"
 out="$("${GUARD[@]}" --dry-run)"
 assert_line    "$out" 'would remove redis:7 redis:latest \(100 MB\)' "dry-run names every tag of a pulled image"
 assert_no_line "$out" 'demo-api|demo-node|loaded|postgres|probe' "dry-run never lists a build, an unknown origin or a used image"
@@ -436,6 +511,61 @@ if [ "$(uname)" = Darwin ]; then
   assert_exists "$S/v12" "newer generation survives"
   out="$(LT_PNPM_STORE_GUARD_THRESHOLD_MB=1 bash "$G/pnpm-store-guard.sh")"
   assert_line "$out" 'last prune 0 d ago' "minimum interval between prunes"
+
+  # A Node upgrade that drops the global pnpm must not silence the guard (2026-12-12 to 12-24).
+  mv "$STUB/pnpm" "$STUB/pnpm.off"
+  out="$(LT_PNPM_FALLBACK_DIRS="$TMP/none" bash "$G/pnpm-store-guard.sh")"
+  assert_line "$out" 'WARNING: pnpm not found' "guard warns when pnpm is missing"
+  mkdir -p "$TMP/brew"; cp "$STUB/pnpm.off" "$TMP/brew/pnpm"
+  out="$(LT_PNPM_FALLBACK_DIRS="$TMP/brew" bash "$G/pnpm-store-guard.sh")"
+  assert_no_line "$out" 'pnpm not found' "guard finds a pnpm outside the Node installation"
+  mv "$STUB/pnpm.off" "$STUB/pnpm"
+
+  # A generation newer than the pnpm on PATH is pruned by a matching pnpm from the Corepack cache.
+  CP="$HOME/.cache/node/corepack/v1/pnpm/13.0.0/bin"; mkdir -p "$CP"; echo x > "$CP/pnpm.cjs"
+  cp "$STUB/node" "$TMP/node.off"
+  stub node "case \"\$*\" in *'13.0.0/bin/pnpm.cjs store path') echo \"\$HOME/Library/pnpm/store/v12\" ;; *'13.0.0/bin/pnpm.cjs store prune') echo 'Removed 5 files'; echo pruned-v12 >> '$TMP/calls.txt' ;; esac"
+  out="$(LT_PNPM_STORE_GUARD_THRESHOLD_MB=1 bash "$G/pnpm-store-guard.sh" --force 2>&1)"
+  grep -q pruned-v12 "$TMP/calls.txt" && ok "guard prunes a newer generation with its own pnpm" || fail "guard prunes a newer generation with its own pnpm" "$out"
+  cp "$TMP/node.off" "$STUB/node"; rm -rf "$HOME/.cache/node"
+
+  # The cleanup guard deletes without asking, so only an install that names it turns it on.
+  PC="$HOME/Library/LaunchAgents/tech.lenne.lt-dev.disk-cleanup-guard.plist"
+  assert_missing "$PC" "a plain install leaves the cleanup guard off"
+  grep -q 'disk-cleanup-guard' <<< "$(grep -E 'launchctl (enable|bootstrap)' "$TMP/calls.txt")" && fail "a plain install never loads the cleanup guard" || ok "a plain install never loads the cleanup guard"
+  assert_line "$(bash "$SCRIPTS/disk-guards.sh" status)" $'^disk-cleanup-guard\toff' "status names it as off"
+  bash "$SCRIPTS/disk-guards.sh" install disk-cleanup-guard >/dev/null
+  assert_exists "$PC" "an install that names it turns it on"
+  grep -q 'launchctl enable .*disk-cleanup-guard' "$TMP/calls.txt" && ok "and lifts an earlier switch-off" || fail "and lifts an earlier switch-off"
+  printf '\t\t"tech.lenne.lt-dev.disk-cleanup-guard" => disabled\n' > "$TMP/disabled.txt"; : > "$TMP/calls.txt"; echo stale > "$G/disk-cleanup-guard.sh"
+  assert_line "$(bash "$SCRIPTS/disk-guards.sh" install)" $'^disk-cleanup-guard\tinstalled, switched off' "a switched-off guard stays off on a plain install"
+  grep -qE 'launchctl (enable|bootstrap) .*disk-cleanup-guard' "$TMP/calls.txt" && fail "nothing loads it" || ok "nothing loads it"
+  cmp -s "$SCRIPTS/guards/disk-cleanup-guard.sh" "$G/disk-cleanup-guard.sh" && ok "its copy is refreshed all the same" || fail "its copy is refreshed all the same"
+  rm "$TMP/disabled.txt"
+
+  # Plenty of space -> only what an install restores; little space -> caches too.
+  assert_exists "$G/disk-audit.sh" "audit copied next to the guards"
+  mkproject "$HOME/code/stale-auto" old; touch -t $OLD "$HOME/code/stale-auto/node_modules/pkg/index.js"; echo x > "$HOME/code/stale-auto/node_modules/.modules.yaml"
+  mkdir -p "$HOME/code/stale-auto/dist"; echo x > "$HOME/code/stale-auto/dist/x"
+  mkproject "$HOME/code/stale-edited" old; echo x > "$HOME/code/stale-edited/node_modules/.modules.yaml"; touch -t $OLD "$HOME/code/stale-edited/node_modules/.modules.yaml"
+  mkproject "$HOME/code/stale-nolock" old nolock; touch -t $OLD "$HOME/code/stale-nolock/node_modules/pkg/index.js"; echo x > "$HOME/code/stale-nolock/node_modules/.modules.yaml"
+  mkdir -p "$HOME/.npm" "$HOME/Downloads"; echo x > "$HOME/Downloads/keep.dmg"; : > "$TMP/calls.txt"
+  out="$(LT_DISK_GUARD_MIN_MB=0 LT_DISK_GUARD_LOW_GB=0 bash "$G/disk-cleanup-guard.sh" --dry-run)"; debug cleanup "$out"
+  assert_exists "$HOME/code/stale-auto/node_modules" "dry-run changes nothing"
+  out="$(LT_DISK_GUARD_MIN_MB=0 LT_DISK_GUARD_LOW_GB=0 bash "$G/disk-cleanup-guard.sh")"; debug cleanup "$out"
+  assert_missing "$HOME/code/stale-auto/node_modules" "cleanup guard removes stale node_modules"
+  assert_exists "$HOME/code/stale-nolock/node_modules" "cleanup guard keeps node_modules without a lockfile"
+  assert_exists "$HOME/code/stale-edited/node_modules" "cleanup guard keeps hand-edited node_modules"
+  assert_exists "$HOME/code/stale-auto/dist/x" "cleanup guard keeps build output"
+  assert_exists "$HOME/Downloads/keep.dmg" "cleanup guard never touches downloads"
+  grep -q 'npm cache clean' "$TMP/calls.txt" && fail "caches stay while space is plentiful" || ok "caches stay while space is plentiful"
+  grep -qE 'docker rm |volume rm|simctl' "$TMP/calls.txt" && fail "containers and all volumes stay" || ok "containers and all volumes stay"
+  out="$(LT_DISK_GUARD_MIN_MB=0 LT_DISK_GUARD_LOW_GB=999999 bash "$G/disk-cleanup-guard.sh")"; debug cleanup "$out"
+  grep -q 'npm cache clean' "$TMP/calls.txt" && ok "caches go when space is low" || fail "caches go when space is low" "$out"
+  grep -qE 'docker rm |volume rm' "$TMP/calls.txt" && fail "volumes stay when space is low" || ok "volumes stay when space is low"
+  : > "$TMP/calls.txt"
+  out="$(LT_DISK_GUARD_MIN_MB=0 LT_DISK_GUARD_LOW_GB=999999 bash "$G/disk-cleanup-guard.sh")"
+  grep -q 'npm cache clean' "$TMP/calls.txt" && fail "caches are cleared at most every 3 days" || ok "caches are cleared at most every 3 days"
 
   out="$(bash "$SCRIPTS/disk-guards.sh" uninstall)"
   assert_missing "$P" "uninstall removes the agent"; assert_missing "$G" "uninstall removes the copies"
