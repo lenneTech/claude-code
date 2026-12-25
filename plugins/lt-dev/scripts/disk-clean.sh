@@ -88,7 +88,7 @@ under_home() {
 }
 
 clean_one() {
-  local id="$1" kind="${1%%:*}" target="" p name rev refs active safety base pw log f n
+  local id="$1" kind="${1%%:*}" target="" p name rev refs active safety base pw log f n u rows proof iid
   [ "$kind" != "$id" ] && target="${id#*:}"
   p="$(untilde "$target")"
 
@@ -131,23 +131,31 @@ clean_one() {
       if [ "$DRY" = 1 ]; then report dry-run "$id" "would docker builder prune -a"; return; fi
       prune_build_cache "$id" ;;
     docker-images)
-      # Only images pulled from a registry: `docker image prune -a` would take local builds along,
-      # which may be the only copy of a build. Those are docker-image-local ids, one decision each.
+      # Only images from a public registry that still serves the exact digest: `docker image prune -a`
+      # would take local builds and private images along, which may be the only copy. Those are
+      # docker-image-local ids, one decision each.
       [ -z "$(docker_busy)" ] || { report refused "$id" "Docker is pulling, building or creating right now"; return; }
-      n=0; f=0
-      while IFS=$'\t' read -r iid _ refs; do
+      rows="$(docker_pulled_unused | docker_prove_restorable)"
+      # The registry lookups take minutes; a pull may have started meanwhile.
+      [ -z "$(docker_busy)" ] || { report refused "$id" "Docker is pulling, building or creating right now"; return; }
+      n=0; f=0; u=0
+      while IFS=$'\t' read -r proof iid _ refs; do
         [ -n "$iid" ] || continue
+        [ "$proof" = yes ] || { u=$((u + 1)); continue; }
         if [ "$DRY" = 1 ]; then n=$((n + 1)); continue; fi
         # shellcheck disable=SC2086  # refs is a space-separated list of image references
+        refs_still_name "$iid" $refs || { f=$((f + 1)); continue; }
+        # shellcheck disable=SC2086
         docker image rm $refs >/dev/null 2>&1   # never forced: an image a container just took stays
         if docker image inspect "$iid" >/dev/null 2>&1; then f=$((f + 1)); else n=$((n + 1)); fi
-      done < <(docker_pulled_unused)
-      refs=""; [ "$f" -gt 0 ] && refs=", $f kept because a container uses them now"
-      report "$([ "$DRY" = 1 ] && echo dry-run || echo ok)" "$id" "$n pulled images without a container$refs; local builds stay" ;;
+      done <<< "$rows"
+      refs=""; [ "$f" -gt 0 ] && refs=", $f kept because a container or another image took them over"
+      [ "$u" -gt 0 ] && refs="$refs, $u kept because the registry did not confirm them"
+      report "$([ "$DRY" = 1 ] && echo dry-run || echo ok)" "$id" "$n pulled images without a container$refs; local builds and private images stay" ;;
 
     docker-image-local)
-      refs="$(docker_unused_images | awk -F'\t' -v i="$target" '$1 == "local" && $2 == i { print $6; f = 1 } END { exit !f }')" \
-        || { report refused "$id" "not an unused local image (a container uses it, it was pulled, or it is gone)"; return; }
+      refs="$(docker_unused_images | awk -F'\t' -v i="$target" '$1 != "pulled" && $2 == i { print $6; f = 1 } END { exit !f }')" \
+        || { report refused "$id" "not an unused local or private image (a container uses it, it came from a public registry, or it is gone)"; return; }
       if [ "$DRY" = 1 ]; then report dry-run "$id" "would docker image rm ${refs:-$target}"; return; fi
       # shellcheck disable=SC2086
       docker image rm ${refs:-$target} >/dev/null 2>&1

@@ -12,7 +12,8 @@
 # The guard scripts are COPIED to ~/.local/share/lt-dev/guards, together with the audit, the
 # executor and the two libraries they source. A LaunchAgent must not point into the plugin
 # cache: its path contains the plugin version and disappears on the next plugin update, after which the agent would fail silently
-# every day. Re-run `install` after a plugin update to refresh the copies.
+# every day. Re-run `install` after a plugin update to refresh the copies. While a guard runs, `install`
+# changes nothing: reloading the agent kills the run (it did to the first cleanup run, 2026-12-25).
 #
 # Usage: disk-guards.sh install [disk-cleanup-guard]|status|uninstall [--dry-run]
 # Env:   LT_DISK_GUARD_HOUR (13) — hour of the daily run; a run missed during sleep fires on wake
@@ -43,6 +44,14 @@ label() { echo "tech.lenne.lt-dev.$1"; }
 plist() { echo "$AGENTS/$(label "$1").plist"; }
 
 disabled() { launchctl print-disabled "gui/$(id -u)" 2>/dev/null | grep -q "\"$(label "$1")\" => \(disabled\|true\)"; }
+
+running() {
+  case "$(launchctl print "gui/$(id -u)/$(label "$1")" 2>/dev/null)" in *'state = running'*) return 0 ;; esac
+  return 1
+}
+
+# Bash reads a script while it runs, so a copy is replaced by rename: a running guard keeps the old file.
+replace() { cp "$1" "$2.new.$$" && chmod "${3:-644}" "$2.new.$$" && mv -f "$2.new.$$" "$2"; }
 
 applies() {  # applies <guard> — whether the guard has anything to watch on this machine
   case "$1" in
@@ -90,12 +99,15 @@ case "$action" in
   install)
     [ "$dry_run" = 1 ] && { echo "would copy guards to ${DEST/#$HOME/~} and load the guards$([ "$opt_in" = 1 ] && echo ", disk-cleanup-guard included")"; exit 0; }
     mkdir -p "$DEST/lib" "$AGENTS"
-    cp "$SRC/lib/disk-common.sh" "$SRC/lib/ensure-node-path.sh" "$DEST/lib/"
-    cp "$SRC/disk-audit.sh" "$SRC/disk-clean.sh" "$DEST/"
+    for g in $GUARDS; do
+      # A guard starts audit and executor by path, so new files would mix versions within its run.
+      running "$g" && { echo "$g is running; nothing changed. Run install again when it is done." >&2; exit 1; }
+    done
+    for f in lib/disk-common.sh lib/ensure-node-path.sh disk-audit.sh disk-clean.sh; do replace "$SRC/$f" "$DEST/$f"; done
     minute=0
     for g in $GUARDS; do
       if ! applies "$g"; then minute=$((minute + 5)); continue; fi
-      cp "$SRC/guards/$g.sh" "$DEST/$g.sh"; chmod +x "$DEST/$g.sh"
+      replace "$SRC/guards/$g.sh" "$DEST/$g.sh" 755
       # The cleanup guard deletes without asking: a plain install refreshes its copy and leaves it
       # off, or switched off, where the user has not turned it on.
       if [ "$g" = disk-cleanup-guard ]; then

@@ -150,10 +150,25 @@ docker_busy() {
     }'
 }
 
+# docker_public_ref <ref> — true when the reference names a public registry. A company registry (GitLab,
+# Harbor) expires tags and digests by its own retention rules and needs a login, so the local copy of
+# such an image can be the last one. The first path part is a registry host when it holds a dot or a
+# colon or is "localhost"; anything else is Docker Hub.
+docker_public_ref() {
+  local host="${1%%/*}"
+  case "$1" in */*) ;; *) return 0 ;; esac
+  case "$host" in
+    docker.io|index.docker.io|registry-1.docker.io|ghcr.io|quay.io|gcr.io|mcr.microsoft.com|public.ecr.aws|registry.k8s.io|docker.n8n.io) return 0 ;;
+    localhost|*.*|*:*) return 1 ;;
+  esac
+  return 0
+}
+
 # docker_unused_images — every image no container references, running or stopped, one line each:
 #   <origin> TAB <image id> TAB <size bytes> TAB <tag count> TAB <created YYYY-MM-DD> TAB <refs>
-# <origin> is "pulled" for an image that came from a registry, "local" for everything else: a
-# build, a `docker load`, an origin Docker did not record. <refs> are the tags (or, untagged, the
+# <origin> is "pulled" for an image from a public registry, "private" for one from any other registry
+# (docker_public_ref), "local" for everything else: a build, a `docker load`, an origin Docker did not
+# record. <refs> are the tags (or, untagged, the
 # repo@digest names) to remove the image by, space-separated.
 #
 # "From a registry" is NOT "RepoDigests set". Under the containerd image store (Docker Desktop's
@@ -166,7 +181,7 @@ docker_busy() {
 # The never-empty fields come first: `read` with IFS=tab folds consecutive tabs, so an empty tag
 # list may only be followed by the digest list it stands in for.
 docker_unused_images() {
-  local containerd=0 cids used imgs rows fmt id ident ndig size ntags created tags digests refs origin
+  local containerd=0 cids used imgs rows fmt id ident ndig size ntags created tags digests refs ref origin
   docker info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'io.containerd.snapshotter' && containerd=1
   cids="$(docker ps -aq 2>/dev/null)"
   # shellcheck disable=SC2086  # container and image ids are plain hex words
@@ -192,13 +207,16 @@ docker_unused_images() {
       *) [ "$containerd" = 0 ] && [ "${ndig:-0}" -gt 0 ] 2>/dev/null && origin=pulled ;;
     esac
     refs="$tags"; [ -n "$refs" ] || refs="$digests"
+    if [ "$origin" = pulled ]; then
+      for ref in $tags $digests; do docker_public_ref "$ref" || { origin=private; break; }; done
+    fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$origin" "$id" "${size:-0}" "${ntags:-0}" "${created:0:10}" "$refs"
   done <<< "$rows"
 }
 
 # docker_pulled_unused — "<image id> TAB <size bytes> TAB <refs>" for every unused image pulled from
-# a registry: what the image guard and the `docker-images` id remove. A local build never appears,
-# nor does an image listed in ~/.config/lt-dev/docker-image-keep: one reference prefix per line
+# a public registry: the candidates of the image guard and the `docker-images` id, which remove only
+# those docker_prove_restorable confirms. A local build or a private image never appears, nor does an image listed in ~/.config/lt-dev/docker-image-keep: one reference prefix per line
 # (`postgres:18`, `chrislusf/seaweedfs`), for images that must be there without a network.
 docker_pulled_unused() {
   local keep="$HOME/.config/lt-dev/docker-image-keep"
@@ -210,6 +228,64 @@ docker_pulled_unused() {
       for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) if (index(r[i], k[j]) == 1) next
       print $2, $3, $6
     }'
+}
+
+# run_killed <seconds> <command...> — like run_limited, for a command that ignores SIGALRM, as the Docker
+# CLI does: a parent process kills it. One lookup on a registry that keeps the connection open without
+# answering would otherwise block the guard, and with it every later run, for good.
+run_killed() {
+  perl -e '$t = shift; $p = fork; defined $p or exit 127; if (!$p) { exec @ARGV; exit 127 }
+    $SIG{ALRM} = sub { kill "KILL", $p; waitpid $p, 0; exit 142 }; alarm $t; waitpid $p, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+}
+
+# refs_still_name <image id> <ref>... — true when every reference still points to that image. Asked right
+# before a removal by name: a build that finished during the registry lookups may have taken the tag over.
+refs_still_name() {
+  local id="$1" ref; shift
+  for ref in "$@"; do
+    [ "$(docker image inspect -f '{{.Id}}' "$ref" 2>/dev/null)" = "$id" ] || return 1
+  done
+}
+
+# registry_serves <repo@digest> — true when the registry serves this exact digest right now. Docker Hub is
+# asked anonymously with HEAD, which does not count as a pull: `docker manifest inspect` does, and two
+# runs over 45 images used up the hourly limit of 100, so every later pull failed (2026-12-25).
+registry_serves() {
+  local repo="${1%@*}" digest="${1##*@}" first token
+  case "$1" in *@sha256:*) ;; *) return 1 ;; esac
+  first="${repo%%/*}"
+  case "$repo" in
+    docker.io/*|index.docker.io/*|registry-1.docker.io/*) repo="${repo#*/}" ;;
+    */*) case "$first" in *.*|*:*|localhost) run_killed "${LT_DISK_REGISTRY_SECONDS:-40}" docker manifest inspect "$1" >/dev/null 2>&1; return ;; esac ;;
+  esac
+  case "$repo" in */*) ;; *) repo="library/$repo" ;; esac
+  token="$(curl -fsS -m 20 "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull" 2>/dev/null |
+    sed -nE 's/.*"token" ?: ?"([^"]+)".*/\1/p')"
+  [ -n "$token" ] || return 1
+  curl -fsS -m 20 -I -o /dev/null -H "Authorization: Bearer $token" \
+    -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+    "https://registry-1.docker.io/v2/$repo/manifests/$digest" 2>/dev/null
+}
+
+# docker_prove_restorable — reads docker_pulled_unused lines, prints each with "yes" or "no" in front:
+# "yes" when the registry still serves the exact digest right now. A tag proves nothing, because it can
+# point to another build by now; without a network every answer is "no", so nothing is deleted. Eight at
+# a time, because one lookup can take 20 s.
+docker_prove_restorable() {
+  local id size refs i=0
+  while IFS=$'\t' read -r id size refs; do
+    [ -n "$id" ] || continue
+    (
+      proof=no
+      for digest in $(docker image inspect -f '{{join .RepoDigests " "}}' "$id" 2>/dev/null); do
+        registry_serves "$digest" && { proof=yes; break; }
+      done
+      printf '%s\t%s\t%s\t%s\n' "$proof" "$id" "$size" "$refs"
+    ) &
+    i=$((i + 1)); [ $((i % 8)) -eq 0 ] && wait
+  done
+  wait
 }
 
 # ---------------------------------------------------------------- projects

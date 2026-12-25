@@ -128,11 +128,12 @@ audit_docker() {
     [ -n "$iid" ] || continue
     mb=$(( ${isize:-0} / 1048576 ))
     if [ "$origin" = pulled ]; then img_n=$((img_n + 1)); img_mb=$((img_mb + mb)); continue; fi
-    if [ "${ntags:-0}" -eq 0 ]; then note="local image from $created, untagged: superseded by a later build under the same name"
+    if [ "$origin" = private ]; then note="image from a private registry ($refs); no container uses it, and the registry may have expired it"
+    elif [ "${ntags:-0}" -eq 0 ]; then note="local image from $created, untagged: superseded by a later build under the same name"
     else note="local image from $created, tagged $refs; no container uses it, and it may be the only copy of that build"; fi
     emit "docker-image-local:$iid" data "$mb" "$note"
   done < <(docker_unused_images)
-  [ "$img_n" -gt 0 ] && emit "docker-images" regenerable "$img_mb" "$img_n images pulled from a registry that no container uses (shared layers make the real gain smaller); pulled again on demand"
+  [ "$img_n" -gt 0 ] && emit "docker-images" regenerable "$img_mb" "$img_n images pulled from a public registry that no container uses (shared layers make the real gain smaller); removed only when the registry still serves the exact version"
 
   docker ps -a --filter status=exited --filter status=created --filter status=dead --format '{{.ID}}\t{{.Names}}' 2>/dev/null |
     while IFS=$'\t' read -r cid cname; do

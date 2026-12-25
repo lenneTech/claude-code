@@ -49,11 +49,23 @@ export LT_SPOTLIGHT_TIMEOUT=1
 stub xcrun 'exit 0'
 stub npm "echo \"npm \$*\" >> '$TMP/calls.txt'"
 stub mongosh "echo \"mongosh \$*\" >> '$TMP/calls.txt'"
-stub launchctl "echo \"launchctl \$*\" >> '$TMP/calls.txt'; case \"\$1\" in print) [ -f '$TMP/loaded' ] ;; print-disabled) cat '$TMP/disabled.txt' 2>/dev/null ;; esac"
+stub launchctl "echo \"launchctl \$*\" >> '$TMP/calls.txt'; case \"\$1\" in print) [ ! -f '$TMP/running' ] || echo 'state = running'; [ -f '$TMP/loaded' ] ;; print-disabled) cat '$TMP/disabled.txt' 2>/dev/null ;; esac"
 stub pnpm "case \"\$*\" in
   'store path') echo \"\$HOME/Library/pnpm/store/v11\" ;;
   'store prune') echo 'Removed 3 files (1 MB)'; echo pruned >> '$TMP/calls.txt' ;;
   '--version') echo 11.0.0 ;;
+esac"
+# curl: Docker Hub's token and manifest endpoints; digests in gone.txt are no longer served.
+stub curl "url=\"\${@: -1}\"
+case \"\$url\" in
+  https://auth.docker.io/token*) echo '{\"token\":\"t0k\"}' ;;
+  https://registry-1.docker.io/v2/*/manifests/*)
+    ref=\"\${url#https://registry-1.docker.io/v2/}\"; ref=\"\${ref%/manifests/*}@\${ref##*/}\"; ref=\"\${ref#library/}\"
+    case \" \$* \" in *' -I '*) echo \"hub HEAD \$ref\" >> '$TMP/calls.txt' ;; esac
+    [ -z \"\${PULL_AFTER_PROOF:-}\" ] || echo '/usr/local/bin/docker pull x' > '$TMP/ps.txt'
+    case \" \$* \" in *' -fsS '*) ;; *) exit 0 ;; esac   # without -f curl exits 0 on a 404
+    ! grep -qxF \"\$ref\" '$TMP/docker/gone.txt' 2>/dev/null ;;
+  *) exit 6 ;;
 esac"
 # docker: answers from fixture files; DOCKER_DOWN=1 simulates a stopped daemon.
 stub docker "f='$TMP/docker'
@@ -62,6 +74,8 @@ case \"\$*\" in
   'info --format'*) cat \"\$f/driver.txt\" 2>/dev/null ;;
   *org.testcontainers*) cat \"\$f/testcontainers.txt\" 2>/dev/null ;;
   image\ inspect*|image\ rm*) exec bash '$TMP/docker-image.sh' \"\$@\" ;;
+  manifest\ inspect*) [ -z \"\${REGISTRY_HANGS:-}\" ] || { trap '' ALRM; sleep 30; }; echo \"docker \$*\" >> '$TMP/calls.txt'
+    ! grep -qxF \"\$3\" \"\$f/gone.txt\" 2>/dev/null ;;
   'system df') cat \"\$f/df.txt\" ;;
   'system df -v') cat \"\$f/df-v.txt\" ;;
   'ps -aq') cut -f1 \"\$f/containers.txt\" ;;
@@ -82,7 +96,12 @@ cat > "$TMP/docker-image.sh" <<'EOS'
 f="$(dirname "$0")/docker"
 case "$2" in
   inspect)
-    if [ "$3" = -f ]; then
+    if [ "$4" = '{{.Id}}' ]; then
+      grep -qF " $5 " "$f/moved.txt" 2>/dev/null && { echo sha256:freshbuild; exit 0; }
+      awk -F'\t' -v r="$5" '{ n = split($7 " " $8, a, " "); for (k = 1; k <= n; k++) if (a[k] == r) { print $1; exit } }' "$f/image.txt"
+    elif [ "$4" = '{{join .RepoDigests " "}}' ]; then
+      awk -F'\t' -v k="$5" '$1 == k { print $8 }' "$f/image.txt"
+    elif [ "$3" = -f ]; then
       case "$4" in *Identity*) [ "${IDENTITY_UNSUPPORTED:-0}" = 1 ] && { echo 'template: cannot evaluate field Identity' >&2; exit 1; } ;; esac
       for i in "${@:5}"; do
         grep -qxF "$i" "$f/removed.txt" 2>/dev/null && continue
@@ -192,7 +211,7 @@ assert_line    "$out" $'^junk-file:~/Downloads/win.iso\tregenerable' "installer 
 assert_line    "$out" $'^jetbrains-old:~/Library/Application Support/JetBrains/WebStorm2025.3\tregenerable' "older JetBrains version"
 assert_no_line "$out" '^jetbrains-old:.*WebStorm2026\.1'$'\t' "newest JetBrains version is kept"
 assert_line    "$out" $'^docker-build-cache\tregenerable\t21180' "docker build cache reclaimable MB"
-assert_line    "$out" $'^docker-images\tregenerable\t500\t1 images pulled from a registry' "pulled images no container references: one regenerable block"
+assert_line    "$out" $'^docker-images\tregenerable\t500\t1 images pulled from a public registry' "pulled images no container references: one regenerable block"
 assert_line    "$out" $'^docker-image-local:sha256:ccc\tdata\t250\tlocal image from 2026-11-01, tagged demo-api:local' "an unused local build is its own data line"
 assert_line    "$out" $'^docker-image-local:sha256:ddd\tdata\t100\t.*untagged: superseded' "an untagged local build is named superseded"
 assert_no_line "$out" 'docker-image-local:sha256:(aaa|bbb)' "pulled or used images are no local-build lines"
@@ -246,11 +265,11 @@ out="$("${CLEAN[@]}" docker-container:running_db docker-container:old_db)"
 assert_line "$out" $'^refused\tdocker-container:running_db\tstate is running' "refuses a running container"
 grep -q 'docker rm old_db' "$TMP/calls.txt" && ok "removes a stopped container" || fail "removes a stopped container"
 out="$("${CLEAN[@]}" docker-images)"
-assert_line "$out" $'^ok\tdocker-images\t1 pulled images without a container; local builds stay' "docker-images removes pulled images only"
+assert_line "$out" $'^ok\tdocker-images\t1 pulled images without a container; local builds and private images stay' "docker-images removes pulled images only"
 grep -q '^docker image rm redis:7$' "$TMP/calls.txt" && ok "removes the pulled image by its tag, unforced" || fail "removes the pulled image by its tag"
 grep -qE 'image prune|image rm .*demo-api' "$TMP/calls.txt" && fail "docker-images leaves local builds alone" || ok "docker-images leaves local builds alone"
 out="$("${CLEAN[@]}" docker-image-local:sha256:aaa docker-image-local:sha256:ccc docker-image-local:sha256:ddd)"
-assert_line "$out" $'^refused\tdocker-image-local:sha256:aaa\tnot an unused local image' "refuses a used or pulled image as local build"
+assert_line "$out" $'^refused\tdocker-image-local:sha256:aaa\tnot an unused local or private image' "refuses a used or pulled image as local build"
 assert_line "$out" $'^ok\tdocker-image-local:sha256:ccc\tdocker image rm demo-api:local' "removes a tagged local build by its tag"
 assert_line "$out" $'^ok\tdocker-image-local:sha256:ddd\tdocker image rm demo-api@sha256:ddd' "removes an untagged local build by its digest name"
 printf '/usr/local/bin/docker build -t x .\n' > "$TMP/ps.txt"
@@ -479,6 +498,64 @@ grep -q 'image rm' "$TMP/calls.txt" && fail "a skipped run removes nothing" || o
 out="$("${GUARD[@]}" --force)"
 assert_line "$out" 'done: removed 3 images' "--force runs regardless of the stamp"
 
+# Only what a public registry still serves by its exact digest goes. A company registry expires tags by
+# its own rules, and until 2026-12-25 every pulled image counted as restorable, whatever its registry.
+images_fixture
+printf 'sha256:priv\t%s\t1\t1048576\t1\t2026-11-01T00:00:00Z\tregistry.example.com:5050/team/app:1\tregistry.example.com:5050/team/app@sha256:priv\n' "$(pull app)" >> "$D/image.txt"
+printf 'sha256:retag\t%s\t1\t1048576\t1\t2026-11-01T00:00:00Z\tteam-app:1\tregistry.example.com:5050/team/app@sha256:retag\n' "$(pull app)" >> "$D/image.txt"   # renamed locally
+printf 'sha256:privold\t%s\t1\t1048576\t0\t2026-11-01T00:00:00Z\t\tregistry.example.com:5050/team/app@sha256:privold\n' "$(pull app)" >> "$D/image.txt"
+cut -f1,4 "$D/image.txt" > "$D/images.txt"
+echo 'redis@sha256:pulled' > "$D/gone.txt"
+out="$("${GUARD[@]}")"; debug guard "$out"
+assert_line "$out" 'kept redis:7 redis:latest: the registry did not confirm' "an image its registry no longer serves is kept"
+grep -qE 'image rm .*(redis|registry.example.com|team-app)' "$TMP/calls.txt" && fail "neither an expired nor a private image is removed" || ok "neither an expired nor a private image is removed"
+grep -q '^hub HEAD mailpit@sha256:raced$' "$TMP/calls.txt" && ok "Docker Hub is asked for the digest with HEAD" || fail "Docker Hub is asked for the digest with HEAD"
+grep -q 'manifest inspect' "$TMP/calls.txt" && fail "a Docker Hub proof spends no pull quota" || ok "a Docker Hub proof spends no pull quota"
+serves() { (. "$SCRIPTS/lib/disk-common.sh"; registry_serves "$1"); }
+echo 'quay.io/a/b@sha256:old' >> "$D/gone.txt"
+serves quay.io/a/b@sha256:new && ok "another registry confirms through docker manifest inspect" || fail "another registry confirms"
+serves quay.io/a/b@sha256:old && fail "another registry without the digest" || ok "another registry without the digest"
+serves docker.io/library/redis@sha256:pulled && fail "docker.io prefix reaches the Hub" || ok "docker.io prefix reaches the Hub"
+t0=$SECONDS
+REGISTRY_HANGS=1 LT_DISK_REGISTRY_SECONDS=1 serves quay.io/a/b@sha256:new && fail "a silent registry is no proof" || ok "a silent registry is no proof"
+[ $((SECONDS - t0)) -lt 15 ] && ok "a silent registry is cut off" || fail "a silent registry is cut off" "$((SECONDS - t0)) s"
+serves redis:7 && fail "a tag is no proof" || ok "a tag is no proof"
+assert_line "$out" 'done: removed 2 images' "confirmed public images still go"
+images_fixture; cut -f8 "$D/image.txt" > "$D/gone.txt"
+out="$("${GUARD[@]}")"
+assert_line "$out" 'no image confirmed' "offline: nothing is removed"
+grep -q 'image rm' "$TMP/calls.txt" && fail "offline: no removal call" || ok "offline: no removal call"
+assert_missing "$STAMP_D" "offline: retried on the next run, no stamp"
+: > "$D/gone.txt"
+out="$(PULL_AFTER_PROOF=1 "${GUARD[@]}")"
+assert_line "$out" 'skipped, Docker is pulling' "a pull started during the lookups stops the guard"
+images_fixture
+out="$(PULL_AFTER_PROOF=1 "${CLEAN[@]}" docker-images)"
+assert_line "$out" $'^refused\tdocker-images\tDocker is pulling' "a pull started during the lookups stops disk-clean"
+# A build that finishes during the lookups takes the tag over; the removal by name must not hit it.
+for how in guard clean; do
+  images_fixture; echo ' redis:latest ' > "$D/moved.txt"
+  if [ "$how" = guard ]; then out="$("${GUARD[@]}")"; assert_line "$out" 'kept redis:7 redis:latest: a name points to another image' "$how: says why a moved tag stays"
+  else out="$("${CLEAN[@]}" --unattended docker-images)"; assert_line "$out" '1 kept because a container or another image' "$how: says why a moved tag stays"; fi
+  grep -q 'image rm redis' "$TMP/calls.txt" && fail "$how: a tag that moved to a fresh build is not removed" || ok "$how: a tag that moved to a fresh build is not removed"
+done
+rm "$D/moved.txt"
+images_fixture; echo 'redis@sha256:pulled' > "$D/gone.txt"
+printf 'sha256:priv\t%s\t1\t1048576\t1\t2026-11-01T00:00:00Z\tregistry.example.com:5050/team/app:1\tregistry.example.com:5050/team/app@sha256:priv\n' "$(pull app)" >> "$D/image.txt"
+printf 'sha256:retag\t%s\t1\t1048576\t1\t2026-11-01T00:00:00Z\tteam-app:1\tregistry.example.com:5050/team/app@sha256:retag\n' "$(pull app)" >> "$D/image.txt"   # renamed locally
+printf 'sha256:privold\t%s\t1\t1048576\t0\t2026-11-01T00:00:00Z\t\tregistry.example.com:5050/team/app@sha256:privold\n' "$(pull app)" >> "$D/image.txt"
+cut -f1,4 "$D/image.txt" > "$D/images.txt"
+out="$("${CLEAN[@]}" --unattended docker-images)"
+assert_line "$out" '2 pulled images without a container, 1 kept because the registry did not confirm' "disk-clean --unattended keeps what is not confirmed"
+grep -qE 'image rm .*(redis|registry.example.com|team-app)' "$TMP/calls.txt" && fail "disk-clean --unattended leaves private images" || ok "disk-clean --unattended leaves private images"
+out="$("${CLEAN[@]}" docker-image-local:sha256:priv)"
+assert_line "$out" $'^ok\tdocker-image-local:sha256:priv\t' "a private image goes when the user picks it"
+: > "$D/gone.txt"
+for r in redis:7 library/redis grafana/grafana@sha256:a docker.io/x/y ghcr.io/a/b quay.io/a/b mcr.microsoft.com/a; do
+  (. "$SCRIPTS/lib/disk-common.sh"; docker_public_ref "$r") && ok "public: $r" || fail "public: $r"; done
+for r in registry.example.com/a/b:1 localhost/a localhost:5000/a git.example.com:5050/a/b ghcr.io.example.com/a; do
+  (. "$SCRIPTS/lib/disk-common.sh"; docker_public_ref "$r") && fail "private: $r" || ok "private: $r"; done
+
 # ---------------------------------------------------------------- guards
 if [ "$(uname)" = Darwin ]; then
   echo "disk-guards.sh + guards"
@@ -495,6 +572,15 @@ if [ "$(uname)" = Darwin ]; then
   plutil -lint "$PD" >/dev/null 2>&1 && ok "docker guard plist is valid" || fail "docker guard plist is valid"
   grep -q '<integer>10</integer>' "$PD" && ok "docker guard runs five minutes after the mongo slot" || fail "docker guard minute"
   assert_line "$out" $'^docker-image-guard\t' "status lists the docker image guard"
+  # A plain install killed the first cleanup run halfway through its audit (2026-12-25).
+  touch "$TMP/running"; : > "$TMP/calls.txt"; echo old > "$G/disk-clean.sh"
+  out="$(bash "$SCRIPTS/disk-guards.sh" install 2>&1)" && fail "install refuses while a guard runs" || ok "install refuses while a guard runs"
+  assert_line "$out" 'is running; nothing changed' "install says why it stopped"
+  grep -qE 'boot(out|strap)' "$TMP/calls.txt" && fail "a running guard is not reloaded" || ok "a running guard is not reloaded"
+  [ "$(cat "$G/disk-clean.sh")" = old ] && ok "the files of a running guard stay" || fail "the files of a running guard stay"
+  rm "$TMP/running"; bash "$SCRIPTS/disk-guards.sh" install >/dev/null
+  cmp -s "$SCRIPTS/disk-clean.sh" "$G/disk-clean.sh" && ok "install refreshes the copies afterwards" || fail "install refreshes the copies afterwards"
+  ls "$G"/*.new.* "$G"/lib/*.new.* >/dev/null 2>&1 && fail "no temporary copies left" || ok "no temporary copies left"
 
   export LT_DISK_GUARD_PATH="$STUB:/usr/bin:/bin"
   mkdir -p "$S/v10/files"; dd if=/dev/zero of="$S/v11/files/blob" bs=1048576 count=2 2>/dev/null

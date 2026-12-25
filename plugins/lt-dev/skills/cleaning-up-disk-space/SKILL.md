@@ -103,7 +103,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/disk-guards.sh" install   # also: status, un
 |---|---|---|
 | `pnpm-store-guard` | daily 13:00 | prunes the pnpm store above 15 GB, at most every 14 days, never during an install |
 | `mongo-log-guard` | daily 13:05 | rotates a Homebrew MongoDB log above 1 GB via `logRotate`, keeps the newest rotated file |
-| `docker-image-guard` | daily 13:10, acts at most every 7 days | removes images pulled from a registry that no container uses, running or stopped; never a local build; skipped while Docker is off or something pulls, builds or creates |
+| `docker-image-guard` | daily 13:10, acts at most every 7 days | removes images no container uses, running or stopped, when a public registry still serves their exact digest; never a local build or an image from a private registry; skipped while Docker is off or something pulls, builds or creates |
 | `disk-cleanup-guard` | daily 13:15, **off until the user asks for it** | removes `node_modules` of projects untouched for 90 days (14 in a linked git worktree) when an install restores them, and unused Playwright browsers. Below 80 GB free (`LT_DISK_GUARD_LOW_GB`), at most every 3 days, also the npm/yarn/bun cache, Docker build cache, unused registry images and Xcode derived data |
 
 `disk-cleanup-guard` deletes without asking, so a plain `install` never turns it on. Offer it separately: after the
@@ -113,7 +113,8 @@ back unchanged. Docker volumes, build output, simulators, device support, stoppe
 folders and personal files are never its business; the audit lists them, and the user decides.
 
 The guard scripts are copied to `~/.local/share/lt-dev/guards`, so a plugin update cannot break
-the LaunchAgents; run `install` again after an update to refresh them. macOS only.
+the LaunchAgents; run `install` again after an update to refresh them. While a guard runs, `install` stops without
+changing anything; run it again afterwards. macOS only.
 
 ## Ids the executor accepts
 
@@ -123,8 +124,8 @@ the LaunchAgents; run `install` again after an update to refresh them. macOS onl
 | `pnpm-store-old:vN` | remove the generation | older than the active one; no `links/` (global virtual store) |
 | `npm-cache`, `yarn-cache`, `bun-cache` | clear the cache | `_npx` / yarn / bun not in use |
 | `docker-build-cache` | `docker builder prune -a`, stopped as soon as a build starts | nothing pulls, builds or creates right now |
-| `docker-images` | `docker image rm` of every image pulled from a registry that no container uses, never forced | nothing pulls, builds or creates right now; local builds stay |
-| `docker-image-local:<image id>` | `docker image rm` of one local build (or loaded image) | still unused by any container; still not a pulled image |
+| `docker-images` | `docker image rm` of every image from a public registry that no container uses, never forced; takes minutes with many images | the registry still serves the exact digest; nothing pulls, builds or creates right now; local builds and private images stay |
+| `docker-image-local:<image id>` | `docker image rm` of one local build, loaded image or image from a private registry | still unused by any container; not from a public registry |
 | `docker-container:<name>` | `docker rm` | still stopped |
 | `docker-volume:<name>`, `docker-volumes-anonymous` | `docker volume rm` | still attached to no container |
 | `node-modules:<path>` | remove | a `node_modules` dir below the code root; project not in use; git tracks nothing in it |
@@ -177,6 +178,11 @@ have a lockfile, no file edited after its install, and a project nobody has touc
 - **Nothing goes unasked unless a command restores it unchanged** (Kai, 2026-12-25). The first draft of the unattended
   guard also deleted anonymous Docker volumes by age, a `dist/` that could be committed, and hand-patched
   `node_modules`. Age proves nothing about content, so these need the user's pick.
+- **A pulled image is restorable only when its registry says so.** Company registries (GitLab, Harbor) expire tags by
+  their own rules and need a login, and a tag can point to another build by now. The guard removed 13 images from
+  private registries (2026-12-09 and 12-17) without asking; the tags still existed, but nothing had checked. So private images are
+  `docker-image-local` lines, and a public one goes only after its registry confirmed the digest.
+  Offline, nothing goes.
 - **Data first gets a decision.** An unused Docker volume can be a project's only copy of its
   database. Volumes of containers removed in the same run become unused only afterwards and do
   not appear in that run's audit; they show up in the next one, as `data`.
