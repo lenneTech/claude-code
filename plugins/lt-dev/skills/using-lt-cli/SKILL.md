@@ -196,17 +196,16 @@ redeploys — is documented in the **`deploying-to-turboops`** skill and driven 
 the `/lt-dev:deployment:setup` command. Read that skill before creating a stage;
 it documents the two MCP traps that silently produce a broken fullstack deploy.
 
-### lt components add / lt blocks add — Copy UI Building Blocks
+### lt components add — Copy UI Building Blocks
 
 ```bash
 lt components add <Name> --noConfirm   # e.g. Table, Modal, Button (a directory copies all its files)
-lt blocks add <Name> --noConfirm       # BlockLogin, BlockRegister, BlockPasswordReset, BlockPasswordSet
 ```
 
 Run in the Nuxt app (`projects/app`). Copies from [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components)
-`main`, unpinned: a component to `app/components/`, a block to `app/pages/` in kebab case without the `block-` prefix
-(`BlockLogin` becomes `app/pages/login.vue`, next to the starter's own `app/pages/auth/`), the composables an entry
-needs to `app/composables/`. The entry's npm packages are installed with `--save-exact`; a package the project already
+`main`, unpinned: a component to `app/components/`, the composables an entry
+needs to `app/composables/`. Login, registration and password pages come with the starter (`app/pages/auth/`, logic in
+`useLtAuth`); `lt blocks add` only prints that and exits 1. The entry's npm packages are installed with `--save-exact`; a package the project already
 has is left alone, and an existing file of the same name is skipped (`already exists`). The copied files are the
 project's own from then on and must pass its `check`. From CLI 1.62.1 a failure, a rate limit or an unknown name exits
 1; up to 1.62.0 errors are printed while the command exits 0. The file lists come through the GitHub API, 60 requests

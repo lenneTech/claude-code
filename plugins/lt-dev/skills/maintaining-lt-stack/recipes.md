@@ -253,21 +253,20 @@ belongs to the generated project, not to the starter.
 
 ### nuxt-base-components (copy-paste UI library, pulled along, never released)
 
-Components, four auth blocks (`BlockLogin`, `BlockRegister`, `BlockPasswordReset`,
-`BlockPasswordSet`) and composables that `lt components add` and `lt blocks add` copy from GitHub
-`main` into a Nuxt project, unpinned (lt CLI, `src/lib/nuxt-base-components.ts`). The repo is a
-Nuxt app of its own with Histoire stories, not an npm package: it has no version, no tag and no
-release, and every push to `main` reaches the next project that runs the CLI. Its only consumer is
-the lt CLI; nuxt-base-starter and nuxt-extensions do not include it. Its own toolchain gates
-nothing a project sees. The gates that count are the starter's, applied to the copied files.
+Components and their composables that `lt components add` copies from GitHub `main` into a Nuxt
+project, unpinned (lt CLI, `src/lib/nuxt-base-components.ts`). The repo holds
+only the files and their `config.json`: no app, no `package.json`, no scripts of its own, no version,
+no tag and no release, and every push to `main` reaches the next project that runs the CLI. Its only
+consumer is the lt CLI; nuxt-base-starter and nuxt-extensions do not include it. Auth is not its
+business: the auth pages live in nuxt-base-starter (`app/pages/auth/`), the auth logic in
+nuxt-extensions (`useLtAuth`). With no toolchain of its own, the gates that count are the starter's,
+applied to the copied files.
 
 Where the CLI puts a file: a component `X.vue` or a directory `X/` under `components/` goes to
-`app/components/`, a block to `app/pages/` in kebab case without the `block-` prefix
-(`BlockLogin.vue` becomes `app/pages/login.vue`, next to the starter's own `app/pages/auth/`),
-composables to `app/composables/`. The entry's record in `config.json` installs its npm packages
+`app/components/`, composables to `app/composables/`. The entry's record in `config.json` installs its npm packages
 with `--save-exact` (a package the project already has is left alone) and pulls in the components
 and composables it names. Every composable in the repo is named by some record, so adding all
-components and blocks covers them.
+components covers them.
 
 **When the check runs:**
 
@@ -279,7 +278,7 @@ components and blocks covers them.
   exactly those versions and the lint toolchain), and the smoke test's Nuxt project.
 - Every change to nuxt-base-components itself, before its push.
 
-**The check: the starter's gates over every component and block.** Work outside every checkout:
+**The check: the starter's gates over every component.** Work outside every checkout:
 
 ```bash
 STARTER=<nuxt-base-starter checkout, or a fresh clone of its main>
@@ -289,7 +288,6 @@ rsync -a --exclude node_modules --exclude '.nuxt*' --exclude .output \
   "$STARTER/nuxt-base-template/" "$WORK/app/"
 cd "$WORK/app" && pnpm install --frozen-lockfile
 for c in $(ls "$WORK/nbc/components" | sed 's/\.vue$//'); do lt components add "$c" --noConfirm || echo "failed: $c"; done
-for b in $(ls "$WORK/nbc/blocks" | sed 's/\.vue$//'); do lt blocks add "$b" --noConfirm || echo "failed: $b"; done
 pnpm run lint
 pnpm run format:check
 pnpm run typecheck
@@ -317,9 +315,6 @@ cd "$WORK/nbc/components" && find . -type f | while read -r f; do
   cmp -s "$f" "$WORK/app/app/components/$f" || echo "missing: app/components/$f"; done
 cd "$WORK/nbc/composables" && for f in *; do
   cmp -s "$f" "$WORK/app/app/composables/$f" || echo "missing: app/composables/$f"; done
-cd "$WORK/nbc/blocks" && for f in *.vue; do
-  t=$(printf '%s' "$f" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z' | sed 's/^block-//')
-  cmp -s "$f" "$WORK/app/app/pages/$t" || echo "missing: app/pages/$t"; done
 ```
 
 No output means complete. After a rate limit, wait for the reset that
@@ -339,8 +334,6 @@ would and install the packages its records name, then run the three gates.
 NBC=<nuxt-base-components checkout>
 cp -R "$NBC/components/." app/components/
 cp "$NBC/composables/"* app/composables/
-for f in "$NBC/blocks/"*.vue; do
-  cp "$f" "app/pages/$(basename "$f" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z' | sed 's/^block-//')"; done
 pkgs=$(node -e 'const c=require(process.argv[1]).config, p=require(process.cwd()+"/package.json"), have={...p.dependencies,...p.devDependencies}; console.log([...new Set(Object.values(c).flatMap((v) => v.npm || []))].filter((n) => !have[n.replace(/(.)@.*$/, "$1")]).join(" "))' "$NBC/config.json")
 [ -z "$pkgs" ] || pnpm add --save-exact $pkgs
 ```

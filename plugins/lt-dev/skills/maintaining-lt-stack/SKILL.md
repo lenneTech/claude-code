@@ -31,7 +31,7 @@ Wave 1 (parallelizable):   nuxt-extensions   ng-base           nest-server      
 Wave 2 (parallelizable):   nuxt-base-starter  ng-base-starter   nest-server-starter
                                  │
                                  ▼
-Pull-along check:          nuxt-base-components  (starter gates over every component and block; no release)
+Pull-along check:          nuxt-base-components  (starter gates over every component; no release)
                                  │
                                  ▼
 Validation:                /lt-dev:fullstack:smoke-test  (exercises ALL repos live; Nuxt and Angular by default)
@@ -98,7 +98,7 @@ without anyone deciding it. Updaters write the pin exactly and report a range th
 applies every migration guide between the current and the target version, in order; for nest-server
 it also installs minor by minor (`nest-server-updating`).
 
-**nuxt-base-components has no version.** Nothing publishes it: `lt components add` and `lt blocks add` copy its
+**nuxt-base-components has no version.** Nothing publishes it: `lt components add` copies its
 files from `main`, so the push to `main` is the release. It has no `version` to raise, no tag and no GitHub release,
 and its gates run before that push ([recipes.md](recipes.md#nuxt-base-components-copy-paste-ui-library-pulled-along-never-released)).
 
@@ -257,7 +257,7 @@ What does **not** go over messages: which repos exist and in which order they go
 - **nuxt-base-components is pulled along.** A change in nuxt-extensions or nuxt-base-starter that nuxt-base-components
   has to follow (contributing-to-lt-framework, "nuxt-base-components is pulled along") is carried into it in the same
   round, and [its check](recipes.md#nuxt-base-components-copy-paste-ui-library-pulled-along-never-released) proves it:
-  the starter's `lint`, `format:check` and `typecheck` over every component and block. Kai, 2026-12-13.
+  the starter's `lint`, `format:check` and `typecheck` over every component. Kai, 2026-12-13.
 - **Nothing is published before `/lt-dev:review` ran** over that repo's release diff
   (`/lt-dev:review --base=<last release tag>`, which includes uncommitted and untracked files),
   after its maintenance and before its version bump. Take the tag from `origin/main`:
