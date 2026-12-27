@@ -1,7 +1,7 @@
 ---
 description: Code review of what the current diff changed. Reports only proven Critical and High defects, plus security risks with a demonstrated attack path, and fixes them automatically, running the check script with auto-fix. Anything below that bar is dropped.
 argument-hint: "[issue-id] [--base=main] [--repo=<path>]"
-allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
+allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
 disable-model-invocation: false
 ---
 
@@ -82,8 +82,8 @@ tooling and conventions already own that ground.
 The finding sits in code this diff **added or changed**. Untouched code is out of scope, however
 tempting.
 
-Three exceptions. In the first two the diff is what put untouched code in play; the third ages
-without any diff at all:
+Four exceptions. In the first two the diff is what put untouched code in play; the last two show
+in no diff at all:
 
 - A **Critical security finding** in adjacent code that this diff makes reachable or newly
   exploitable. It is reported and fixed like any other Critical, with one line saying it predates
@@ -100,6 +100,13 @@ without any diff at all:
   pinned `node:24-alpine@sha256:…` (Node 24.18.0) since July 2026, through three security releases
   and a known-exploited Brotli CVE that an Express 5 API decodes before any guard, and every
   generated project inherited it.
+- An **app delivered uncompressed**: HTML, JS or CSS without `Content-Encoding`, found by the
+  performance-reviewer's delivery check on the production build when frontend or infrastructure
+  files changed (the parallel path; the single-pass review of a small diff does not run it). It is a missing setting, so no diff ever shows it, and a local Lighthouse score hides
+  it. One High finding for all file types, with one line saying it predates the change. JS and CSS are
+  fixed by a build setting; compressing HTML adds a server plugin that must leave out every page with a
+  session or a token, so Phase 6 asks before adding one. Observed 2026-12: a live project delivered its
+  pages uncompressed through every review until PageSpeed showed 85 and 77.
 
 Everything else that is pre-existing gets dropped. It was there before, the ticket was not about
 it, and dragging it in is how a one-day ticket becomes a week.
@@ -193,7 +200,7 @@ This command is the **direct orchestrator** — it spawns all reviewers in paral
 │  ├── security-reviewer      (always — OWASP, Permissions, Injection, XSS, Auth, Secrets, Dependencies)
 │  ├── /security-review       (always — Claude Code built-in, generic diff-based cross-check)
 │  ├── docs-reviewer          (always — README, JSDoc, Migration Guides, Config Documentation)
-│  ├── performance-reviewer   (always — Bundle, Queries, Memory, Async, Caching, k6 Baselines)
+│  ├── performance-reviewer   (always — Bundle, Queries, Memory, Async, Caching, Compressed Delivery, k6 Baselines)
 │  ├── test-reviewer          (if source files changed — Coverage, Quality, Isolation, API-First, Flaky Detection)
 │  ├── backend-reviewer       (if backend changes — Security Decorators, Models, Controllers, Services, Tests)
 │  └── devops-reviewer        (if infra changes — Docker, CI/CD, Environment, .dockerignore)
@@ -201,7 +208,7 @@ This command is the **direct orchestrator** — it spawns all reviewers in paral
 │  Phase 3B: Browser reviewers — sequential (Chrome DevTools MCP has global page state):
 │  ├── frontend-reviewer    (if frontend changes — Types, Components, Code Quality, SSR, Performance, Styling)
 │  ├── ux-reviewer          (if frontend changes — State Handling, Feedback, Navigation, Form UX, Responsive)
-│  └── a11y-reviewer        (if frontend changes — ARIA, Semantic HTML, Keyboard, Contrast, SEO, Lighthouse a11y+perf)
+│  └── a11y-reviewer        (if frontend changes — ARIA, Semantic HTML, Keyboard, Contrast, SEO, Lighthouse a11y, page speed on the production build)
 │
 │  Phase 4: The Gate — every raw finding is run against the four gates of "The Bar";
 │           cross-domain evidence is used to disprove, confirm, or deduplicate.
@@ -697,6 +704,12 @@ API payload optimization, and caching strategy. Run k6 load tests with baseline
 comparison if k6 is installed and backend is running. Lighthouse performance is
 handled by a11y-reviewer.
 
+When frontend or infrastructure files changed, run the delivery check of your Phase 6 against the
+production build (Phase 1.5 has just built it: .output, in an Angular app .output-check). HTML, JS or CSS without
+Content-Encoding is one High finding even when the setting is older than this diff. HTML of a page that
+carries a session or a token is right to be uncompressed and is no finding. Say which
+address you checked, or why the check could not run.
+
 Under the bar above, a performance finding needs a **measured or structurally certain**
 regression caused by this diff — an N+1 you can point at in the query path, an unbounded
 result set, a synchronous call added to a hot path, a k6 threshold this diff pushed over.
@@ -890,7 +903,9 @@ Changed files:
 
 Check ARIA labels & roles, semantic HTML, keyboard navigation, color & contrast,
 forms & autocomplete attributes, and SEO essentials on the pages this diff touches.
-Run a Lighthouse audit via Chrome DevTools MCP on the affected pages.
+Run a Lighthouse audit via Chrome DevTools MCP on the affected pages. It returns no performance
+score: for public pages this diff touches, measure page speed on the production build as your Phase 10
+describes, or say why it was not measured.
 
 Under the bar above, an accessibility finding needs a user who is actually locked out:
 - an interactive element unreachable or unusable by keyboard, so the flow cannot be
@@ -1135,7 +1150,7 @@ another session's unfinished code the step 3 rule applies.
 **2. Re-run the check script** after all fixes, per the `running-check-script` skill. Fixes that
 break the build are worse than the findings they addressed. Iterate until green.
 
-**3. Ask the user only in these five cases.** They are the only ones where the answer changes what
+**3. Ask the user only in these six cases.** They are the only ones where the answer changes what
 you do:
 
 - **A fix exceeds the ticket's scope** — it turns out to need a change to a shared module, a schema
@@ -1159,6 +1174,9 @@ you do:
   (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh" <path>` says `HANDOVER-QUESTION`). That
   session is the expert there: ask whether the fix is handed over to it, recommending the handover,
   per [`coordinating-peer-sessions`](${CLAUDE_PLUGIN_ROOT}/skills/coordinating-peer-sessions/SKILL.md#the-session-in-a-repository-is-its-expert).
+- **The app delivers its HTML uncompressed** (Gate 3's delivery exception). Compressing HTML adds a server plugin, and a
+  page with a session or a token it does not leave out becomes attackable (BREACH). Name the pages it has to leave out
+  and ask. JS and CSS are fixed without asking.
 
 Anything else: fix it and report it as fixed.
 

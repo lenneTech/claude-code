@@ -677,7 +677,7 @@ Wrap sections that may fail independently with `NuxtErrorBoundary`:
 | Modals | Always lazy — `LazyModalXyz` (not rendered until needed) |
 | Below-the-fold content | Lazy-load charts, tables, heavy sections |
 | Above-the-fold content | Never lazy — ensure instant render |
-| Images | Off-screen images get `loading="lazy"`. `<NuxtImg>` only where `@nuxt/image` is in `package.json`; otherwise `<img>` with `width`, `height`, `alt` and `loading="lazy"` (never add the module just for one image) |
+| Images | Off-screen images get `loading="lazy"`. `<NuxtImg>` only where `@nuxt/image` is in `package.json`; otherwise `<img>` with `width`, `height`, `alt` and `loading="lazy"` (never add the module just for one image). Uploads and large files get `srcset`; the one largest image of the first screen gets `fetchpriority="high"` instead of `loading="lazy"`. Rules: [performance.md](${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md) |
 
 ### Rendering Performance
 

@@ -157,6 +157,8 @@ nuxt.config.ts
 | Local State | `ref()` / `reactive()` |
 | Forms | Valibot (not Zod) |
 | Modals | `useOverlay()` |
+| Images | `width` and `height` always, `srcset` for uploads and large files, one prioritised image per page (`fetchpriority="high"`), `loading="lazy"` below the first screen, see [reference/performance.md](${CLAUDE_SKILL_DIR}/reference/performance.md#images) |
+| Delivery | HTML, JS and CSS compressed, pages with a session or a token never; check it on the production build with `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url> --lighthouse`, see [reference/performance.md](${CLAUDE_SKILL_DIR}/reference/performance.md#compression) |
 
 ## Design Without a Mockup
 
@@ -272,6 +274,7 @@ async function onSubmit() {
 | API | [reference/api.md](${CLAUDE_SKILL_DIR}/reference/api.md) |
 | Colors | [reference/colors.md](${CLAUDE_SKILL_DIR}/reference/colors.md) |
 | Nuxt Patterns | [reference/nuxt.md](${CLAUDE_SKILL_DIR}/reference/nuxt.md) |
+| Page Speed (images, compression, on-demand code, measuring) | [reference/performance.md](${CLAUDE_SKILL_DIR}/reference/performance.md) |
 | Authentication | [reference/authentication.md](${CLAUDE_SKILL_DIR}/reference/authentication.md) |
 | E2E Testing | [reference/e2e-testing.md](${CLAUDE_SKILL_DIR}/reference/e2e-testing.md) |
 | Troubleshooting | [reference/troubleshooting.md](${CLAUDE_SKILL_DIR}/reference/troubleshooting.md) |

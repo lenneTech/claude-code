@@ -199,6 +199,39 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
     nuxt-base-components: both equal, skip the step and report it as checked by the caller with both SHAs; one
     moved, run it. A second full run within the hour exceeds GitHub's 60 API requests without a token (one run costs
     about 34), and the CLI then leaves entries out, exiting 1 from CLI 1.62.1 and 0 up to 1.62.0.
+3c. **Page speed of the fresh project.** Every project starts with this page, so its values are the best any project
+    will have. Build and measure in directories of its own, with an API address nobody answers: the landing page needs
+    no API, and an empty database would otherwise send the visitor to the first-run setup.
+
+    ```bash
+    cd projects/app && LOG="$(mktemp)"
+    # the project's .env says local: that builds the bug reporter in and switches indexing off
+    export NUXT_PUBLIC_APP_ENV=production NUXT_SITE_ENV=production NG_PUBLIC_APP_ENV=production
+    export NUXT_BUILD_DIR=.nuxt-speed NITRO_OUTPUT_DIR=.output-speed NG_OUTPUT_DIR=.output-speed
+    pnpm run build && {
+      NODE_ENV=production PORT=3901 NITRO_PORT=3901 \
+        NUXT_API_URL=http://127.0.0.1:9 NUXT_PUBLIC_API_URL=http://127.0.0.1:9 NUXT_PUBLIC_SITE_URL=http://localhost:3901 \
+        NG_API_URL=http://127.0.0.1:9 NG_PUBLIC_API_URL=http://127.0.0.1:9 NG_PUBLIC_SITE_URL=http://localhost:3901 \
+        node .output-speed/server/index.mjs >"$LOG" 2>&1 & APP=$!
+      for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3901/ && break; sleep 1; done
+      node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" http://localhost:3901/ \
+        --min-mobile 90 --min-desktop 95 --min-accessibility 100 --max-kb 400; echo "page speed: exit $?"
+      node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" http://localhost:3901/auth/login; echo "login: exit $?"
+      kill "$APP"
+    }
+    rm -rf .nuxt-speed .output-speed
+    ```
+
+    Both must exit 0; exit 3 means "not checked" and is no pass. `HTML, JS or CSS is not compressed` is always a
+    finding. A performance score below its limit is measured once more when nothing else runs on the machine, and is a
+    finding when it stays below; compression and KB do not depend on load. There is no limit for SEO, because
+    `/auth/*` is `noindex` on purpose. Reference (2026-12-27): Nuxt 341 KB, Angular 272 KB, both
+    100 / 100 / 100. Over 400 KB, first find what joined the start page; the limit is never raised to get past it.
+
+    **Nuxt project:** the compression comes with `@lenne.tech/nuxt-extensions`, in the first release after 4.1.4 that has
+    `htmlCompression`, once nuxt-base-starter pins it. `grep -rl htmlCompression projects/app/app/core` tells whether the
+    vendored core has it. Without a hit this step is red, rightly: the fix is the release of nuxt-extensions and the
+    starter that follows it, never a weaker check. **Angular project:** `src/server/compression.ts` of ng-base-starter.
 4. Fix each finding right away in the matching base repo, in its local clone. The path differs per machine, so search for it (`find "$HOME" -maxdepth 5 -type d -name nest-server-starter -not -path '*/node_modules/*'`) or ask instead of guessing. Mirror the fix into every smoke project it affects and repeat the step until it is green. Commit nothing in the base repos, because the user reviews the changes.
 
 ### Phase 3 — GitLab
@@ -297,6 +330,11 @@ skill `deploying-to-turboops`):
     left the stage indexable, because nuxt-site-config judges by its own site environment, `production` in every
     build. nuxt-base-starter's `server/plugins/site-indexing.ts` derives it from the app environment since then,
     as ng-base-starter has done since 22.0.0.
+3e. **Pages arrive compressed through the real proxy.**
+    `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" https://dev.<domain>/ https://<domain>/` exits 0 (each
+    stage after its own deploy). When Phase 2 step 3c was green and this is red, something between app and visitor
+    removes the encoding. When the line shows `-> …/auth/…`, the start page was redirected and its HTML was not judged:
+    create the first user (3b) and repeat.
 4. 404 + `TRAEFIK DEFAULT CERT` ⇒ a server with its own Traefik: run the label pass from `deploying-to-turboops` Trap 5, and repeat it after **every** further deploy.
 
 ### Phase 6 — MR rounds (× `--rounds`)

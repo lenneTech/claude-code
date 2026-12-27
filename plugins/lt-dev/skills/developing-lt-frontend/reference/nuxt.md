@@ -92,19 +92,20 @@ const { data } = await useAsyncData('dashboard', async () => {
 
 `<NuxtImg>` exists only where the project has `@nuxt/image` (`grep '"@nuxt/image"' package.json`). The
 starter does not ship it; do not add it for a few images. Without it, a plain `<img>` with fixed size,
-lazy loading and an optimized file is the pattern:
+lazy loading and an optimized file is the pattern below the first screen:
 
 ```vue
 <template>
   <!-- without @nuxt/image -->
-  <img src="/hero.webp" width="800" height="600" alt="Team at the workshop" loading="lazy" />
+  <img src="/office.webp" width="800" height="600" alt="Team at the workshop" loading="lazy" />
 
   <!-- with @nuxt/image in package.json -->
-  <NuxtImg src="/hero.jpg" width="800" height="600" format="webp" alt="Team at the workshop" loading="lazy" />
+  <NuxtImg src="/office.jpg" width="800" height="600" format="webp" alt="Team at the workshop" loading="lazy" />
 </template>
 ```
 
-`width`/`height` keep the layout from shifting; above-the-fold images (the hero) drop `loading="lazy"`.
+`width`/`height` keep the layout from shifting. The one prioritised image of the first screen (never lazy), `srcset` for uploads, compression and how to
+measure: [performance.md](./performance.md).
 
 ## Route Middleware
 
@@ -139,6 +140,18 @@ definePageMeta({
 
 > **Full authentication details:** See [reference/authentication.md](./authentication.md)
 > **Note:** 2FA redirect is handled automatically via `twoFactorClient` plugin
+
+### Unknown addresses
+
+A global guard that protects everything and lists the public routes also catches addresses that do not exist: it sends
+them to the login, and the site never answers 404. Let them through, except inside the protected areas:
+
+```typescript
+// middleware/auth.global.ts, before the login redirect
+if (to.matched.length === 0 && !/^\/(?:admin|app)(?:\/|$)/.test(to.path)) return
+```
+
+The starter's guard checks only `/app` and needs no such line.
 
 ## Runtime Config
 

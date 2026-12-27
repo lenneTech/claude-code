@@ -153,6 +153,16 @@ ng-base carries the Angular counterpart of `@lenne.tech/bug.lt`; there is no sep
   browser options per stage: `NG_PUBLIC_LT_BUG_AUTO_SHOW`, `…_AUTO_OPEN_ON_ERROR`, `…_ENABLE_SCREENSHOT`,
   `…_POSITION`, `…_BUTTON_COLOR`, `…_BUTTON_TEXT`.
 
+## Page Speed
+
+The rules and the measuring are those of the Nuxt line, in
+[developing-lt-frontend → performance.md](${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md):
+dimensions on every image, `srcset` for uploads, one prioritised image, HTML, JS and CSS compressed, never a page with a
+session or a token. In Angular, `NgOptimizedImage` with `priority` marks the prioritised image and loads all others
+lazily, `@defer` or a dynamic `import()` keeps large dialogs out of the first load, and compression is
+`src/server/compression.ts`, wired in `src/server.ts` (`express.static` does none). Measure the production build with
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url> --lighthouse`.
+
 ## Tests
 
 Test-first (`building-stories-with-tdd`). Component and service specs next to the code (`*.spec.ts`, `ng test`

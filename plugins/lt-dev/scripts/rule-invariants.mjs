@@ -31,7 +31,7 @@
 // Usage: node rule-invariants.mjs [plugin-dir] [--json]
 // Exit codes: 0 ok · 1 an invariant is violated · 2 usage error / unreadable config
 
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -175,6 +175,6 @@ function main(argv) {
   return failures.length ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   process.exit(main(process.argv.slice(2)));
 }

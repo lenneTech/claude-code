@@ -20,7 +20,7 @@
 // that is not closed, a closing marker without an opening one, a block inside a block), and then
 // prints nothing to stdout: a template it cannot read safely is never written half-processed.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const OPEN = /^\s*<!--\s*lt:frontend\s+([a-z0-9-]+)\s*-->\s*$/;
@@ -48,7 +48,7 @@ export function selectFrontendBlocks(text, frontend) {
   return out.join('\n');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [frontend, file] = process.argv.slice(2);
   if (!frontend || !/^[a-z0-9-]+$/.test(frontend)) {
     process.stderr.write('usage: select-frontend-blocks.mjs <nuxt|angular> [file]\n');

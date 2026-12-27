@@ -9,7 +9,7 @@ memory: project
 
 # Performance Review Agent
 
-Autonomous agent that reviews code changes for performance regressions and optimization opportunities. Combines deep static analysis with optional k6 load testing and baseline comparison. Lighthouse Performance auditing is delegated to the `a11y-reviewer` (which already runs Lighthouse with Chrome DevTools MCP) — results are merged via the cross-domain challenge in `/lt-dev:review`.
+Autonomous agent that reviews code changes for performance regressions and optimization opportunities. Combines deep static analysis with optional k6 load testing and baseline comparison. Lighthouse performance runs in the `a11y-reviewer`, which works alone after the parallel reviewers, so their load does not distort the figures — results are merged via the cross-domain challenge in `/lt-dev:review`.
 
 > **Optional Dependency:** k6 must be installed locally for API load tests. Gracefully skipped if unavailable. No Chrome DevTools MCP needed — this agent is purely code-analysis + k6.
 
@@ -23,6 +23,8 @@ Take `Frontend framework:` from the caller, or run `bash "${CLAUDE_PLUGIN_ROOT}/
   finding, not a fix. Route-level splitting is `loadComponent`/`loadChildren` and `@defer` blocks instead of
   `defineAsyncComponent`. ng-base's UI styles are imported per component (`ui/styles/components/<name>.css`), and
   importing the full `theme.css` in an app that renders a few components is a measurable regression.
+- Compression: `src/server/compression.ts`, wired in `src/server.ts` (`express.static` alone compresses nothing); the built app starts with `PORT`, not
+  `NITRO_PORT`.
 - Images use `NgOptimizedImage` instead of `@nuxt/image`. Data loading uses resources; the same resource created in
   a parent and a child fetches twice.
 - The app's rules: `${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-angular-frontend/SKILL.md`.
@@ -79,7 +81,7 @@ Phase 2: Rendering performance (frontend)
 Phase 3: Database & query patterns (backend)
 Phase 4: Memory & resource management (fullstack)
 Phase 5: Async & concurrency patterns (fullstack)
-Phase 6: API payload & caching (fullstack)
+Phase 6: API payload, delivery & caching (fullstack)
 Phase 7: k6 API load test (optional, if k6 + server available)
 Generate report
 ```
@@ -155,6 +157,9 @@ Analyze how changes affect bundle size and asset loading:
 - [ ] **Tree-shaking safe**: no side-effect imports (`import 'module'` without using exports)
 - [ ] **Large dependency additions**: check `package.json` diff for new dependencies, estimate bundle impact
 - [ ] **Image optimization**: explicit `width`/`height` on every image and no large raw asset; with `@nuxt/image` in `package.json` `<NuxtImg>` with `format="webp"`, without it a pre-optimized file (WebP/AVIF) in a plain `<img>`, which is no finding
+- [ ] **Uploaded images scaled**: an image from the API is requested in the width it is shown in, with `srcset`, never as the original upload
+- [ ] **One prioritised image per page**: the largest one of the first screen has `fetchpriority="high"` and is not lazy
+- [ ] **Large dialogs on public pages** load through `import()`, with a lock against a second click
 - [ ] **Font loading**: `font-display: swap` or `optional`, preloaded critical fonts
 - [ ] **No duplicate dependencies**: same library imported under different names/versions
 
@@ -332,18 +337,43 @@ grep -rn "\.then(\|\.catch(" <changed-files> | head -20
 | Sync operations in async context | 60-75% |
 | Await-in-loops or unbounded concurrent operations | <50% |
 
-### Phase 6: API Payload & Caching (Fullstack)
+### Phase 6: API Payload, Delivery & Caching (Fullstack)
 
 Analyze API efficiency and caching strategy:
 
 - [ ] **No over-fetching**: API responses return only needed fields (use `select` in queries)
 - [ ] **No under-fetching**: avoid multiple sequential API calls when one would suffice
-- [ ] **Response compression**: large responses benefit from gzip/brotli (check middleware)
+- [ ] **Response compression of the API**: `compression` in `config.env.ts` is on
+- [ ] **Delivery of the app** (frontend or infrastructure files changed): HTML, JS and CSS arrive compressed, checked on the running production build as described below
 - [ ] **Cache headers**: GET endpoints have appropriate `Cache-Control` headers
 - [ ] **ETag support**: list endpoints support conditional requests where sensible
 - [ ] **CDN-friendly**: static assets have long cache TTL, dynamic content has validation headers
 - [ ] **Pagination in API**: list endpoints enforce limits, return total count for UI
 - [ ] **No redundant data**: DTOs don't include unused fields or circular references
+
+**Delivery check.** Reading the code does not show it, so ask the server:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" http://localhost:<port>/ http://localhost:<port>/<changed public page>
+```
+
+Run it against the production build, never against a dev server (the script refuses one, `lt dev up` included). The
+`.output` that `check` has just built will do. How to start it on a port of its own:
+`${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md`, section "Measuring". When `.output`
+(Angular: `.output-check`) is missing or older than the changed files and no build can run, use a deployed stage of this branch or report the check as
+not done; exit 3 is "not checked", never a pass. Stop the process you started.
+
+- A `FINDING` line (HTML, JS or CSS uncompressed) is **High**, one finding for all of them. It holds although the config
+  is older than the diff: `/lt-dev:review` names it as an exception to its Gate 3.
+- **Uncompressed HTML is right, and no finding, on a page that carries a session or a token.** The script knows `/app`,
+  `/admin`, `/auth` and a secret in the query, but not one in the path (`/invite/<token>`) or a page the project excludes
+  itself (`excludePaths` in `nuxt.config.ts`, `isPublicHtmlRequest()` in Angular). Check that before you report HTML, and
+  never recommend removing such an exclusion.
+- `notice` lines are pointers; judge them like any other finding.
+- **A page that carries a session or a token and arrives compressed** is a finding for the security side (BREACH). When
+  the diff touches HTML compression, check that its exclusions still hold.
+- Observed 2026-12-27: both starters scored 97 and 100 in a local Lighthouse run while nothing was compressed, so a good
+  score does not replace this check.
 
 **Grep patterns:**
 ```bash
@@ -604,7 +634,7 @@ If no `tests/k6/` directory exists in the project, offer to create the full scaf
 | Database & Queries | X% | ✅/⚠️/❌/— |
 | Memory & Resources | X% | ✅/⚠️/❌/— |
 | Async & Concurrency | X% | ✅/⚠️/❌/— |
-| API Payload & Caching | X% | ✅/⚠️/❌/— |
+| API Payload, Delivery & Caching | X% | ✅/⚠️/❌/— |
 | k6 Load Test | X% | ✅/⚠️/❌/skipped |
 
 **Overall: X%** (excluding skipped dimensions)
@@ -624,8 +654,8 @@ If no `tests/k6/` directory exists in the project, offer to create the full scaf
 ### 5. Async & Concurrency
 [Findings with sequential bottlenecks, sync operations]
 
-### 6. API Payload & Caching
-[Findings with over-fetching, missing cache headers]
+### 6. API Payload, Delivery & Caching
+[Findings with over-fetching, missing cache headers; delivery check: address, result, or why it was not done]
 
 ### 7. k6 Load Test
 [Per-module comparison table with baseline vs current, or "Skipped"]

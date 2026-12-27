@@ -49,6 +49,18 @@
   ],
   "phrases": [
     {
+      "name": "page speed is checked on the production build with the script, because lighthouse_audit returns no performance and a dev server measures nothing (2026-12-27)",
+      "phrase": "check-page-speed.mjs",
+      "files": [
+        "agents/performance-reviewer.md",
+        "agents/a11y-reviewer.md",
+        "commands/review.md",
+        "commands/fullstack/smoke-test.md",
+        "skills/developing-lt-frontend/reference/performance.md",
+        "skills/validating-changes-in-browser/SKILL.md"
+      ]
+    },
+    {
       "name": "markers and rule violations in touched files are resolved in the same task when everything to solve them is there (Kai, 2026-12-12)",
       "phrase": "solution is fully at hand",
       "files": [

@@ -493,6 +493,7 @@ The scanner detects: missing class-level `@Restricted`, endpoints without `@Role
 | TypeScript Conventions | [reference/typescript-conventions.md](${CLAUDE_SKILL_DIR}/reference/typescript-conventions.md) |
 | AI Module Integration | [reference/ai-module-integration.md](${CLAUDE_SKILL_DIR}/reference/ai-module-integration.md) |
 | MCP Integration | [reference/mcp-integration.md](${CLAUDE_SKILL_DIR}/reference/mcp-integration.md) |
+| Image Variants (scaled public images with `sharp`, dimensions, hardening) | [reference/image-variants.md](${CLAUDE_SKILL_DIR}/reference/image-variants.md) |
 
 ## TypeScript Language Server (Recommended)
 

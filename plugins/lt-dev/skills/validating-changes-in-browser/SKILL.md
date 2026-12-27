@@ -189,7 +189,7 @@ Typical tool calls per step intent:
 - **Inspect network** → `list_network_requests` after the action.
 - **Force an error** → `evaluate_script` to throw / mutate a request / mock a 500.
 - **Mobile pass** → `resize_page` to 390×844, repeat the relevant steps.
-- **Run a Lighthouse a11y / perf snapshot** → `lighthouse_audit` on the most-changed page.
+- **Run a Lighthouse snapshot** → `lighthouse_audit` on the most-changed page (accessibility, SEO, best practices; it returns no performance). Page speed is measured on the production build, never on `lt dev up`: `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url> --lighthouse`, see [performance.md](${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md#measuring).
 
 After each step, mark the checkbox **only if** the step actually passed. If it failed → Step 6.
 

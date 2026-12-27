@@ -101,6 +101,7 @@
 //   6  team or project could not be resolved (unknown or ambiguous name)
 
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const MARK_START = '===PICK_RESULT_JSON===';
@@ -747,6 +748,6 @@ function main() {
 }
 
 // Only run the CLI when executed directly — importing for tests must not fire it.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main();
 }

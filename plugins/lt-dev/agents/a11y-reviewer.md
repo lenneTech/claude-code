@@ -275,7 +275,7 @@ Validate image and media accessibility.
 - [ ] **SVG icons** inline have `aria-hidden="true"` (when alongside text)
 - [ ] **SVG icons** standalone have `aria-label` or `<title>` element
 - [ ] **Video/audio** has captions or transcript (if applicable)
-- [ ] **`loading="lazy"`** on below-the-fold images
+- [ ] **`loading="lazy"`** on below-the-fold images, never on the largest image of the first screen
 
 **Grep patterns:**
 ```bash
@@ -453,7 +453,7 @@ Validate that content is accessible to search engine crawlers.
 - [ ] **Sitemap** configured via `@nuxtjs/sitemap` or manual `public/sitemap.xml`
 - [ ] **No `noindex`** on important pages (check `<meta name="robots">`)
 - [ ] **Dynamic routes** included in sitemap config
-- [ ] **404 handling** — custom error page returns correct HTTP status
+- [ ] **404 handling** — custom error page returns correct HTTP status, and a global auth guard does not send unknown addresses to the login
 - [ ] **Redirect chains** — no multi-hop redirects (max 1 redirect)
 - [ ] **Clean URLs** — no query params for essential content
 
@@ -486,19 +486,32 @@ ls app/error.vue 2>/dev/null
 
 ### Phase 10: Bonus — Lighthouse Audit
 
-**Only if dev server is available.** Run Lighthouse accessibility, SEO, **and performance** audits.
+**Accessibility and SEO**, only if the dev server is available:
 
 ```
-Use mcp__plugin_lt-dev_chrome-devtools__lighthouse_audit on each changed page URL:
-- Categories: accessibility, seo, performance
+Use mcp__plugin_lt-dev_chrome-devtools__lighthouse_audit on each changed page URL.
+It returns accessibility, SEO, best practices and agentic browsing. It returns no performance score.
 ```
+
+**Performance** needs the production build, never the dev server (`lt dev up` included), and three runs per page:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url of each changed public page> --lighthouse
+```
+
+How to build it with `NUXT_PUBLIC_APP_ENV=production` (the `.output` of `check` may contain the bug reporter) and start
+it on a port of its own:
+`${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md`, section "Measuring". The script prints the
+median run for mobile and desktop. Its uncompressed-delivery findings belong to the performance-reviewer; pass them on in
+one line. Without a build that can run, report performance as not measured, never as a figure from the dev server. Stop
+the process you started.
 
 Report Lighthouse scores alongside manual findings:
 
-| Page | Accessibility | SEO | Performance |
-|------|--------------|-----|-------------|
-| /seasons | XX/100 | XX/100 | XX/100 |
-| /seasons/[id] | XX/100 | XX/100 | XX/100 |
+| Page | Accessibility | SEO | Performance mobile | Performance desktop |
+|------|--------------|-----|--------------------|---------------------|
+| /seasons | XX/100 | XX/100 | XX/100 | XX/100 |
+| /seasons/[id] | XX/100 | XX/100 | not measured | not measured |
 
 **Performance metrics to capture** (for cross-domain use by performance-reviewer):
 - Performance Score (target: >= 90)
@@ -511,7 +524,7 @@ Report Lighthouse scores alongside manual findings:
 
 **If dev server not available:**
 - Mark as "Skipped — dev server not running"
-- Recommend running locally: under `lt dev`: `lt dev up && lighthouse https://<slug>.localhost`; otherwise `pnpm run dev && lighthouse http://localhost:3001`
+- Recommend `lt dev up` (otherwise `pnpm run dev`) for the accessibility and SEO audit
 
 ---
 
@@ -536,9 +549,9 @@ Report Lighthouse scores alongside manual findings:
 **Overall: X%**
 
 ### Lighthouse Scores (Bonus)
-| Page | Accessibility | SEO | Performance | LCP | CLS | TBT |
+| Page | Accessibility | SEO | Performance (mobile / desktop, production build) | LCP | CLS | TBT |
 |------|--------------|-----|-------------|-----|-----|-----|
-| /path | XX/100 | XX/100 | XX/100 | X.Xs | X.XX | XXms |
+| /path | XX/100 | XX/100 | XX / XX, or "not measured" with the reason | X.Xs | X.XX | XXms |
 
 ### 1. ARIA & Roles
 [Findings with file:line references]
