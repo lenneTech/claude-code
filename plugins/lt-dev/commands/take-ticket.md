@@ -638,7 +638,7 @@ Stall guard: >3 full pipeline cycles without convergence on the same failure
 
 ### 7d. Frontend E2E Specifics
 
-- **Dev-server orchestration:** follow `managing-dev-servers` — use `lt dev up` if the project is registered (the lt-dev hook says so), otherwise `run_in_background: true` for `pnpm dev` / `pnpm start` + `pkill` after — never orphan dev servers.
+- **Dev-server orchestration:** follow `managing-dev-servers` — use `lt dev up` if the project is registered (the lt-dev hook says so), otherwise `run_in_background: true` for `pnpm dev` / `pnpm start`, stopped by its recorded PID — never orphan dev servers.
 - **Browser engines:** Playwright defaults to chromium; run the configured engines (check `playwright.config.ts` for `projects: [...]`).
 - **Headless on CI parity:** run E2E in the same mode CI uses (typically headless) to avoid local-only passes.
 - **Test data isolation:** test emails must use `@test.com` (TestHelper cleanup regex), same rule as the backend.

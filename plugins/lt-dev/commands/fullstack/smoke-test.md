@@ -45,10 +45,15 @@ two complete fullstack projects: one with a Nuxt app (nuxt-base-starter with a v
 
 | | Nuxt project | Angular project |
 |---|---|---|
-| `<name>`: folder, GitLab repo, TurboOps slug, swarm stacks | `--name`, default `lt-smoke-test` | the Nuxt name with `-ng` appended, `lt-smoke-test-ng` by default |
+| `<name>`: folder, GitLab repo, databases | `--name`, default `lt-smoke-test` | the Nuxt name with `-ng` appended, `lt-smoke-test-ng` by default |
+| `<slug>`: TurboOps project, registry namespace, swarm stacks (`<slug>-<stage>`) | the same as `<name>` | `ng-` in front of the Nuxt name, `ng-lt-smoke-test` by default |
 | `<domain>`: stage `production`; stage `dev` is `dev.<domain>`, each API `api.` in front | `<smoke-domain>` | `ng.<smoke-domain>` |
 
-In every step below, `<name>` and `<domain>` stand for the project at hand. Steps without a mark apply to both
+**The Angular slug differs from its name on purpose.** TurboOps refuses a slug that starts with another project's slug
+and a hyphen, because the two could overwrite each other's images in the registry: `lt-smoke-test-ng` is rejected as
+soon as `lt-smoke-test` exists. The folder keeps the reserved prefix that `lt dev prune` needs.
+
+In every step below, `<name>`, `<slug>` and `<domain>` stand for the project at hand. Steps without a mark apply to both
 projects, and the Nuxt project follows every one of them exactly as written; a step marked **Angular project**
 replaces or extends the Nuxt-specific text next to it for the Angular project only. The wildcard `*.<smoke-domain>`
 also covers the Angular hosts (`api.dev.ng.<smoke-domain>` included, per RFC 4592), and `<name>-ng` keeps the
@@ -177,7 +182,7 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
 ### Phase 2 — Local validation (error ⇒ base-repo fix, then continue)
 
 1. `lt dev up` → probe both URLs (`https://<slug>.localhost`, `https://api.<slug>.localhost/health-check`).
-2. `lt dev test` — **all** Playwright E2E tests must pass (25/25 in the starter state of 2026-07). The test stack runs the **built** app, which is exactly where build-only errors show up (e.g. SSR 500 from a duplicate unhead version) that dev mode swallows.
+2. `lt dev test` — every Playwright E2E test passes or is skipped by a condition its spec declares (2026-12-28: Nuxt 71 passed, 19 skipped; Angular 84 passed, 22 skipped). The reason of each skip stands in `projects/app/playwright-report`; `Servers not running` is a finding. The test stack runs the **built** app, which is exactly where build-only errors show up (e.g. SSR 500 from a duplicate unhead version) that dev mode swallows.
    **Angular project:** every spec under the starter's `tests/e2e/` must pass or be skipped by a condition the
    spec itself declares. The `ssr-proxy-headers.spec.ts` tests skip under `lt dev test`
    (`test.skip(!!process.env['LT_DEV_ACTIVE'], …)`), because Caddy sets the forwarded headers itself; the starter's CI
@@ -214,7 +219,7 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
     Both must exit 0; exit 3 means "not checked" and is no pass. `HTML, JS or CSS is not compressed` is always a
     finding. A performance score below its limit is measured once more when nothing else runs on the machine, and is a
     finding when it stays below; compression and KB do not depend on load. There is no limit for SEO, because
-    `/auth/*` is `noindex` on purpose. Reference (2026-12-27): Nuxt 341 KB, Angular 272 KB, both
+    `/auth/*` is `noindex` on purpose. Reference (2026-12-28): Nuxt 337 KB, Angular 319 KB, both
     100 / 100 / 100. Over 400 KB, first find what joined the start page; the limit is never raised to get past it.
 
     **Nuxt project:** the compression comes with `@lenne.tech/nuxt-extensions`, from 4.1.5 on
@@ -251,7 +256,7 @@ Phase 5 without an error.
 Everything runs through the TurboOps MCP and the CLI API (details and payloads:
 skill `deploying-to-turboops`):
 
-1. `create_deployment_project` (slug = `<name>`, customer lenne.Tech). Its response already carries the project's
+1. `create_deployment_project` (slug = `<slug>`, customer lenne.Tech). Its response already carries the project's
    CI/CD token as `plainToken`, so no separate token has to be minted (verified in two smoke runs on 2026-10-11).
    Keep it for step 2: it is shown only once.
 2. GitLab CI variables: `TURBOOPS_PROJECT` (plain) + `TURBOOPS_TOKEN` (`--masked --protected`) via `glab variable set`.
@@ -279,7 +284,8 @@ skill `deploying-to-turboops`):
      answers `400 Bad Request` to every host it does not know, and a stage domain becomes known only through this
      variable (or `NG_ALLOWED_HOSTS`). Any `NG_PUBLIC_APP_ENV` other than `production` makes the site noindex and
      switches the bug reporter on, so production gets exactly `production`.
-7. `lt deployment create --noConfirm` in the project → commit `.turboops.json`.
+7. `lt deployment create --domain <domain> --project <slug> --noConfirm` in the project → commit `.turboops.json`
+   (without `--project` it writes the folder name, which is wrong for the Angular project).
 
 ### Phase 5 — Baseline deploys + online check
 
@@ -416,7 +422,7 @@ up as well, not only the one that got further.
 5. Local Mongo: `lt dev prune --noConfirm` also removes orphaned smoke-test DBs (reserved `lt-smoke-test` prefix) automatically since CLI 1.38.0; the same sweep also runs on every `lt dev up` of any project. Direct drop commands may be blocked by a hook policy. In that case do not work around it; prune is the canonical way.
 5b. Server volumes: orphaned `<stack>_mongo_data` volumes remain after stage deletion and are reused by the next run. That is a data leak between runs, and the reason a fixed test email wrongly returns `400 Email already registered`. List them first, then delete exactly the volumes of this run's stacks and nothing else. The administration steps are in the internal marketplace (`plugins/*/reference/lt-smoke-test-environment.md`); without access to it, report the volumes as left over.
 6. `turbo logout` is not needed (the user login stays); the project's CI/CD token dies with the project.
-7. Final check, for every project of the run: its four stage URLs must return 404/default cert again, `glab repo view` 404, the TurboOps project list without `<name>`, no `<name>` DBs, no `$SMOKE_DIR/<name>`.
+7. Final check, for every project of the run: its four stage URLs must return 404/default cert again, `glab repo view` 404, the TurboOps project list without `<slug>`, no `<name>` DBs, no `$SMOKE_DIR/<name>`.
 
 ### Phase 8 — Report
 

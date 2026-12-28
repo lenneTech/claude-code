@@ -275,6 +275,11 @@ After each job finishes:
 | Exit non-zero, transient (network, image pull) | Retry up to 2 times before classifying as `FAIL` |
 | Job not runnable locally (missing secret, requires GitLab service like `gitlab-pages`) | `SKIPPED` — surface clearly in the report |
 
+**Red in CI, green here: look at the runner before the code** when two unrelated projects or branches turn red one after the
+other, or a job fails that passed on the same code. The real reason often stands in the log of the service container, far
+above the failing step: `mongo:27017 not reachable` at the end, `No space left on device` further up. Then the runner's
+disk and memory are the finding, a code change is not, and a retry helps only after it has space again.
+
 For `FAIL` outcomes, the consumer (when called from `/lt-dev:production-ready`) attempts remediation:
 
 | Failure category | Default fix |

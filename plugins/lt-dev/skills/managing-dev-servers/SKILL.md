@@ -17,7 +17,7 @@ The plugin's `detect-lt-dev` hook injects a context block on every prompt in the
 1. **"Active lt-dev project" with `session: yes`** — Project registered AND running. Use the URLs from the block. Do nothing extra; for browser tests / API calls use the URLs as-is.
 2. **"Active lt-dev project" with `session: no`** — Project registered, **not** running. For the **Playwright/E2E suite** run `lt dev test` (isolated parallel stack on a dedicated `<slug>-test` DB — never touches dev data, auto-teardown). For **manual browser tests, Chrome DevTools MCP, or API probes**, run `lt dev up` first. The "lt-dev ticket worktree … stack not up yet" block is this case for an isolated per-ticket stack: run `lt dev up` in that worktree.
 3. **"lt-Stack project detected — not yet migrated"** — The repo uses `@lenne.tech/*` packages but has no registry entry. When it has the layout `lt dev` serves (a `projects/api/` or `projects/app/` directory, or at the root `src/config.env.ts` or `nest-cli.json` (API) or `nuxt.config.ts` or `angular.json` (app)), run `lt dev init` (idempotent, safe — patches legacy ports, registers, updates CLAUDE.md), then `lt dev up`; do not start `pnpm dev` / `pnpm start` as a workaround. Without that layout (a library, the lt CLI, a plugin repo) the block is a misdetection, and `lt dev init` would stop with "No lt project detected at this path": continue as case 4.
-4. **No block** — A project `lt dev` does not serve. Use the classic `run_in_background: true` + `pkill` pattern documented below. Exception: in a subagent that is not an lt-dev agent (general-purpose, Explore, another plugin's agent) the block never arrives, so its absence proves nothing. There, check yourself what the hook checks: the case 3 layout plus lt evidence (an `lt.config.json`, an `@lenne.tech/*` dependency in `package.json` or `projects/api|app/package.json`, or a root package named `@lenne.tech/*` or after an lt starter); a plain Nuxt or NestJS app without it stays on the classic pattern. With both, run `lt dev status`: a registered project prints its URLs (and "no `lt dev up` session active" when it is down, then continue as case 2), while "Not registered" means case 3.
+4. **No block** — A project `lt dev` does not serve. Use the classic `run_in_background: true` + recorded PID pattern documented below. Exception: in a subagent that is not an lt-dev agent (general-purpose, Explore, another plugin's agent) the block never arrives, so its absence proves nothing. There, check yourself what the hook checks: the case 3 layout plus lt evidence (an `lt.config.json`, an `@lenne.tech/*` dependency in `package.json` or `projects/api|app/package.json`, or a root package named `@lenne.tech/*` or after an lt starter); a plain Nuxt or NestJS app without it stays on the classic pattern. With both, run `lt dev status`: a registered project prints its URLs (and "no `lt dev up` session active" when it is down, then continue as case 2), while "Not registered" means case 3.
 
 If `lt dev up` later complains that Caddy is missing or the daemon is not running, run `lt dev install` first. One-time per machine:
 
@@ -176,8 +176,21 @@ cache stays under Docker's own size limit.
 
 1. **Start with `run_in_background: true`** — Claude Code tracks the process and surfaces its output on demand.
 2. **Wait for readiness before interacting** — poll for the port/log signal (`curl http://localhost:3000/health`, `pgrep -f "nest start"`, or a log line in the Bash output) instead of blind `sleep`.
-3. **Stop the process after the test/validation** — use `pkill -f "<process-name>"` (e.g. `pkill -f "nuxt dev"`, `pkill -f "nest start"`, `pkill -f "build --watch"`; an Angular dev server: `pkill -f "@angular/cli/bin/ng.js serve"`, the command `scripts/dev.mjs` spawns).
+3. **Stop exactly that process after the test/validation** — by the PID recorded at start, never by name: other sessions run the same commands.
 4. **Ask before leaving a server running** — if the user might want to continue interactive debugging, confirm explicitly rather than assuming.
+
+```bash
+# Start, in a Bash call with run_in_background: true. exec keeps the recorded PID valid.
+echo $$ > "${TMPDIR:-/tmp}/<project>-dev.pid"; exec pnpm run dev
+
+# Stop, then check that the port is free
+kill "$(cat "${TMPDIR:-/tmp}/<project>-dev.pid")"
+lsof -nP -iTCP:<port> -sTCP:LISTEN
+```
+
+One PID file per process (API, app, watch build). A child that still holds the port is ended by the PID `lsof` prints, after `ps -o command= -p <pid>` shows that it belongs to this project.
+
+**PID unknown** (started without a record): read `pgrep -fl "<full command line>"` first and `kill` only the PIDs that are yours. `pkill -f "<full command line>"` is the last resort, when every listed process is yours. Options always go **before** the pattern: BSD `pkill` (macOS) reads whatever follows the first pattern as further patterns, so in `pkill -f "nuxt dev" -u $USER` the user name matches the path of nearly every process and ends other sessions, Docker and the browser. The `block-dangerous-bash` hook denies that form, generic patterns (`node`, `claude`, `docker`, a bare variable) and `kill -1`.
 
 ## Waiting is work — do not hand the turn back for it
 
@@ -191,7 +204,8 @@ and carry on when it reports back.
 for i in $(seq 1 60); do
   ST=$(glab api "projects/<ns>%2F<repo>/merge_requests/$MR" \
         | node -e "let s='';process.stdin.on('data',d=>s+=d)
-                   .on('end',()=>console.log(JSON.parse(s).head_pipeline?.status||'unknown'))")
+                   .on('end',()=>{const m=JSON.parse(s),p=m.head_pipeline;
+                     console.log(p&&p.sha===m.sha?p.status:'waiting')})")
   case "$ST" in
     success)          echo ">>> GREEN"; break ;;
     failed|canceled)  echo ">>> RED"; break ;;
@@ -199,6 +213,11 @@ for i in $(seq 1 60); do
   sleep 30
 done
 ```
+
+**Compare the commit, not only the status.** Right after a push the MR still carries the green pipeline of the
+previous commit, and a loop that reads only the status reports it. With merged results pipelines `p.sha` is a merge
+commit and never equals `m.sha`: compare the pipeline's second parent there, or wait for a pipeline id newer than the
+one noted before the push.
 
 Better still, put the WHOLE chain in one script — commit, push, MR, wait, merge,
 promote, wait, deploy — so a multi-stage landing runs to its actual end instead
@@ -230,14 +249,14 @@ Orphaned dev servers block the Claude Code main loop. The session appears to han
 
 ## Gotchas
 
-- **"Unfurling..." with no token consumption** — This is the most-missed symptom. The spinner continues but nothing is happening. It means a background process was started uncontrolled and is holding the main loop. Recovery requires the user to press ESC; no retry will help. Prevention: always use `run_in_background: true` + eventual `pkill`.
+- **"Unfurling..." with no token consumption** — This is the most-missed symptom. The spinner continues but nothing is happening. It means a background process was started uncontrolled and is holding the main loop. Recovery requires the user to press ESC; no retry will help. Prevention: always use `run_in_background: true` and stop the process by its PID.
 - **Auth requires consistent BASE_URL/APP_URL — not a specific port number.** Better Auth derives passkey origin and trusted origins from `BASE_URL` (API) and `APP_URL` (App). When `lt dev up` is used, these are set automatically to the project's HTTPS URLs (`https://api.<slug>.localhost`/`https://<slug>.localhost`) — auth works regardless of internal port. The legacy "3000/3001 only" rule applies ONLY to projects that have not yet been migrated to env-aware config (run `lt dev init` to migrate). For non-lt projects with hardcoded ports, the original rule still holds: starting on a different port silently breaks auth.
 - **Cookies between API and App** — Under `lt dev up` / `lt dev test`, both subdomains share the parent `.<slug>.localhost` so Better Auth's `crossSubDomainCookies` (auto-enabled in the local baseline when `BASE_URL` is set) makes session cookies visible across both. The `NUXT_PUBLIC_API_PROXY=false` default is intentional — the vite-proxy hack is no longer needed. **E2E cookie INJECTION caveat:** a real `Set-Cookie: Domain=<slug>.localhost` is a DOMAIN cookie (RFC 6265: sent to subdomains incl. `api.<slug>.localhost`), but Playwright `addCookies({ domain })` with a BARE domain (no leading dot) is stored HOST-ONLY and is NOT sent to the API subdomain → the cross-origin `/iam/get-session` returns `null` → auto-logout to `/auth/login`. When injecting a captured session, prefix a leading dot for multi-label hosts (`.<slug>-test.localhost`); single-label hosts (CI/`localhost`) stay host-only. See `developing-lt-frontend/reference/e2e-testing.md`.
 - **A green `lt dev test` does NOT prove the CI path — the two run different `NODE_ENV`s.** `lt dev test` starts the API with `NODE_ENV=local`; a GitLab pipeline starts it with `NODE_ENV=ci` (and Docker-compose stages use `develop`/`test`/`production`). Anything that differs per environment — cookie handling, `exposeTokenInBody`, seeds, cron jobs, fail-fast guards — is therefore **untested locally no matter how green the suite is**. This is not hypothetical: a project whose whole Playwright suite passed locally had every authenticated spec fail in CI, because `exposeTokenInBody` (set in `e2e`/`ci`, not in `local`) put a JWT in the session cookie and the session could never be restored. Two full pipeline cycles were spent before the environment difference was even suspected. **When a feature touches authentication, sessions, cookies, seeding or env-gated config, reproduce the CI stack locally before pushing:** start the built API with the pipeline's `NODE_ENV` and env vars, start the built app, and run Playwright against it. That is a few minutes; a red pipeline shard is thirty.
 - **`lt dev test` expects the PROJECT to reset the test DB — it does not do it itself.** The CLI hands the isolated DB over as `MONGO_URI` and relies on the project's Playwright `globalSetup`/`globalTeardown` to empty it. A project without one accumulates data run over run; the failures then look like flaky tests but are leftovers (a spec opening "the Lieferschein type" finds one a run left behind weeks ago). Verify the hook exists. Prefer **teardown** over setup: the API seeds its initial administrator while booting, which happens BEFORE Playwright runs — dropping the database at that point deletes the account every spec signs in with, and the whole suite dies on the auth setup. Guard the drop on the database name (`endsWith('-test')`) so a misconfigured `MONGO_URI` can never wipe development data.
-- **`pnpm build --watch` is a dev server too** — Framework-linking workflows run both `pnpm build --watch` and `pnpm dev` in parallel. The watch process is easy to forget in cleanup because it produces less visible output. Track it like any other server and `pkill -f "build --watch"` when done.
-- **`pkill` reaches across sessions, and that is the failure nobody expects** — `pkill -f "nuxt dev"` kills every matching process belonging to your OS user, including the dev server a **parallel Claude Code session** started for its own work. The peer then watches its server die mid-walk with no cause it can see from inside its own session. `lt dev up`/`lt dev down` avoid this entirely (they own their processes per project), which is the strongest reason to prefer them in a machine that runs several sessions. For a non-lt project, record the PID at start and kill by PID. Before any broad `pkill`, `ListAgents` tells you whether a peer is even live; see the `coordinating-peer-sessions` skill for what to do when one is.
-- **`pkill -f "<name>"` matches too broadly with short names** — `pkill -f "dev"` can kill unrelated processes (e.g. `devtools`, `developer`). Always match the full command: `pkill -f "nuxt dev"`, `pkill -f "nest start"`, `pkill -f "pnpm build --watch"`.
+- **`pnpm build --watch` is a dev server too** — Framework-linking workflows run both `pnpm build --watch` and `pnpm dev` in parallel. The watch process is easy to forget in cleanup because it produces less visible output. Record its PID like that of any other server and stop it when done.
+- **`pkill` reaches across sessions, and that is the failure nobody expects** — `pkill -f "nuxt dev"` kills every matching process belonging to your OS user, including the dev server a **parallel Claude Code session** started for its own work. The peer then watches its server die mid-walk with no cause it can see from inside its own session. `lt dev up`/`lt dev down` avoid this entirely (they own their processes per project), which is the strongest reason to prefer them in a machine that runs several sessions. For a non-lt project, record the PID at start and kill by PID. Before any `pkill`, `ListAgents` tells you whether a peer is even live; see the `coordinating-peer-sessions` skill for what to do when one is.
+- **`pkill -f "<name>"` matches too broadly with short names** — `pkill -f "dev"` can kill unrelated processes (e.g. `devtools`, `developer`). When the PID is unknown, match the full command line, with the project path where it has one.
 
 ## Integration Points
 
@@ -258,7 +277,7 @@ If two projects compete for the same internal port:
 
 1. Run `lt dev status --all` to see which projects are registered + running.
 2. For lt-aware projects: `lt dev down` on the other project before `lt dev up` on the new one — internal ports are auto-allocated, so collisions are extremely rare.
-3. For non-lt processes still bound to a port: `lsof -iTCP -sTCP:LISTEN -nP -iTCP:<port>` to find the PID, `pkill -f "<matching process>"` to free it.
+3. For non-lt processes still bound to a port: `lsof -iTCP -sTCP:LISTEN -nP -iTCP:<port>` to find the PID, `ps -o command= -p <pid>` to confirm it is yours, `kill <pid>` to free it.
 4. If Caddy itself fails to bind 80/443: `lt dev doctor` will identify the culprit. Stop the conflicting webserver, then re-run `lt dev install` (it bootstraps the lt-dev LaunchAgent / systemd unit, no `brew services` involved).
 
 Do NOT pick a random alternative port for non-migrated projects — their hardcoded auth config will not match. Either migrate the project with `lt dev init`, or fix the collision and use the original port.
@@ -269,7 +288,7 @@ Before reporting a task complete:
 
 - [ ] If `lt dev up` was used: `lt dev down` was called (or the user explicitly agreed to leave it running)
 - [ ] Every Chrome DevTools MCP tab opened during testing was closed via `close_page`, and the last `close_page` response listed only `about:blank`, so the hook closed the browser (this is independent of the dev-server keep/stop decision). No further DevTools call to check: it would start a fresh browser
-- [ ] All background servers started via `run_in_background: true` have been terminated with `pkill`
+- [ ] All background servers started via `run_in_background: true` have been terminated by their recorded PID
 - [ ] `pgrep -f "nuxt dev"` and `pgrep -f "nest start"` (and any `build --watch`) return no matches — or the user has been asked and agreed to leave them running
 - [ ] The active project's URLs are free (use `lt dev status` for lt-projects, `lsof -i :3000 -i :3001` for the default fallback) unless the user asked for a running server
 - [ ] Every container (removed with `-v`), stack, image, worktree and clone this task created is gone (`docker ps -a --filter name=<run>`, `docker image ls <purpose>-<run>`, `git worktree list`), and nothing this task did not create was removed

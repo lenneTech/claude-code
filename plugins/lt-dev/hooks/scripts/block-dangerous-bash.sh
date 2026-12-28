@@ -45,12 +45,24 @@ echo "$COMMAND" | grep -qE 'rm\s+(-[rfR]+\s+)?(/\s|/\*|/\s*$|~/\s|~/\*|~/?\s*$|\
 # or `rm -r -fo C:\` never matches the rule above. Checked per statement, so a harmless
 # -Recurse in one statement cannot combine with a root path in another. PowerShell is
 # case-insensitive, hence the lowercasing; quotes are dropped so 'C:\' matches like C:\.
+# One grep picks the delete statements first, so a long heredoc starts no process per line.
 while IFS= read -r stmt; do
-  echo "$stmt" | grep -qE '(^|[^a-z0-9-])(remove-item|ri|rm|rmdir|rd|del|erase)[[:space:]]' || continue
   echo "$stmt" | grep -qE '[[:space:]]-r[a-z]*([[:space:]:]|$)' || continue
   echo "$stmt" | grep -qE '(^|[[:space:]=,])(([a-z]:|~|\$home|\$env:(userprofile|homedrive|systemdrive))[\/]?\*?|[\/]\*?)([[:space:],)]|$)' \
     && deny "Blocked: recursive delete of a drive root or home directory is too dangerous."
-done <<< "$(printf '%s\n' "$COMMAND" | tr -d "\"'" | tr '[:upper:]' '[:lower:]' | tr ';|&' '\n\n\n')"
+done <<< "$(printf '%s\n' "$COMMAND" | tr -d "\"'" | tr '[:upper:]' '[:lower:]' | tr ';|&' '\n\n\n' \
+  | grep -E '(^|[^a-z0-9-])(remove-item|ri|rm|rmdir|rd|del|erase)[[:space:]]')"
+
+# ── Broad process kills ──
+# Several sessions, Docker and the browser share one user account, so a kill by a broad pattern ends
+# all of them. BSD pkill (macOS) also reads every option after the first pattern as another pattern:
+# in `pkill -f <pattern> -u $USER` the user name matched the path of nearly every process.
+# _broad-kill.awk reads the command as a shell would, so a commit message that mentions pkill passes.
+if [[ "$COMMAND" == *kill* ]]; then
+  REASON=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk -f "${0%/*}/_broad-kill.awk" 2>/dev/null)
+  [ -n "$REASON" ] \
+    && deny "Blocked: this kill can end foreign processes (other sessions, Docker, the browser): $REASON. Note the PID when you start a process and end only that one (kill <pid>), or read the matches of pgrep -fl first and use a full command line as the pattern. Options always go before the pattern."
+fi
 
 # ── Git destruction ──
 # The force flag must be a whole token: `--force…` or a short-flag cluster containing f (-f, -uf).

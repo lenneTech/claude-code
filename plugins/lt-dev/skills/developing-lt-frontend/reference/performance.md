@@ -99,6 +99,12 @@ time; HTML in a Nitro plugin. Rules for a plugin of your own, each learned from 
   option.
 - **What is loaded on demand must not be prefetched while it is switched off.** Nuxt adds a `prefetch` link for every dynamic
   import; a disabled tool still costs 60-300 KB on every page that way.
+- **From about 100 entries on, use `USelectMenu` instead of `USelect`.** `USelect` builds every entry while the page loads,
+  also when it is closed or disabled; `USelectMenu` builds them when it opens (reka-ui 2.11, read in its source), and
+  `virtualize` keeps the opening fast on very long lists. Where `USelect` stays, a dependent field gets its entries only
+  once its parent has a value: `:items="parent ? children : []"`. Three chained fields with 13, 284 and 432 entries
+  blocked a phone for 450 ms; with empty dependent fields the total blocking time fell from 210 to 4 ms (local median,
+  Lighthouse 13.8.0).
 
 ## Layout shifts on page changes
 
@@ -184,6 +190,9 @@ stays as it is) and image problems as notices, and exits 0 (clean), 1 (finding) 
 - `lighthouse_audit` of the Chrome DevTools MCP returns accessibility, SEO, best practices and agentic browsing, but
   **no performance**.
 - PageSpeed Insights reaches only public addresses, not a stage behind a login.
+- **A changed PageSpeed Insights score alone is no regression.** The same page scored 93 and 81 on one day. Measure the
+  same state locally before looking for a cause: with unchanged blocking time and size there, the difference comes from
+  the measurement.
 
 Build and start it next to a running stack, in directories and on a port of its own:
 

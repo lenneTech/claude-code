@@ -142,6 +142,14 @@ An isolated worktree is branched from the repository's **default branch**, not f
 
 Details and the rebase consequence: [worktree-guide.md](${CLAUDE_SKILL_DIR}/worktree-guide.md#worktree-base-branch).
 
+## Keeping subagents moving
+
+A subagent that waits on a command keeps showing as running, so a hang looks like work.
+
+- **Every order says:** give long commands a `timeout`, use the non-interactive form (`--yes`, `--noConfirm`, `BatchMode=yes`) of anything that could ask, and stop only processes whose PID was recorded.
+- **Check for the last action, not the status.** With agents running for longer than 20 minutes, look at when each one last did something (the time of its transcript or of its files). Nothing for 15 minutes without a known long command: look at what it waits for, stop it, and resume with what it already has.
+- **Independent targets run at the same time**, one change per target (server, repository, branch). While they run, the caller does the next independent piece: check a finished state, prepare the report.
+
 ## Accepting a subagent's report
 
 A subagent's final message is its report, not proof that the work is done. On long tasks with several parts, a model can end a turn with a text-only progress report, and for a subagent that message becomes the final report. So the caller:

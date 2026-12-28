@@ -165,7 +165,7 @@ lt dev up                  # starts nest-server-starter behind Caddy under https
 # or (non-lt fallback): pnpm dev    # default port 3000
 ```
 
-**Use `run_in_background: true` for `pnpm build --watch`. Clean up with `pkill -f "build --watch"` when done.** For the starter dev server, prefer `lt dev up`/`lt dev down` — see `managing-dev-servers` skill.
+**Use `run_in_background: true` for `pnpm build --watch`. Record its PID and stop only that process when done.** For the starter dev server, prefer `lt dev up`/`lt dev down` — see `managing-dev-servers` skill.
 
 ### 3. Validate
 
@@ -218,7 +218,7 @@ lt dev up                  # starts nuxt-base-starter behind Caddy under https:/
 # or (non-lt fallback): pnpm dev    # default port 3001
 ```
 
-**Same dev-server lifecycle rules apply — prefer `lt dev up`/`down`, use `run_in_background: true` + `pkill` for the framework `pnpm build --watch` side.**
+**Same dev-server lifecycle rules apply — prefer `lt dev up`/`down`, use `run_in_background: true` + the recorded PID for the framework `pnpm build --watch` side.**
 
 ### 3. Validate
 
@@ -283,7 +283,7 @@ ng-base has only `main`: a draft PR into `main`, with specs. Never tag: a `v*` t
 - **Version mismatch** — starter expects a peer dependency range that does not match the linked framework version. Usually surfaces as a TS type mismatch. Fix: bump the framework's `package.json` version locally or adjust peer ranges for the test cycle (do NOT commit starter-side peer-range changes from this workflow).
 - **Foreign uncommitted changes in the clone** — `git status` shows edits nobody in this session made. Cause: a parallel session is working the same base repo, and the house rule keeps that work uncommitted. Fix: `change-provenance.sh` to attribute them and `ListAgents` to confirm, then leave them alone and report them. Where they sit in code your own change touches, one `ORIGIN` before you build on top. Never `git checkout --` or stash a peer's work.
 - **Forgotten unlink** — starter continues to resolve the linked framework on the next branch or project. Fix: always run the unlink step at the end; verify via `pnpm why @lenne.tech/nest-server`.
-- **Port collision** — a leftover dev server from a previous iteration is still bound. Fix: `lt dev status --all` to see which project owns it, then `lt dev down` in that project (or `pkill` the process for non-lt projects).
+- **Port collision** — a leftover dev server from a previous iteration is still bound. Fix: `lt dev status --all` to see which project owns it, then `lt dev down` in that project (for non-lt projects: `kill` the PID that `lsof` shows for the port, once it is confirmed yours).
 
 ## Related Skills & Agents
 

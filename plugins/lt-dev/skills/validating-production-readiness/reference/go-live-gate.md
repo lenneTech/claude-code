@@ -36,7 +36,12 @@ production gets single reading requests only, for the (live) rows. Every reviewe
 
 1. **Independent reviewers per area.** Spawn `lt-dev:security-reviewer` over the range (full scope: one each for backend,
    frontend and infrastructure, told to audit the existing code instead of a diff). Every finding needs its place in the
-   code and a reproduced attack.
+   code and a reproduced attack. Every container and process a reviewer starts carries a name with a prefix you give it,
+   so that you can clean up after it.
+   **A reviewer can break off** because the model declines to reproduce attacks, which shows as an API error. Do not
+   work around it by rewording the order. Have the protections of that area checked by reading the code instead, list the
+   attacks that were not run under „Nicht geprüft“, and let the user decide about the release; an unattended run stops
+   before the merge. Then stop and remove what the reviewer left running, by its prefix only.
 2. **Verify each finding yourself** before it counts; a good part does not hold. "Not affected" is said only when the
    test that reproduces the attack is green on this code.
 3. **Packages and runtime, on every long-lived branch:** `pnpm audit`,
@@ -119,5 +124,6 @@ Goes into the release MR/PR description, in German, before the merge:
 ## Right after the release
 
 The commit in the health or meta endpoint is the released one, no restarts, memory steady, no new error lines, the real
-pages load. Then repeat the delivery check on production, and run PageSpeed Insights where the pages are public. Real
+pages load. Then repeat the delivery check on production, and run PageSpeed Insights where the pages are public. Its score
+varies between runs: hold a drop against a local measurement of the same state before calling it a regression. Real
 visitor data (Core Web Vitals) covers 28 days, so it still contains old visits.

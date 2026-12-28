@@ -196,6 +196,7 @@ Rules for the body:
 
 - **Fix first.** A finding worth acting on that the running task can fix is fixed there. A ticket only when the fix
   needs access this run does not have, a decision only the user can make, or clearly more effort than the task itself.
+  Small leftovers go into the same MR/PR together, not into a ticket each.
   Work with no concrete benefit is neither fixed nor filed.
 - **Search before filing, and report what the search found.**
 - **Triage, or the unstarted state when the team has no Triage. Never Backlog.**
