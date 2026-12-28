@@ -8,6 +8,7 @@ Rules that keep a public page fast, and how to check them. They apply to Nuxt an
 - [Images](#images)
 - [Compression](#compression)
 - [JavaScript](#javascript)
+- [Layout shifts on page changes](#layout-shifts-on-page-changes)
 - [Accessibility and SEO audits](#accessibility-and-seo-audits)
 - [Measuring](#measuring)
 
@@ -15,8 +16,7 @@ Rules that keep a public page fast, and how to check them. They apply to Nuxt an
 
 ## What makes the difference
 
-Measured on a live project (2026-12, start page, PageSpeed Insights: mobile 85 to 100, desktop 77 to 100, 8.1 MB to
-about 0.5 MB), in this order:
+In this order, with the effect measured on a start page full of images (2026-12, PageSpeed Insights):
 
 1. Images in the size they are shown in, as WebP (hero image 957 KB to 28-81 KB)
 2. JS and CSS compressed (CSS 244 to 28 KB, main JS 536 to 153 KB)
@@ -24,7 +24,7 @@ about 0.5 MB), in this order:
 4. Fixed dimensions on every image (layout shift 0.13 / 0.25 to 0)
 5. Large dialogs and widgets out of the first load (main JS 838 to 536 KB)
 
-No review had reported any of it: the code looked right, and only the delivered page showed it.
+The code alone shows none of it, so the delivered page is what gets measured.
 
 ## Images
 
@@ -97,6 +97,57 @@ time; HTML in a Nitro plugin. Rules for a plugin of your own, each learned from 
   [modals.md](./modals.md#large-modals-on-public-pages).
 - **A third-party module can land in every bundle even when it is switched off.** Look at the built output, not at the
   option.
+- **What is loaded on demand must not be prefetched while it is switched off.** Nuxt adds a `prefetch` link for every dynamic
+  import; a disabled tool still costs 60-300 KB on every page that way.
+
+## Layout shifts on page changes
+
+Lighthouse measures only the first load, so a page can show a layout shift of 0 there while visitors who move through the
+site fail the Core Web Vitals. A bar of 127 px above `<main>` that disappears on a page change counts 0.15 on a phone
+screen (measured on a test page); 0.1 is the limit for "good".
+
+- **What appears or disappears per route belongs inside `<main>`**, not above it.
+- **`<main>` starts at the same place on every route.** The top margin of a first child collapses through it and moves it as
+  well; padding or `display: flow-root` on `<main>` prevents that.
+- **Keep it as an E2E test** that walks the public page types, against the production build: a dev server loads modules
+  one by one, which can add shifts of its own. The limit is 0.02 per page change.
+- **The page's code and the API both answer late in it, on purpose.** Shifts within 500 ms of a click do not count, so a
+  fast local answer hides them. Which of the two decides depends on the page: with a delayed API alone the test stayed
+  green on a page that shows a placeholder at once and drops the bar when its code has arrived.
+
+```ts
+import { expect, test } from '@playwright/test';
+
+test('page changes do not shift the layout', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const store = window as unknown as { layoutShift: number };
+    store.layoutShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { hadRecentInput: boolean; value: number })[]) {
+        if (!entry.hadRecentInput) store.layoutShift += entry.value;
+      }
+    }).observe({ buffered: true, type: 'layout-shift' });
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  // only now, after hydration: the start page itself loads normally
+  const delay: Record<string, number> = { fetch: 1200, script: 900, xhr: 1200 };
+  await page.route('**/*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, delay[route.request().resourceType()] ?? 0));
+    await route.continue();
+  });
+
+  for (const name of ['Search', 'Contact']) {        // one link per public page type
+    await page.evaluate(() => ((window as unknown as { layoutShift: number }).layoutShift = 0));
+    await page.getByRole('link', { name }).first().click();
+    await page.waitForTimeout(3500);                 // late code, late API answer, rendering
+    const shift = await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift);
+    expect(shift, `layout shift on the way to ${name}`).toBeLessThan(0.02);
+  }
+});
+```
+
+See it fail first: put a block above `<main>` that disappears on one route.
 
 ## Accessibility and SEO audits
 
@@ -104,7 +155,8 @@ Lighthouse rates these audits all or nothing, so one weak text costs several poi
 
 - Text contrast at least 4.5:1, placeholders included. Nuxt UI's `dimmed` was at 3.7:1, `text-muted` at 5.9:1.
 - Headings without a gap (`h1`, `h2`, `h3`), also in HTML that editors maintain.
-- Click targets at least 24 px, or enough space around them.
+- Click targets at least 24 px, or enough space around them. A target covered by another one counts as too small
+  (overlapping markers on a phone).
 - A meta description on every public page.
 - An unknown address answers 404: [nuxt.md → Unknown addresses](./nuxt.md#unknown-addresses).
 

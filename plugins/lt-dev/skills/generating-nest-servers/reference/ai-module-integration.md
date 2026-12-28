@@ -217,7 +217,7 @@ export class AiProvidersModule implements OnModuleInit {
 
 Hand the provider the `fetch` from the builder context: it is what applies `ai.allowedBaseUrlHosts` to the provider's requests.
 
-**Guards on `@nestjs/ai` and `@nestjs/mcp` calls.** In any project with one of these packages installed, the framework's global guards decide agent function and MCP tool calls on the request the call runs in, never on the tool arguments (before 12.10.0 a model could pass `{ "user": { "roles": ["admin"] } }` as arguments and be read as that caller). A request-less caller (a queue job's `caller: { user, scopes }`, a durable run, MCP over stdio) is anonymous: public methods run, everything else answers 401. A job that runs a role-gated agent function authenticates and passes `caller: { request }`.
+**Guards on `@nestjs/ai` and `@nestjs/mcp` calls.** In any project with one of these packages installed, the framework's global guards decide agent function and MCP tool calls on the request the call runs in, never on the tool arguments. A project with one of these packages runs nest-server 12.10.0 or later. A request-less caller (a queue job's `caller: { user, scopes }`, a durable run, MCP over stdio) is anonymous: public methods run, everything else answers 401. A job that runs a role-gated agent function authenticates and passes `caller: { request }`.
 
 ## Mandatory check before completing the integration
 

@@ -49,11 +49,8 @@ A CVE inside a **framework-pinned** dependency cannot be closed with an override
 versions; overriding past that pin overrules the framework and produces a combination
 nobody tested. Raise the framework instead — it ships the patched version.
 
-Real incident (offers, 2026-07): a critical `better-auth` advisory was "fixed" via
-override. `pnpm audit` went green and an API test went red. The correct fix was
-nest-server `11.25.2 → 11.27.6`. Afterwards the `@nestjs/*` family had to be aligned
-to the framework's pin (`11.1.23`), because two copies of `@nestjs/schedule` broke the
-build with a type error that pointed nowhere near the cause.
+An override can turn `pnpm audit` green and an API test red. After raising the framework, align the `@nestjs/*` family
+to its pin: two copies of `@nestjs/schedule` break the build with a type error that points nowhere near the cause.
 
 Practical consequence: when a security finding sits in a framework-pinned dependency,
 **stop and raise the framework** (or report it blocked if no release carries the fix).

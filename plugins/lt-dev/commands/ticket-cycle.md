@@ -185,6 +185,7 @@ would ask anyway is parked (or halted, when it is environmental), never asked.
 | git:ship STEP 2, dev-submit STEP 1: uncommitted changes | question | `--unattended`: this run's paths only, foreign paths held out |
 | git:ship STEP 7b: second infra flake in a row | question | park; halt when the runner is unavailable |
 | git:ship STEP 7c: retry cap | stop | park |
+| git:ship Go-Live Gate: a finding stops a merge into production | stop | park |
 | git:ship STEP 8: merge confirmation | question | `--auto-merge` (after the green pipeline) |
 | git:ship STEP 10a, dev-submit STEP 0: no Linear ID in the branch | question | cannot occur (the cycle's branch carries it); park if it does |
 | git:ship STEP 10c, dev-submit STEP 3: comment preview | question | `--unattended`: posted without preview |

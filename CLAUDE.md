@@ -420,6 +420,10 @@ That sentence is why the rule around it exists. It names a concrete failure, so 
 
 **Do not** turn this into a licence for version chatter. "Added in v5.4.0", "new since 2.1.80", "recently changed" in a description are still exactly what the rules above forbid.
 
+**Security is the exception to this exception.** This repository is public. A security incident, a weakness of a running
+system and everything about our own infrastructure stay out of it: here stands the rule with the principle it protects, the
+precise version belongs in the private marketplace. The same holds for findings from customer projects, also anonymous ones.
+
 The test: does the passage explain **why a rule exists** (keep), or merely **when something was built** (cut)?
 
 ## Creating New Elements
@@ -545,12 +549,12 @@ Plugins liefern NUR **anonymisierte Beispiele** (ohne Rechtsform, z. B. „Beisp
 **Schutzschichten** (nach dem Klonen einmalig `scripts/install-hooks.sh` ausführen):
 - `scripts/scan-secrets.sh` — Scanner (Secrets, 32-Hex-Tokens, `/Users/`-Pfade, Kunden-Roster mit Rechtsform).
   Zusätzlich Check 7: Kunden-/Projektnamen **ohne** Rechtsform aus der Sperrliste `public-denylist.txt` im privaten Repo `claude-code-internal` (Geschwister-Checkout oder `LT_PUBLIC_DENYLIST`). Dieselbe Liste sperrt interne Infrastruktur: Server-IPs, interne Hostnamen (GitLab, Smoke-Test-Domain), Server- und Runner-Namen, TurboOps-IDs und interne Plugin-Namen, sofern sie kein allgemeiner Begriff sind. Im öffentlichen Repo stehen dafür Platzhalter wie `<gitlab-host>`. Die Liste liegt bewusst nicht hier, sonst veröffentlicht sie genau diese Werte.
-  Die Liste hinkt nicht hinterher: Der Scanner holt sie über `bun scripts/build-public-denylist.ts --print` aus dem privaten Repo, und der Generator führt dabei die Datei mit den **lokalen** lt-time-Stammdaten (`~/.lt-time/mapping`) zusammen. Ein neuer Kunde ist damit gesperrt, sobald er in der Zeiterfassung steht, auch bevor jemand die Liste neu erzeugt hat. Der Generator meldet außerdem lokale Kundenprojekt-Ordner (`LT_CUSTOMER_PROJECT_DIRS`, Standard `~/code/customers:~/code/projekte`), die kein Muster abdeckt. Neue Aliase, Ansprechpartner und Infrastruktur weiterhin von Hand dort eintragen. Vorfall 2026-10-06: ein Kundenname stand in einem öffentlichen lt-offers-Skill, weil er nur in den lokalen Stammdaten stand, nicht in der Liste.
+  Der Scanner holt den aktuellen Stand über das private Repo; neue Einträge werden dort gepflegt.
   Check 8 fängt Namen, die keine Liste kennt: ein großgeschriebenes Wort, das im Repo noch nie vorkam, in einer **neu hinzugefügten** Zeile neben einem Kunden-Hinweiswort (customer, Kunde, Kundenprojekt, Auftraggeber). Läuft bei `--staged` (pre-commit) und `--range` (pre-push, CI).
 - `.githooks/pre-commit` + `.githooks/pre-push` — blocken lokal vor Commit/Push. pre-push prüft den ganzen Stand und zusätzlich jeden gepushten Bereich mit Check 8.
-- `.github/workflows/secrets-guard.yml` — CI-Backstop (serverseitig, lokal nicht umgehbar): ganzer Stand, gepushter Bereich mit Check 8, Selbsttest des Scanners (`scripts/__tests__/scan-secrets.test.sh`). Check 7 läuft hier nicht, die Sperrliste gibt es auf GitHub bewusst nicht.
-- Interne Prüfung mit der Sperrliste (ADR-020): Ein zeitgesteuerter Job in `claude-code-internal` durchsucht `main` und jeden offenen PR, dessen Branch in diesem Repo liegt, mit `public-denylist.txt` und meldet den Status `lenne.Tech internal denylist` an GitHub, nur mit Datei und Zeile. PRs aus Forks bekommen keinen Status: Er ist öffentlich, und sonst könnte jeder geratene Namen gegen die Liste testen. Er führt keinen Code aus diesem Repo aus und ignoriert `.secrets-allow`, damit ein PR seinen eigenen Pflicht-Check nicht grün schalten kann. Die Liste liegt nie als Secret bei GitHub: Jeder mit Schreibrecht könnte sie dort über einen präparierten Workflow abziehen. Vorfall 2026-11-25: PR #18 brachte eine interne Adresse durch alle Schichten, weil lokal kein Hook mit der Liste griff und CI Check 7 überspringt.
-- Ruleset „main: PR and green guard“ auf `main`: PR-Pflicht, grüner `scan` und grüner Status `lenne.Tech internal denylist`, nur Squash-Merges (die Checks sehen nur den PR-Head, ein zwischendurch wieder entfernter Wert bliebe sonst in der Historie von `main`), kein Force-Push, kein Löschen. Nur Repo-Admins umgehen es; so pusht `scripts/bump-version.ts` den Release-Commit weiter direkt.
+- `.github/workflows/secrets-guard.yml` — CI-Backstop (serverseitig, lokal nicht umgehbar): ganzer Stand, gepushter Bereich mit Check 8, Selbsttest des Scanners (`scripts/__tests__/scan-secrets.test.sh`). Die Sperrliste gibt es auf GitHub bewusst nicht.
+- Interne Prüfung mit der Sperrliste (ADR-020): Ein Job im privaten Repo prüft `main` und offene PRs und meldet den Status `lenne.Tech internal denylist`, nur mit Datei und Zeile. Einzelheiten stehen im privaten Repo.
+- Ruleset auf `main`: Änderungen kommen über einen PR mit grünen Pflicht-Checks und als Squash-Merge hinein; kein Force-Push, kein Löschen. Releases schreibt `scripts/bump-version.ts`.
 - Workflows lesen interne Hosts und Adressen aus **Secrets**, nie aus Actions-Variablen oder der Datei: Das Log ist öffentlich, maskiert werden nur Secrets. Das Secret enthält nur den Host, weil eine curl-Fehlermeldung den Host allein nennt (Beispiel: `LT_DOCS_GITLAB_HOST` in `.github/workflows/docs-rebuild.yml`).
 - Empfohlen zusätzlich: GitHub **Secret Scanning + Push Protection**.
 

@@ -34,9 +34,8 @@ lt-showroom (354845d, 2026-09-25).
 
 ## Rejected alternatives
 
-- **Internal knowledge in the public plugins, guarded only by the scanner** [inferred]: 1f69065 also moved "two
-  pre-existing occurrences" that had passed, among them a server address; the split keeps such material out by
-  design rather than by pattern. Inferred from 1f69065 and the incidents recorded in `scripts/scan-secrets.sh`.
+- **Internal knowledge in the public plugins, guarded only by the scanner** [inferred]: a scanner knows
+  patterns; the split keeps such material out by design.
 
 ## Consequences
 

@@ -352,7 +352,7 @@ All migrations completed successfully
 <nothing, until the CI job's timeout>
 ```
 
-Observed in lt-crm (DEV-2818): the `app:test` job sat at its **one-hour limit**
+Observed in a project: the `app:test` job sat at its **one-hour limit**
 having produced no Playwright output whatsoever, so the failure read as a slow
 E2E suite. The migrate step had completed its work and simply never returned.
 

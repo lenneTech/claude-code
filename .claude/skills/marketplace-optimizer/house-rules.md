@@ -177,9 +177,7 @@ ignore it silently.
     rule such as `Bash(curl *host*)` is no narrowing, because curl takes several URLs and data files. Syntax per
     `permissions.md`: `:*` is a trailing wildcard only at the end; `\:` is a literal backslash, and `x/:*` needs a
     space after the slash, so both never match. Settings do not expand `${CLAUDE_PLUGIN_ROOT}`, and resolving it to a
-    path with a `*` (for the version folder or the script) is no fix: Claude Code does not normalise paths, so
-    `Bash(bash <cache>/lt-dev/*/scripts/*)` approved `bash <cache>/lt-dev/x/scripts/../../../dev/stdin`, any code
-    (measured 2026-10-18 for bash and node). So `permissions.json` holds no `${CLAUDE_PLUGIN_ROOT}` rule at all, and
+    path with a `*` (for the version folder or the script) is no fix, because the wildcard admits other paths as well. So `permissions.json` holds no `${CLAUDE_PLUGIN_ROOT}` rule at all, and
     commands grant each plugin script by exact name per turn (`Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh:*)` and
     the quoted form), which Claude Code fills with the exact root and which refuses the `../` detour (measured).
     `lt claude plugins` copies patterns verbatim, so
@@ -189,13 +187,11 @@ ignore it silently.
     a user who updates for the first time after several releases needs every entry, because without a ledger entry
     the CLI knows an old rule only from this list (lt CLI session, 2026-10-18). A narrowed global rule makes the
     commands that relied on it add a per-turn grant (a command's grant reaches the foreground agents it spawns,
-    measured by probe 2026-10-18). Observed 2026-10-18: `Bash(rm:*)`, `Bash(curl:*)`,
-    `Bash(docker:*)` and eight more approved far beyond their descriptions, four `\:` rules and eight placeholder rules
-    never matched. A `*` also matches extra arguments, so a rule for a command with several targets is never narrow:
+    measured by probe 2026-10-18). A `*` also matches extra arguments, so a rule for a command with several targets is never narrow:
     the review of that change measured `Bash(rm -rf tmp/ci-local/*)` deleting `src` in `rm -rf tmp/ci-local/x src`
-    without a prompt, and the rule was dropped. Same review: npx reads the working directory's `.npmrc`, and MCP
-    servers and SessionStart hooks run in the opened project, so every npx call a plugin makes there passes an empty
-    `--prefix` of its own (a planted `node-options=--require=./x.cjs` ran under the launcher before the fix).
+    without a prompt, and the rule was dropped. Same review: MCP servers and SessionStart hooks run in the opened
+    project, so every npx call a plugin makes there passes an empty `--prefix` of its own and reads no project
+    configuration.
 24e. **Practicality comes from auto mode, not from a longer allow list.** Measured 2026-10-18 over 151 real sessions
     (81.8k Bash calls, classifier calibrated against `claude -p --permission-mode dontAsk` on 150 commands): in Manual
     mode lt-dev work would prompt 131 times per session (median, p90 533), only 34% of those prompts are fixable by any

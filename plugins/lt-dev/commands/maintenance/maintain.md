@@ -37,10 +37,8 @@ dependencies (e.g. nest-server pins `better-auth` to an exact version, and the
 - Raising the framework moves its peer requirements. Any package maintenance done
   *before* that is wasted work — it gets re-resolved anyway.
 
-Real incident (offers, 2026-07): a critical `better-auth` advisory was "fixed" by
-overriding `better-auth` past the version nest-server pinned. Audit went green, and
-an API test went red. The actual fix was nest-server `11.25.2 → 11.27.6`, which
-pins the patched `better-auth` itself. Order matters.
+An override past the framework's pin can turn the audit green and an API test red; the framework release pins the
+patched version itself. Order matters.
 
 ## Turn endings
 
@@ -101,9 +99,9 @@ before raising. Record what you checked.
 A framework pins peers. If the project pins them differently, you get *two* copies
 of the same package and a build that fails with type errors that look unrelated.
 
-Real incident (offers): after nest-server `11.25.2 → 11.27.6`, the build failed with
+Example: after a framework update the build fails with
 `Class 'CronJobs' incorrectly extends base class 'CoreCronJobs'` — because
-`@nestjs/schedule` existed twice, once resolved against `@nestjs/common@11.1.19`
+`@nestjs/schedule` exists twice, once resolved against `@nestjs/common@11.1.19`
 (the project's pin) and once against `11.1.23` (the framework's). The fix is
 mechanical: read the framework's own `package.json` and align.
 

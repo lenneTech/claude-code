@@ -28,8 +28,7 @@ in lt-showroom and lt-dev (ADR-013).
   [lenne.Tech] data" and "Platform-maintenance commands and platform-repository hooks moved out of the public plugins".
 - `plugins/lt-offers/README.md:3`: everything company-specific "comes from the signed-in account's knowledge base, so
   the plugin works for any company with an account on the platform."
-- [inferred] Built-in company data also kept real references and customer names in a public repository (ADR-014);
-  inferred from the scanner incident of the same day (`scripts/scan-secrets.sh`, incident 2026-09-25).
+- [inferred] Company data does not belong in a public repository (ADR-014).
 
 ## Rejected alternatives
 

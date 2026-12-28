@@ -52,8 +52,8 @@ Work through the skill's step sequence in order; the final report states each st
 3. **GitLab CI/CD variables** — Ensure `TURBOOPS_PROJECT` (= `<slug>`) and
    `TURBOOPS_TOKEN` exist. The token is minted **only in the TurboOps web UI**
    (Project → Settings → Tokens) — there is no CLI/MCP path; ask the user to
-   create + paste it. It must be **masked** and **Protected = false** (the `dev`
-   branch is unprotected and must see it).
+   create + paste it. It must be **masked** and **protected**, and every branch that
+   deploys (`dev`, `main`, `test` where it exists) is protected first, otherwise its deploy job never appears.
 4. **Make the stage multi-service — ensure `turbo deploy` uploads the compose** —
    The stage becomes multi-service the moment TurboOps receives the repo's
    `docker-compose.yml` (`syncServicesFromCompose` registers `mongo`/`api`/`app`
@@ -96,4 +96,4 @@ Work through the skill's step sequence in order; the final report states each st
   joined, suffix-less image ref → `not found in registry`).
 - **`NSC__MONGOOSE__URI` uses the full swarm host** `<stack>_mongo`, not `mongo`.
 - **DNS must resolve to the server before the first deploy**, or cert issuance fails.
-- **`TURBOOPS_TOKEN` is masked + unprotected**; it is created only in the web UI.
+- **`TURBOOPS_TOKEN` is masked + protected**, and so is every branch that deploys; it is created only in the web UI.

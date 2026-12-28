@@ -57,17 +57,13 @@ PLACEHOLDER='HIER_|CHANGE_?ME|EXAMPLE|BEISPIEL|MUSTER|<[^>]*>|xxxx|deine?[-_]|de
 # (public-denylist.txt): eine Liste hier würde genau die Namen veröffentlichen, die sie
 # schützen soll. Pfad per LT_PUBLIC_DENYLIST überschreibbar. Fehlt die Datei (z. B. in
 # CI ohne Zugriff auf das private Repo), wird Check 7 übersprungen und das gemeldet.
-# Vorfall 2026-09-25: Kunden- und Projektnamen standen seit v7.6.0 in lt-showroom und
-# lt-dev, unbemerkt, weil keiner davon eine Rechtsform trug.
-# Dieselbe Liste sperrt interne Infrastruktur (Server-IPs, interne Hosts, Server-/Runner-
-# Namen, TurboOps-IDs). Vorfall 2026-10-01: eine Server-IP stand vom 2026-07-18 bis zum
-# 2026-08-23 in deploying-to-turboops und ist seitdem in der öffentlichen Historie.
+# Dieselbe Liste sperrt interne Infrastruktur (Adressen, interne Hosts, Server-/Runner-
+# Namen, Plattform-IDs).
 #
 # Die Datei allein hinkt hinterher: ein neuer Kunde steht in den lokalen lt-time-Stammdaten,
 # lange bevor jemand die Liste neu erzeugt. Darum fragt der Scanner den Generator des privaten
 # Repos (--print), der Datei UND lokale Stammdaten zusammenführt. Ohne bun oder ohne den
-# Generator gilt die Datei allein. Vorfall 2026-10-06: ein Kundenname stand in einem
-# öffentlichen lt-offers-Skill, weil er in den lokalen Stammdaten stand, aber nicht in der Liste.
+# Generator gilt die Datei allein.
 DENYLIST="${LT_PUBLIC_DENYLIST:-$ROOT/../claude-code-internal/public-denylist.txt}"
 DENY_GEN="$(dirname "$DENYLIST")/scripts/build-public-denylist.ts"
 DENY_RE=""
@@ -91,11 +87,8 @@ while IFS= read -r -d '' f; do
   # Keine Binär-Ausnahme: bekannte Binärformate schließt is_excluded über die Endung aus, alles
   # andere wird gelesen, und jede Inhaltsprüfung liest mit -a (Binärdaten als Text). Muster aus
   # reinem ASCII laufen mit LC_ALL=C: BSD-grep, -tr und -cut brechen in einer UTF-8-Locale an
-  # ungültigen Bytes ab, und eine Binärdatei hat fast immer welche. Zwei Ausnahmen
-  # davor haben jeweils eine Lücke gerissen (Vorfälle 2026-10-17/18): `file … executable` übersprang
-  # jedes Skript mit Shebang (ein glpat-Token in einer .py lief im internen Repo durch Hooks und CI),
-  # und `grep -I` übersprang jede Datei mit NUL-Byte, darunter eine .env in UTF-16 (PowerShell 5.1),
-  # ein .tar mit privatem Schlüssel und eine SQLite-Datei mit Token.
+  # ungültigen Bytes ab, und eine Binärdatei hat fast immer welche. Weder ausführbare
+  # Dateien noch Dateien mit NUL-Byte (UTF-16, Archive, Datenbanken) werden übersprungen.
 
   base="$(basename "$f")"
 

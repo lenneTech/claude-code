@@ -5,16 +5,13 @@ plus any custom mails) through SMTP. Locally that SMTP target is a shared **Mail
 instance — a mail *catcher*: it accepts every message and never delivers it onward, so you
 can inspect exactly what the app would have sent without spamming real inboxes.
 
-Mailpit is the modern successor to **MailHog** (the lenneTech instance was migrated from
-MailHog to Mailpit). The hostname was kept for compatibility, so the SMTP/host config in
-projects may still read `mailhog.lenne.tech` even though it now runs Mailpit. The web UI is
-basic-auth protected — **credentials live in the team vault (1Password); never hardcode them
-in code, configs, or this plugin.**
+Host and login of the team's instance are in the team vault (1Password). **Never hardcode them in code, configs, or this
+plugin.** A project of its own can run Mailpit locally instead.
 
 ## How lt projects wire into it
 
 - **nest-server (`projects/api`)** sends via `EmailService` over SMTP. The local env config
-  points SMTP at the shared catcher (`host: …, port: 1025, secure: false`). Override per
+  points SMTP at the catcher. Override per
   environment with `NSC__EMAIL__SMTP__HOST` / `…__PORT` / `…__AUTH__USER` / `…__AUTH__PASS`
   (or the `SMTP_*` knobs a project exposes).
 - **jsonTransport guard:** when no SMTP host is configured, nest-server falls back to
@@ -60,8 +57,8 @@ Per message, Mailpit exposes tabs + tools that are genuinely useful for hardenin
 ## REST API (scriptable; same host, basic-auth)
 
 Drive Mailpit headlessly to assert what was sent. All endpoints sit under the instance base
-URL and require the basic-auth header. Self-signed/possibly-expired cert on the shared host →
-use `rejectUnauthorized: false` in Node scripts (browser: accept/bypass once).
+URL and require the basic-auth header. Keep certificate verification on: the login
+travels with every request. An expired certificate is renewed, not bypassed.
 
 | Endpoint | Purpose |
 |----------|---------|

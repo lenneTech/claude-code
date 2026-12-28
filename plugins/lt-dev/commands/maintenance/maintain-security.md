@@ -50,6 +50,5 @@ framework and yields an untested combination. Raise the **framework** instead â€
 ships the patched version. If no framework release carries the fix yet, report it as
 genuinely blocked.
 
-Real incident (offers, 2026-07): a critical `better-auth` advisory was overridden past
-nest-server's exact pin. `pnpm audit` went green, an API test went red. The fix was
-nest-server `11.25.2 â†’ 11.27.6`, which pins the patched `better-auth` itself.
+An override past that pin can turn the audit green and break the combination the framework tested; the framework
+release pins the patched version itself.

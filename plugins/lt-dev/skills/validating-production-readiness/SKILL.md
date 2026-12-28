@@ -1,12 +1,12 @@
 ---
 name: validating-production-readiness
-description: 'Production-readiness checklist for lenne.tech fullstack projects: eight pillars from configuration and secrets to runbook and rollback, each with file/line evidence and severity. Activates on "production ready", "produktionsreif", "Go-Live", "kann das live", or when a release must be gated before shipping. NOT for OWASP code-level security review (use the security-reviewer agent). NOT for npm dependency audits (use maintaining-npm-packages).'
+description: 'Production-readiness checklist for lenne.tech fullstack projects: nine pillars from configuration and secrets to runbook and rollback, each with file/line evidence and severity. Activates on "production ready", "produktionsreif", "Go-Live", "kann das live", or when a release must be gated before shipping. NOT for OWASP code-level security review (use the security-reviewer agent). NOT for npm dependency audits (use maintaining-npm-packages).'
 user-invocable: false
 ---
 
 # Validating Production Readiness
 
-This skill is the **single source of truth** for the production-readiness gate in the lt-stack. Every consumer applies the same eight pillars, the same severity classification, and produces the same report block — so multiple runs across time can be compared.
+This skill is the **single source of truth** for the production-readiness gate in the lt-stack. Every consumer applies the same nine pillars, the same severity classification, and produces the same report block — so multiple runs across time can be compared.
 
 > **Goal:** Decide, with evidence, whether the system is safe to deploy to production. Anything Critical is a hard blocker. Anything Major must be tracked. Minor findings are advisory.
 
@@ -17,7 +17,14 @@ This skill is the **single source of truth** for the production-readiness gate i
 | `/lt-dev:production-ready` | Phase 4 | Hard release gate |
 | `lt-dev:production-readiness-orchestrator` | Phase 4 | Owns the audit + remediation loop |
 | `lt-dev:devops-reviewer` | (cross-reference) | Cites this checklist when flagging deployment-relevant gaps |
+| `/lt-dev:git:ship` | Before a promotion to production | The [go-live gate](reference/go-live-gate.md): security and performance |
 | Manual user invocation | Pre-deploy | Final sign-off before tagging a release |
+
+## Go-Live Gate
+
+Every release to production passes a security check and a performance check of exactly the state that goes live, whether
+or not the full audit below runs. Scope per release, both procedures and the evidence block for the release MR/PR:
+[reference/go-live-gate.md](${CLAUDE_SKILL_DIR}/reference/go-live-gate.md). Read it before any promotion to a production branch or lane.
 
 ## Severity Classification
 
@@ -29,7 +36,7 @@ This skill is the **single source of truth** for the production-readiness gate i
 
 A pillar with even a single Critical finding makes the whole release **NOT READY**.
 
-## The Eight Pillars
+## The Nine Pillars
 
 Each pillar lists the concrete checks to perform, the file paths to inspect, and the typical fix when the check fails.
 
@@ -42,7 +49,7 @@ Each pillar lists the concrete checks to perform, the file paths to inspect, and
 | `.env.example` exists & is current | All keys read by code are present with placeholder values | Major |
 | Secrets are runtime-injected (not baked) | Production Dockerfile does NOT `COPY .env`; secrets come from CI vault | Critical |
 | `NODE_ENV` taxonomy respected | `local` (development, also when `NODE_ENV` is unset), `e2e` (local tests), `ci` (pipeline tests), `develop` (dev server), `test` (customer staging — NOT a test env), `production` (live). A stage with a name of its own gets a block (`staging: deployedConfig('staging')`) instead of a renamed `NODE_ENV`, because libraries read the value themselves | Major |
-| Every `NODE_ENV` has a block, none is empty | Each value a stage, compose file or CI job sets is a key of `config` in `src/config.env.ts`, no compose file passes `NODE_ENV=${NODE_ENV}` (an empty string on a host without it), the API image sets `ENV NODE_ENV=production`. `config.env.ts` refuses an empty value or one without a block, as nest-server-starter's does; otherwise the stage boots on the `local` block (public dummy secrets, open first-run setup, `GET /config`), visible in the boot line `Configured for: local` (with `(requested: <x>)` for an unknown value, without it for an empty one) | Critical |
+| Every `NODE_ENV` has a block, none is empty | Each value a stage, compose file or CI job sets is a key of `config` in `src/config.env.ts`, no compose file passes `NODE_ENV=${NODE_ENV}` (an empty string on a host without it), the API image sets `ENV NODE_ENV=production`. `config.env.ts` refuses an empty value or one without a block, as nest-server-starter's does; otherwise the stage boots on the block for developer machines, visible in the boot line `Configured for: local` (with `(requested: <x>)` for an unknown value, without it for an empty one) | Critical |
 | Per-env DB URI / database name | `nsc.mongoose.uri` ends with the env-specific DB (no shared "test" DB across envs) | Critical |
 | Default-credentials guard | Production refuses to boot with `password === 'admin'` / `JWT_SECRET === 'change-me'` etc | Critical |
 
@@ -81,6 +88,7 @@ Each pillar lists the concrete checks to perform, the file paths to inspect, and
 | Cookies secure | Better-Auth cookies have `secure: true`, `httpOnly: true`, `sameSite: 'lax'` (or stricter) in production | Critical |
 | Rate limiting on auth | `@nestjs/throttler` (or equivalent) on `/auth/*`, `/forgot-password`, etc | Major |
 | Role decorators on every route | class-level `@Roles` on every controller, `@Restricted` and `securityCheck()` on models, per backend-dev guidelines; a route without `@Roles()` on handler or class is public | Critical |
+| Security check of the state that goes live | Done per [go-live-gate.md](${CLAUDE_SKILL_DIR}/reference/go-live-gate.md#security-check): full or delta scope, no open Critical or High finding | Critical |
 | `pnpm audit` clean (or audit ladder exhausted) | Per `running-check-script` skill rules | Major |
 | No secrets in client bundle | `grep -nR "JWT_SECRET\|MONGO_URI\|API_KEY" projects/app/.output/` returns 0 after build | Critical |
 
@@ -134,6 +142,18 @@ The k6 results from the `running-load-tests-with-k6` skill feed directly into th
 | Feature flags for risky changes | Risky paths gated by env var or runtime flag | Minor |
 | Monitoring alerts configured | At least: API down, error rate > 5%, p95 > 1s, DB connection lost | Major |
 
+### Pillar 9 — Page Speed & Web Vitals
+
+Only for projects with public pages; an API or an app entirely behind a login records `n/a`. Rules:
+`developing-lt-frontend` → `reference/performance.md`; scope and comparison values:
+[go-live-gate.md](${CLAUDE_SKILL_DIR}/reference/go-live-gate.md#performance-check).
+
+| Check | How | Severity if missing |
+|-------|-----|----------------------|
+| HTML, JS and CSS delivered compressed | `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url>...` against a stage or a local production build exits 0; exit 3 means a page went unchecked, which is not a pass. Pages with a session or a secret stay uncompressed on purpose | Critical |
+| Lighthouse within the limits on every public page type | The same script with `--lighthouse --min-mobile 90 --min-desktop 95 --min-accessibility 100`, or against the values of the last release | Major |
+| No layout shift on page changes | The E2E test from `performance.md` exists and is green; Lighthouse only measures the first load | Major |
+
 ## Audit Procedure
 
 For each pillar, in order:
@@ -141,7 +161,10 @@ For each pillar, in order:
 1. **Inspect** the listed files / configs / endpoints. Use `Read`, `Grep`, `Glob` only — no destructive Bash.
 2. **Classify each finding** as Critical / Major / Minor with file:line evidence.
 3. **Record the verdict per pillar** as `PASS` (no findings ≥ Major), `WARN` (Major only), `FAIL` (any Critical).
-4. **Roll up the global verdict:** `READY` (all pillars PASS), `READY-WITH-NOTES` (≥1 WARN, 0 FAIL), `NOT-READY` (any FAIL).
+4. **Roll up the global verdict:** `READY` (all pillars PASS or `n/a`), `READY-WITH-NOTES` (≥1 WARN, 0 FAIL), `NOT-READY` (any FAIL).
+
+A row the caller names as closed by a later phase of its own (`open (Phase 5)`) counts in no verdict until then. Without such
+a caller an unchecked row is a finding of its severity.
 
 ## Remediation Loop (when called from production-ready command)
 
@@ -179,6 +202,7 @@ Every consumer ends Phase 4 with this block:
 | 6. Resilience Under Load   | …
 | 7. Deployment Hygiene      | …
 | 8. Runbook & Rollback      | …
+| 9. Page Speed & Web Vitals | …
 
 Global verdict: <READY|READY-WITH-NOTES|NOT-READY>
 Auto-fixed total: <n>

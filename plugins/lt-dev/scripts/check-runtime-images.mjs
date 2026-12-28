@@ -61,7 +61,7 @@ export const KNOWN_EXPLOITED = [
     exposure:
       'An HTTP server that decompresses request bodies sent with `Content-Encoding: br` before any guard runs: ' +
       'Express 5 / body-parser 2.x does so by default (`zlib.createBrotliDecompress()`), and with it every NestJS API ' +
-      'on Express 5, @lenne.tech/nest-server included, unless the body parser sets `inflate: false`. Express 4 / ' +
+      'on Express 5, unless the body parser sets `inflate: false`. Express 4 / ' +
       'body-parser 1.x answers 415. Any other code that feeds untrusted data to node:zlib Brotli is reachable the same way.',
     kevAdded: '2026-10-27',
     node: { 22: '22.23.4', 24: '24.22.1', 26: '26.12.1' },

@@ -58,7 +58,7 @@ Phase 0: Context analysis (project type, tooling, baselines)
 Phase 1: Full test suite — green and zero skips (Unit + API + Frontend + Playwright)
 Phase 2: Flow coverage — identify gaps, write missing tests
 Phase 3: k6 load test — ~10 concurrent users, optimisation ladder until thresholds pass
-Phase 4: Production-readiness audit (8 pillars) with auto-remediation
+Phase 4: Production-readiness audit (9 pillars) with auto-remediation
 Phase 6: pnpm run check iterate-until-green
 Phase 7: Local CI pipeline validation (GitLab/GitHub) per-job
 Generate consolidated report
@@ -295,7 +295,7 @@ Phase 3 ends with the canonical **Load Test Report** block from the skill (`runn
 
 ### Phase 4 — Production Readiness Audit
 
-Follow the `validating-production-readiness` skill verbatim. The agent walks the **eight pillars** in order, classifies findings as Critical / Major / Minor, attempts auto-remediation per the skill's table, and re-checks each pillar after every fix.
+Follow the `validating-production-readiness` skill verbatim. The agent walks the **nine pillars** in order, classifies findings as Critical / Major / Minor, attempts auto-remediation per the skill's table, and re-checks each pillar after every fix.
 
 The k6 results from Phase 3 feed Pillar 6 — do not re-run k6 here; read the report.
 

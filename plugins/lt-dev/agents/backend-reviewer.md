@@ -604,8 +604,7 @@ or pool of its own High (Critical on MySQL / MariaDB with a tenant-scoped table)
 
 nest-server ships a complete MCP server in its AI module (`/ai/mcp`, nest-server 11.26.0+): Streamable HTTP
 transport, OAuth 2.1 with consent page, `ai.mcp.roles`, tool roles from the `AiToolRegistry`, audit. A project
-that runs its own server beside it carries a second door with its own auth and role checks, which the framework
-neither maintains nor tests. From the API root:
+that runs its own server beside it maintains its own auth and role checks for the same job. From the API root:
 
 ```bash
 # MCP SDK or an own OAuth provider in project code; the framework's copy under src/core/ is excluded
@@ -626,9 +625,7 @@ second endpoint. An own server the diff does not touch is not reported.
 **Framework Duplicates** whatever the bar drops, one line per hit (file:line, what it builds, the built-in that
 covers it, and the appendix reason when the code or the ticket names one). As with an ADR conflict, the way it
 goes is the developer's decision (move to `/ai/mcp` in this branch, keep it for a named appendix reason, or move
-later), so the orchestrator asks. Without a bar it is High. Observed 2026-12-09: the Offers platform had run its
-own `modules/mcp/` (SDK `McpServer`, own OAuth provider) since March 2026, and a ticket run (DEV-4453) proposed
-extending it without reading the reference, while `/ai/mcp` covered the same ground.
+later), so the orchestrator asks. Without a bar it is High.
 
 ### Phase 7: Test Coverage (Static Analysis Only)
 

@@ -706,8 +706,7 @@ cd projects/app && pnpm audit 2>/dev/null || npm audit 2>/dev/null || yarn audit
 
 **The runtime binary is outside every audit.** Node and Bun compile their own Brotli, llhttp and
 OpenSSL into the binary: `pnpm audit` does not list them, and image scanners such as Trivy see only
-the OS packages (`brotli-libs`), so CVE-2026-111497 (Brotli decoder, remote code execution, on the
-CISA KEV list) went unreported in every image that pinned an old `node:` digest. When the caller
+the OS packages (`brotli-libs`), so a known-exploited CVE in the runtime needs its own check. When the caller
 passes a runtime report (`/lt-dev:review` Phase 1.6), use it and do not repeat its entries.
 Otherwise run the check once, whatever the diff touched:
 
@@ -716,8 +715,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs" --dir <repo root> 
 ```
 
 A deployed runtime at `urgent` is Critical when the exposure the script prints is reachable here
-(for the Brotli CVE: `body-parser` 2.x, i.e. Express 5, without `inflate: false`, which is every
-nest-server API), otherwise High; `action` is High.
+(for the Brotli CVE: `body-parser` 2.x, i.e. Express 5, without `inflate: false`), otherwise High; `action` is High.
 
 ### Phase 7: Infrastructure Security (Docker, Env, CORS)
 

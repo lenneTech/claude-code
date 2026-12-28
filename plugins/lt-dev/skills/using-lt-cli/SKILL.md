@@ -196,23 +196,12 @@ redeploys — is documented in the **`deploying-to-turboops`** skill and driven 
 the `/lt-dev:deployment:setup` command. Read that skill before creating a stage;
 it documents the two MCP traps that silently produce a broken fullstack deploy.
 
-### lt components add — Copy UI Building Blocks
+### lt components add / lt blocks add — Removed
 
-```bash
-lt components add <Name> --noConfirm   # e.g. Table, Modal, Button (a directory copies all its files)
-```
-
-Run in the Nuxt app (`projects/app`). Copies from [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components)
-`main`, unpinned: a component to `app/components/`, the composables an entry
-needs to `app/composables/`. Login, registration and password pages come with the starter (`app/pages/auth/`, logic in
-`useLtAuth`); `lt blocks add` only prints that and exits 1. The entry's npm packages are installed with `--save-exact`; a package the project already
-has is left alone, and an existing file of the same name is skipped (`already exists`). The copied files are the
-project's own from then on and must pass its `check`. From CLI 1.62.1 a failure, a rate limit or an unknown name exits
-1; up to 1.62.0 errors are printed while the command exits 0. The file lists come through the GitHub API, 60 requests
-per hour per IP without a token. From 1.62.1 a set `GITHUB_TOKEN` or `GH_TOKEN` raises that to 5000, and the CLI
-passes it on to `pnpm add`, whose install scripts see it: use a fine-grained token with read access to public
-repositories only. Confirm the files arrived before relying on them; a skipped file of the same name exits 0 in every
-version. A defect in a copied file belongs in nuxt-base-components (`contributing-to-lt-framework`).
+Both only print a notice and exit 1; the library behind them, nuxt-base-components, is archived (`lt blocks add` from
+CLI 1.63.0, `lt components add` from CLI 1.64.0). Older CLI versions still copy the archived, unmaintained components:
+do not use them. UI building blocks come from Nuxt UI, which the starter ships; login, registration and password pages
+come with the starter (`app/pages/auth/`, logic in `useLtAuth`).
 
 ## Best Practices
 

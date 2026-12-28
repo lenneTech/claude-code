@@ -96,9 +96,7 @@ project's tools at `/ai/mcp`, with OAuth 2.1, consent page, role filter and audi
 project already runs a server of its own beside it:
 `grep -rlE "@modelcontextprotocol/sdk|OAuthServerProvider" projects/api/src --include="*.ts" | grep -v /core/`.
 When it does, extending that server and moving its tools to `/ai/mcp` are both options, and the
-second one has to be named. Observed 2026-12-09 (DEV-4453): a ticket run proposed extending the
-Offers platform's own MCP module, which it had run since March 2026, without reading the
-reference.
+second one has to be named.
 
 ```bash
 # backend — every module the framework ships (vendored, else npm)
@@ -125,7 +123,7 @@ in consuming projects for months after the library renamed it to `useLtAuth` —
 `grep useBetterAuth` therefore "proved" that no auth composable existed. A directory listing
 cannot drift that way.
 
-What skipping it cost once (DEV-2818, lt-crm): a streaming upload and a progress mechanism were
+What skipping it cost once: a streaming upload and a progress mechanism were
 designed and partly built while `tus` sat in `src/core/modules/`, `useLtTusUpload` and
 `TusFileUpload.vue` sat in the vendored frontend core, and `TusModule.forRoot()` was already
 registered in `server.module.ts` — one line below the `FileModule` the new work was built on.
@@ -165,7 +163,7 @@ the case most likely to be missed.
 
 For anything in the lt stack, check whether a base repo already solved it before solving it in
 a customer project — `nest-server`, `nest-server-starter`, `nuxt-extensions`,
-`nuxt-base-starter`, `nuxt-base-components`, `lt-monorepo`, `cli`, and for an Angular app `ng-base` and `ng-base-starter`. A fix that belongs in a base repo and lands in a
+`nuxt-base-starter`, `lt-monorepo`, `cli`, and for an Angular app `ng-base` and `ng-base-starter`. A fix that belongs in a base repo and lands in a
 customer project instead is inherited by nobody and re-discovered by everybody. A frontend fix proposed for a base repo
 covers both frontend lines, whichever one the project uses (`contributing-to-lt-framework`,
 "The two frontend lines are kept in step").
@@ -180,7 +178,7 @@ frontend one is the one people forget. All repos are public under
 | `projects/api/src/core/**` (vendored) | [nest-server](https://github.com/lenneTech/nest-server) | `develop` | `src/core/**` — plus the flatten-fix, see `nest-server-core-vendoring` |
 | `projects/app/**` | [nuxt-base-starter](https://github.com/lenneTech/nuxt-base-starter) | `main` | same path, but **under `nuxt-base-template/`**, not at the repo root |
 | `projects/app/app/core/**` (vendored) | [nuxt-extensions](https://github.com/lenneTech/nuxt-extensions) | `main` | `src/runtime/**` — flat, no rewriting, see `nuxt-extensions-core-vendoring` |
-| a component or composable that `lt components add` copied (its name exists in that repo) | [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components) | `main` | `components/**`, `composables/**`; auth pages come from nuxt-base-starter (`app/pages/auth/`), auth logic from nuxt-extensions (`useLtAuth`) |
+| a component or composable an older `lt components add` copied (its name exists in the archived [nuxt-base-components](https://github.com/lenneTech/nuxt-base-components)) | none, the library is retired | – | fix it in the project, or replace it with the Nuxt UI component; auth pages come from nuxt-base-starter (`app/pages/auth/`), auth logic from nuxt-extensions (`useLtAuth`) |
 | `projects/app/**` of an Angular app (`angular.json`) | [ng-base-starter](https://github.com/lenneTech/ng-base-starter) | `main` | same path, **at the repo root**: the starter is flat, and its `.github/`, `CHANGELOG.md`, `extras/` and `migration-guides/` stay in the starter |
 | `projects/app/src/core/**` of an Angular app (vendored, `VENDOR.md` names `@lenne.tech/ng-base`) | [ng-base](https://github.com/lenneTech/ng-base) | `main` | `projects/ng-base/**`, copied without import rewriting, see `ng-base-core-vendoring` |
 | monorepo root (`docker-compose.yml`, root `package.json`, root `scripts/**`) | [lt-monorepo](https://github.com/lenneTech/lt-monorepo) | `main` | same path, at the repo root |

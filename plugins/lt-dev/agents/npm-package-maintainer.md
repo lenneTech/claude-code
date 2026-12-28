@@ -121,12 +121,8 @@ breaks with a module-resolution error after a framework bump (e.g.
 `Could not load .../useSiteConfig`), the cause is an outdated **meta-module**, not the
 overrides. Raise the meta-module.
 
-Real incident (offers, 2026-07): a maintenance run deleted 20+ security overrides
-(`axios`, `lodash`, `kysely`, `drizzle-orm`, `unhead`, `qs`, `hono`, …) to let the
-Nuxt peer graph "re-resolve" itself. It reopened every one of those advisories,
-broke the build anyway, and had to be reverted wholesale. The actual cause was
-`@nuxtjs/seo@3.4.0` being too old for Nuxt 4.4 — one module bump, zero overrides
-touched.
+Deleting the overrides so the peer graph "re-resolves" itself reopens every advisory they
+close and leaves the build broken, because the outdated module is still there.
 
 ### Priority 5: ALIGN WITH THE FRAMEWORK (fullstack projects)
 
@@ -158,15 +154,14 @@ Node's `fetch` as soon as it loads, so a plain `POST` with `Content-Length: 0` a
 the process fails with `UND_ERR_INVALID_ARG`. Read that table before raising a direct
 dependency across a major, and report the hold-back instead of raising it.
 
-Real incident (offers, 2026-07): after nest-server `11.25.2 → 11.27.6` the API build failed
+Example: after a framework update the API build fails
 with `Class 'CronJobs' incorrectly extends base class 'CoreCronJobs'`. Cause:
 `@nestjs/schedule` resolved twice, once against the project's `@nestjs/common@11.1.19`
 and once against the framework's `11.1.23`. Aligning `@nestjs/*` to `11.1.23` fixed it.
 
 **Never override a framework-pinned dependency to close a CVE.** That overrules the
-framework and yields an untested combination — in the same incident, forcing
-`better-auth` past nest-server's exact pin turned the audit green and an API test
-red. Raise the *framework* instead; it ships the patched version. If no framework
+framework and yields an untested combination: the audit turns green while an API
+test turns red. Raise the *framework* instead; it ships the patched version. If no framework
 release carries the fix yet, report it as blocked — do not force it.
 
 ### Constraints (Always Apply)

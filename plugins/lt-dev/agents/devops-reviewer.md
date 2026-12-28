@@ -125,7 +125,7 @@ For each Dockerfile in the diff:
 - [ ] **HEALTHCHECK** directive present
 - [ ] **Minimal final image** — no dev dependencies, no source code in runtime stage
 - [ ] **EXPOSE** matches service port convention (API: 3000, App: 3001)
-- [ ] **`ENV NODE_ENV=production` in the API's runtime stage** — an image started without the variable then runs as production. The starter refuses a `NODE_ENV` without a block in `src/config.env.ts`; a project without that refusal boots on the `local` block (public dummy secrets, open first-run setup, `GET /config`)
+- [ ] **`ENV NODE_ENV=production` in the API's runtime stage** — an image started without the variable then runs as production. The starter refuses a `NODE_ENV` without a block in `src/config.env.ts`; a project without that refusal boots on the block for developer machines
 - [ ] **API entry path consistency (lt-Stack)** — `nest-server-starter` builds with `tsc -p tsconfig.build.json`, so the entry lives at `dist/src/main.js` (not `dist/main.js`). The Dockerfile `CMD`, any docker-compose `command:` override and every CI invocation (`.gitlab-ci.yml`, GitHub workflows) must agree. Mismatches surface as a silent `MODULE_NOT_FOUND` and a ready-probe time-out — not a clear error. Verify with: `grep -rn "node dist/" Dockerfile docker-compose*.yml .gitlab-ci.yml .github/workflows/ 2>/dev/null`.
 
 #### Development Dockerfiles

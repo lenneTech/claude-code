@@ -113,26 +113,11 @@ NSC__MONGOOSE__URI=mongodb://<stack>_mongo:27017/<db>
 # e.g. mongodb://<slug>-production_mongo:27017/<db>
 ```
 
-**The short `mongo` host does NOT fail loudly — that is what makes it dangerous.**
-It resolves fine in the deployed swarm. TurboOps puts every stack on a shared
-overlay network, and a service literally named `mongo` exposes that bare name as
-a network alias there. So `mongodb://mongo:27017/<db>` reaches **some** MongoDB —
-just not yours. It lands on whichever foreign stack's `mongo` answers first, and
-that can differ per connection.
-
-Consequences, none of which look like a configuration problem:
-
-- The api boots, is healthy, serves data. Nothing in the logs is wrong.
-- Your project's own `<stack>_mongo` volume stays **completely empty**.
-- Two stacks answering the same alias produce **two parallel datasets**; requests
-  hit one or the other, so records "appear and disappear" between calls, sessions
-  vanish after a reconnect, and GridFS files are found only half the time.
-- Your data sits in another customer's database. This has happened twice in
-  production (DEV-2120, DEV-2140), the second time in a container that also held
-  an unrelated project's **production** database.
-
-Do not conclude from "the API is up and returns data" that the URI is correct.
-That inference is exactly what the bare host survives on.
+**The short `mongo` host does NOT fail loudly.** The name is not unique in a swarm, so it can resolve to a different
+database without any error: the api boots, is healthy and serves data, while the project's own `<stack>_mongo` volume
+stays empty. "The API is up and returns data" therefore never proves that the URI is right. Always write the
+stack-qualified host, always with credentials (below), and run the check in
+[Trap 3](${CLAUDE_SKILL_DIR}/reference/traps.md) after the deploy.
 
 **At deploy time TurboOps rewrites `<stack>_mongo` to the service's real name**
 `<stack>_<hash>-mongo` (`printenv NSC__MONGOOSE__URI` in the api container shows the
@@ -187,33 +172,19 @@ In GitLab → **Settings → CI/CD → Variables**, add:
 | Variable | Value | Flags |
 |----------|-------|-------|
 | `TURBOOPS_PROJECT` | `<slug>` | plain |
-| `TURBOOPS_TOKEN` | deploy token (see below) | **Masked**, **Protected = false** |
+| `TURBOOPS_TOKEN` | deploy token (see below) | **Masked**, **Protected** (see below) |
 
 - **A project created through the MCP brings its token along.** `create_deployment_project`
   returns the project's CI/CD token as `plainToken` in its response (verified in two smoke
   runs on 2026-10-11). It is shown once: put it straight into `TURBOOPS_TOKEN`.
-- **For an existing project, `TURBOOPS_TOKEN` can be minted WITHOUT the web UI** (verified
-  2026-07 in the lt-smoke-test run). After a `turbo login` (browser flow — needs an active
-  turbo-ops.de session), the CLI API mints a project token:
-
-  ```bash
-  # user token + tenant from ~/Library/Preferences/turboops-cli-nodejs/config.json
-  curl -X POST https://api.turbo-ops.de/cli/deployment/tokens \
-    -H "Authorization: Bearer $USER_TOKEN" -H "X-Tenant-Id: $TENANT_ID" \
-    -H "Content-Type: application/json" \
-    -d '{"project":"<projectId>","name":"gitlab-ci"}'
-  # → response.plainToken (shown ONCE) = TURBOOPS_TOKEN;
-  #   permissions: deploy, rollback, logs, registryPush, registryPull
-  ```
-
-  Then set both CI variables non-interactively:
+- **For an existing project** create the token in the web UI (Project → Settings → Tokens). It is shown once.
+- Set both CI variables without printing the token:
   `GITLAB_HOST=<host> glab variable set TURBOOPS_PROJECT <slug> -R <group>/<repo>`
-  and `echo "$TOKEN" | glab variable set TURBOOPS_TOKEN -R <group>/<repo> --masked`.
-  The web UI (Project → Settings → Tokens) remains the manual alternative.
-- **Protected = false is required.** The `deploy-dev` job runs on the `dev`
-  branch, which is typically *not* a protected branch. A protected variable is
-  invisible to unprotected branches, so the dev deploy would fail with a missing
-  token. Keep it **masked** (so it never prints in job logs) but **unprotected**.
+  and `echo "$TOKEN" | glab variable set TURBOOPS_TOKEN -R <group>/<repo> --masked --protected`.
+- **Masked and Protected, with every branch that deploys protected first** (`dev` and `main`, and `test` where it
+  exists). A protected variable reaches only jobs on protected branches, so an unprotected `dev` gets no dev deploy:
+  `glab api --method POST "projects/<group>%2F<repo>/protected_branches?name=dev&push_access_level=40&merge_access_level=40"`.
+  An existing project is changed in the same order: protect the branches, then the variable.
 
 ### 4. Make the stage multi-service — ensure `turbo deploy` uploads the compose
 
@@ -285,6 +256,10 @@ pointing at the server, certificate issuance fails** and the stage comes up
 without valid TLS. Get DNS in place first, confirm it resolves, then deploy.
 
 ### 6. Trigger the deploy via CI
+
+**Before the first push to `main`:** the go-live gate of `validating-production-readiness`, in full scope. No project goes
+live without its security and performance check, and every later promotion to production repeats it for what changed
+([go-live-gate.md](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md)).
 
 Push to the branch that gates the stage:
 
@@ -477,7 +452,7 @@ Each one, with its symptom, its cause, and its fix: [reference/traps.md](${CLAUD
 - `validating-ci-pipelines-locally` — reproduce the GitLab/GitHub pipeline
   locally **before** pushing, so a red deploy is never caused by a CI failure
   unrelated to TurboOps.
-- `validating-production-readiness` — the eight-pillar release gate to run before
+- `validating-production-readiness` — the nine-pillar release gate to run before
   a production go-live.
 - `lt-dev:devops` (agent) — author/refactor the `docker-compose.yml` and
   `.gitlab-ci.yml` themselves when the deploy contract is missing or drifted.

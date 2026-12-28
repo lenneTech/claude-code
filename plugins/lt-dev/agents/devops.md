@@ -332,8 +332,8 @@ lint → build → test → permissions → security-scan → deploy
 
 `src/config.env.ts` holds one block per environment (`local`, `e2e`, `ci`, `develop`, `test`, `production`,
 plus any the project adds), and the starter refuses to boot on a `NODE_ENV` without a block or with an empty
-value. Without these refusals the API would boot on the `local` block: public dummy secrets, the open first-run
-setup, `GET /config`. Only an unset `NODE_ENV` means `local`.
+value. Without these refusals the API would boot on the `local` block, which is meant for a developer machine.
+Only an unset `NODE_ENV` means `local`.
 
 - **Every value a stage uses has a block.** A stage with a name of its own gets a block
   (`staging: deployedConfig('staging')`) instead of a renamed `NODE_ENV`, because libraries read the value

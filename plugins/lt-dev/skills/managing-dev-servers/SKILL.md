@@ -98,9 +98,7 @@ lt dev test -- --ui login.spec.ts # forward args to Playwright
 
 ## Local email (Mailpit)
 
-Local transactional mail is caught by a shared **Mailpit** instance (the modern successor to
-MailHog — the lenneTech catcher was migrated; the hostname may still read `mailhog.lenne.tech`
-but it runs Mailpit). Projects send via SMTP on port `1025`; when no SMTP host is configured
+Local transactional mail is caught by a shared **Mailpit** instance; its host is in the team vault. When no SMTP host is configured
 nest-server uses `jsonTransport` and does **not** transmit (so test envs never send). The web
 UI is basic-auth protected — **credentials live in the team vault; never hardcode them.**
 

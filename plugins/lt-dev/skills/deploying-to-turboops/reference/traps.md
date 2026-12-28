@@ -82,10 +82,8 @@ projects.
 `mongodb://<stack>_mongo:27017/<db>` (stack-qualified), **not** the short
 `mongodb://mongo:27017/<db>`.
 
-The bare host does **not** produce a startup failure — it resolves to a FOREIGN
-stack's MongoDB over the shared overlay, so the api boots healthy and serves
-data while its own database stays empty. See "MongoDB URI" above for the full
-failure picture.
+The bare host does **not** produce a startup failure: it can resolve to a different
+database, while the project's own stays empty. See "MongoDB URI" in SKILL.md.
 
 **Verify it, do not assume it** (a green stage proves nothing here). The swarm services are named
 `<stack>_<hash>-<svc>`, and TurboOps rewrites `<stack>_mongo` in the URI to `<stack>_<hash>-mongo`
@@ -99,7 +97,7 @@ MONGO=$(docker ps -q -f name=<stack>_ | xargs docker inspect -f '{{.ID}} {{.Name
 docker exec "$API" printenv NSC__MONGOOSE__URI          # the host TurboOps wrote
 docker exec "$API" getent hosts mongo
 docker exec "$API" getent hosts <host from the URI>
-#    The URI uses the short name, or the two resolve to different IPs → you are on a foreign DB.
+#    The URI uses the short name, or the two resolve to different IPs → wrong database.
 
 # 2. The decisive check — is YOUR mongo actually being used?
 docker exec "$MONGO" \
@@ -108,10 +106,11 @@ docker exec "$MONGO" \
 #    (With root credentials set, add -u <user> -p <password> --authenticationDatabase admin.)
 ```
 
-TurboOps rejects bare DB hosts and isolates bare-named DB services from the shared
-overlay **since v1.72.0** (DEV-2140). Check the running version (bottom left of the
-TurboOps UI, or `GET api.turbo-ops.de/meta`) — on an older instance nothing stops
-you, and existing stacks keep their old networking until they are redeployed.
+TurboOps itself rejects a bare database host.
+
+**Before redeploying a stage that has not been deployed for a long time, run the check above.** If its own database is
+empty or incomplete, do not redeploy yet: back up and move the data first, with the user's yes. Otherwise the stage can
+come up without its data.
 
 ### Trap 4 — DNS must point at the server before the first deploy
 
@@ -121,11 +120,8 @@ valid TLS. Create + verify DNS first, then deploy.
 
 ### Trap 5 — a green `--wait` does NOT prove external reachability (foreign-Traefik servers)
 
-Empirically hit during the 2026-07 smoke-test run, on a host that had been
-provisioned before TurboOps managed it (the concrete host is named in the internal
-marketplace, `plugins/*/reference/lt-smoke-test-environment.md`): the deploy job goes green (`3/3 containers healthy`), but
-every stage URL answers **404**. `--wait` checks container health only — it never
-performs an external HTTP probe.
+On a server whose Traefik was not set up by TurboOps, the deploy job goes green (`3/3 containers healthy`), but every
+stage URL answers **404**. `--wait` checks container health only, it never performs an external HTTP probe.
 
 **The tell is the 404, NOT the certificate.** This page used to describe the
 symptom as "404 with `CN=TRAEFIK DEFAULT CERT`". That is one of two shapes, and
@@ -137,55 +133,12 @@ certificate as an all-clear rules the trap out and sends you looking for the
 fault in the project, where it is not. Probe the URL; treat any 404 on a stage
 whose containers are healthy as this trap until proven otherwise.
 
-**Root cause:** the server's Traefik was provisioned by **deploy.party**, not by
-TurboOps. TurboOps writes its per-stage routing config to
-`/opt/traefik/dynamic/{slug}.yml`, but the deploy.party Traefik's file provider
-watches `/etc/traefik/dynamic` ← host-mount `/var/opt/deploy-party/dynamic`
-(read-only) and routes its own stacks via **swarm service labels** gated by
-`--providers.swarm.constraints=Label(traefik.constraint-label, traefik-public)`
-with `exposedByDefault=false`. TurboOps' config files land nowhere Traefik looks,
-and TurboOps-deployed services carry no labels → no router, 404.
+**Root cause:** the server's own Traefik does not read the routing configuration TurboOps writes, so no router exists for
+the stage. `reload_traefik_config` reports success and changes nothing.
 
-**Diagnose** (all via MCP `exec_in_container` on the traefik container):
-`cat /proc/1/cmdline` (which providers/constraints?) and
-`grep dynamic /proc/1/mountinfo` (which host dir actually backs the file
-provider?). `reload_traefik_config` "succeeds" but changes nothing — it writes
-to the path nobody reads.
-
-**Workaround (per deploy — labels are wiped by every `docker stack deploy`):**
-add the deploy.party-style labels directly to the swarm services, via a
-container that has the docker CLI + RW socket (on a deploy.party server:
-`deploy-party_api`). The services are named `<stack>_<hash>-<svc>`
-(e.g. `lt-smoke-test-dev_3dc1e254-api`), not `<stack>_app`: a `docker service update <stack>_app`
-hits nothing. Take the names from `docker service ls --filter name=<stack>`; the hash stays the
-same per stage across deploys and runs (verified 2026-10-11).
-
-```
-docker service update <stack>_<hash>-app -d \
-  --label-add traefik.enable=true \
-  --label-add traefik.constraint-label=traefik-public \
-  --label-add traefik.docker.network=traefik-public \
-  --label-add 'traefik.http.routers.<name>-http.entrypoints=http' \
-  --label-add 'traefik.http.routers.<name>-http.rule=Host("<domain>")' \
-  --label-add 'traefik.http.routers.<name>-http.middlewares=https-redirect@swarm' \
-  --label-add 'traefik.http.routers.<name>-https.entrypoints=https' \
-  --label-add 'traefik.http.routers.<name>-https.rule=Host("<domain>")' \
-  --label-add 'traefik.http.routers.<name>-https.tls=true' \
-  --label-add 'traefik.http.routers.<name>-https.tls.certresolver=le' \
-  --label-add 'traefik.http.services.<name>.loadbalancer.server.port=3000' \
-  --label-add 'traefik.http.services.<name>.loadbalancer.passhostheader=true'
-```
-
-(same for `<stack>_<hash>-api` with `api.<domain>`). Notes: use `Host("…")` with double
-quotes — backticks die in the SSH/exec shell layer; the TurboOps-prepared stack
-already attaches services to `traefik-public`, so no network change is needed;
-Let's Encrypt issues the cert within seconds once the router exists.
-
-**Real fix (infra decision, not per-project):** migrate the server to the
-TurboOps-provisioned Traefik (`install_service` with `serviceType: TRAEFIK`) —
-but ONLY with a migration plan: the deploy.party Traefik owns ports 80/443 and
-serves that server's existing deploy.party stacks. Until then, treat every
-TurboOps pipeline deploy to such a server as "needs the label pass afterwards".
+**Fix:** a server-side matter, not one of the project: the server is moved to the Traefik that TurboOps provisions, with a
+plan for whatever else it serves. Hand it to whoever administers the server. For lenne.Tech servers the diagnosis and the
+interim steps are in the internal marketplace (`plugins/*/reference/lt-smoke-test-environment.md`).
 
 **Verify-checklist addition:** after ANY deploy, curl the real stage URLs
 (expect the app 200/302 and `GET api.<root>/health-check` 200 with a Let's
@@ -216,19 +169,8 @@ auto-generated version. When the generated names changed, edit the saved config
 (only those URLs, keep the custom middlewares) and "Speichern & Anwenden", then
 curl both domains.
 
-**When the stage is already down:** the file `/opt/traefik/dynamic/<stack>.yml`
-is mounted read-only into the Traefik container, so it cannot be edited from
-there. Rewrite it on the host from a throwaway container that mounts the
-directory, e.g. from any container with Docker access on that host:
-
-```bash
-docker run --rm --entrypoint sed -v /opt/traefik/dynamic:/d nginx:alpine -i \
-  -e 's#http://<stack>_api:3000#http://<stack>_<hash>-api:3000#' \
-  -e 's#http://<stack>_app:3000#http://<stack>_<hash>-app:3000#' /d/<stack>.yml
-```
-
-Traefik picks the change up within seconds. Fix the saved config in the UI right
-after; otherwise the next deploy writes the stale version back.
+**When the stage is already down:** correct the service names in the saved config and "Speichern & Anwenden". If the UI
+does not reach the server, the file is corrected on the host by whoever administers it.
 
 **A hand correction in the file itself never lasts.** Every deploy rewrites
 `/opt/traefik/dynamic/<stack>.yml` from the stage's config, and
@@ -284,7 +226,7 @@ value without a block or an empty one. Only an unset `NODE_ENV` means `local`.
 |---|---|---|
 | API container restarts, log: `NODE_ENV='<x>' has no block in src/config.env.ts (known: …)` | The stage sets a value the config does not know (`development`, `staging` without a block) | Set a known block name, or add a block (`staging: deployedConfig('staging')`) and redeploy. Do not rename `NODE_ENV` to fit a block: libraries read the value themselves |
 | API container restarts, log: `NODE_ENV is set but empty` | The deployed compose passes `NODE_ENV=${NODE_ENV}` and the host has no such variable | Write the value in the compose, or leave the key out for the image default |
-| API runs, but its boot line reads `Configured for: local`, with `(requested: <x>)` for an unknown value or without it for an empty one | A project without the refusal fell back to the `local` block: public dummy secrets, an open first-run setup and `GET /config` on a deployed stage | Treat it as an incident: take the stage offline, add the block and the refusal from nest-server-starter's `src/config.env.ts`, rotate whatever the stage handed out |
+| API runs, but its boot line reads `Configured for: local`, with `(requested: <x>)` for an unknown value or without it for an empty one | A project without the refusal fell back to the `local` block, which is meant for a developer machine only | Treat it as an incident: take the stage offline, add the block and the refusal from nest-server-starter's `src/config.env.ts`, rotate whatever the stage handed out |
 
 After every deploy, the API's boot line `Configured for: <env>` names the stage's env, never `local`.
 

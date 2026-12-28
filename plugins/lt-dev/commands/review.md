@@ -96,17 +96,14 @@ in no diff at all:
   the diff touched. A pinned digest goes stale without a line changing, and nothing else sees it:
   `pnpm audit` reads packages, image scanners such as Trivy read OS packages, neither reads the
   Brotli, llhttp or OpenSSL compiled into the `node` binary. Reported and fixed like a finding in
-  the diff, with one line saying it predates the change. Observed 2026-12-01: the base repos had
-  pinned `node:24-alpine@sha256:…` (Node 24.18.0) since July 2026, through three security releases
-  and a known-exploited Brotli CVE that an Express 5 API decodes before any guard, and every
-  generated project inherited it.
+  the diff, with one line saying it predates the change. A project copies the pin of its template and keeps it
+  until somebody checks.
 - An **app delivered uncompressed**: HTML, JS or CSS without `Content-Encoding`, found by the
   performance-reviewer's delivery check on the production build when frontend or infrastructure
   files changed (the parallel path; the single-pass review of a small diff does not run it). It is a missing setting, so no diff ever shows it, and a local Lighthouse score hides
   it. One High finding for all file types, with one line saying it predates the change. JS and CSS are
   fixed by a build setting; compressing HTML adds a server plugin that must leave out every page with a
-  session or a token, so Phase 6 asks before adding one. Observed 2026-12: a live project delivered its
-  pages uncompressed through every review until PageSpeed showed 85 and 77.
+  session or a token, so Phase 6 asks before adding one.
 
 Everything else that is pre-existing gets dropped. It was there before, the ticket was not about
 it, and dragging it in is how a one-day ticket becomes a week.

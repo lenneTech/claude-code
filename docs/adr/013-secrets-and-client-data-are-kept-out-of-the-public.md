@@ -7,10 +7,8 @@
 
 The repository is public (ADR-001). Commit 7afe373 (2026-07-18, "add secret & client-data guard for the public
 marketplace") added a scanner and in the same change fixed "a pre-existing /Users/<name>/ path leak in the
-using-lt-cli skill". The scanner's comments record later incidents: customer and project names without a legal form
-had stood in lt-showroom and lt-dev since v7.6.0, unnoticed (found 2026-09-25); an internal server address had been
-public from 2026-07-18 to 2026-08-23 (found 2026-10-01); a customer name reached a public lt-offers skill
-(2026-10-06).
+using-lt-cli skill". Later findings extended it to names without a legal form and to internal
+infrastructure.
 
 ## Decision
 
@@ -33,8 +31,7 @@ public from 2026-07-18 to 2026-08-23 (found 2026-10-01); a customer name reached
   would publish exactly the names it is meant to protect" (translated).
 - `CLAUDE.md`, security section: the CI workflow is the "CI backstop (server-side, cannot be bypassed locally)"
   (translated).
-- The check for new proper names catches names "that no list knows" (`CLAUDE.md`, translated), after names without a
-  legal form passed the other checks (incidents of 2026-09-25 and 2026-10-06).
+- The check for new proper names catches names "that no list knows" (`CLAUDE.md`, translated).
 - 7afe373 body: "CLAUDE.md: policy — no client data/secrets in the public marketplace; commit/push only with explicit
   maintainer approval."
 
@@ -46,11 +43,10 @@ public from 2026-07-18 to 2026-08-23 (found 2026-10-01); a customer name reached
 
 ## Consequences
 
-- Every clone runs `scripts/install-hooks.sh` once; until then only CI catches a leak, after it is public.
-- CI cannot read the private denylist, so that check runs only locally; CI runs the other checks and the
-  new-proper-name check on the pushed range.
+- Every clone runs `scripts/install-hooks.sh` once; until then only the checks on the pull request apply.
+- The denylist stays private; ADR-020 settles where its check runs.
 - Plugins carry anonymised examples and placeholders such as `<gitlab-host>` (ADR-014).
-- A leak that passed stays in the public history; removing the value from the working tree does not undo it.
+- The Git history is public as well, so a value is caught before the commit, not after it.
 
 ## Evidence
 

@@ -1,5 +1,5 @@
 ---
-description: Seven-phase production-readiness workflow for lt-stack projects. Full test suite with zero skips, flow coverage gaps, k6 load test, 8-pillar audit, iterative review, check and local CI pipeline validation, each fixed until green, then a final report.
+description: Seven-phase production-readiness workflow for lt-stack projects. Full test suite with zero skips, flow coverage gaps, k6 load test, 9-pillar audit, iterative review, check and local CI pipeline validation, each fixed until green, then a final report.
 argument-hint: '[--max-iterations=5] [--max-load-vus=10] [--include-soak] [--base=main] [--ci=gitlab|github|both] [--skip-step=N,M] [--phase=N,M]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(yq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(command:*), Bash(which:*), Bash(curl:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(npm run test:e2e:*), Bash(pnpm run test:e2e:*), Bash(yarn run test:e2e:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), Bash(npx vitest:*), Bash(pnpm audit:*), Bash(npm audit:*), Bash(yarn audit:*), Bash(pnpm update:*), Bash(npm update:*), Bash(yarn upgrade:*), Bash(pnpm add:*), Bash(npm install:*), Bash(yarn add:*), Bash(pnpm install:*), Bash(k6:*), Bash(brew install k6:*), Bash(brew install gitlab-runner:*), Bash(brew install act:*), Bash(gitlab-runner:*), Bash(act:*), Bash(docker:*), Bash(docker compose:*), Bash(docker-compose:*), Bash(lt dev:*), Bash(pkill:*), Bash(pgrep:*), Bash(mkdir:*), Bash(cp:*), Bash(mv:*), Bash(rm:*), Bash(diff:*), Agent, AskUserQuestion, Skill(lt-dev:review), SendMessage, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*)
 disable-model-invocation: true
@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Production Ready
 
-End-to-end production-readiness workflow that gates a release on tests, coverage, load capacity, eight production pillars, code review, runnability, and CI pipeline parity — all locally, in a fixed order, with no skips.
+End-to-end production-readiness workflow that gates a release on tests, coverage, load capacity, nine production pillars, code review, runnability, and CI pipeline parity — all locally, in a fixed order, with no skips.
 
 > **Effort policy.** No `effort` in the frontmatter: the command runs at the session's level, so a developer who
 > raises effort for a release it considers risky gets it here too. This gate cannot run in an eval (it needs a real
@@ -49,7 +49,7 @@ This command is the **direct orchestrator**. The lt-dev agents carry no `Agent` 
 │  Phase 1: Full test suite (Unit + API + Frontend + Playwright)         ──┐
 │  Phase 2: Flow coverage gap analysis & completion                        │
 │  Phase 3: k6 load test (~10 VUs) + optimisation ladder                   │ All five phases
-│  Phase 4: 8-pillar production-readiness audit + auto-remediation         │ delegated to the
+│  Phase 4: 9-pillar production-readiness audit + auto-remediation         │ delegated to the
 │  Phase 6: pnpm run check iterate-until-green                             │ orchestrator agent
 │  Phase 7: Local CI pipeline validation                                  ──┘
 │
@@ -179,10 +179,12 @@ Agent tool with subagent_type "lt-dev:production-readiness-orchestrator":
   Project root: <pwd>
 
   Goal:
-  Per the validating-production-readiness skill — walk all 8 pillars in order,
+  Per the validating-production-readiness skill — walk all 9 pillars in order,
   classify findings as Critical / Major / Minor with file:line evidence,
   apply the auto-remediation table where possible, re-check after each fix.
   k6 results from Phase 3 feed Pillar 6 — read the report, do not re-run.
+  Record the security check row of Pillar 4 as `open (Phase 5)`. It is no finding here and
+  counts neither in the pillar verdict nor in this phase's global verdict.
 
   Return:
   - The canonical Production Readiness Report block
@@ -190,7 +192,7 @@ Agent tool with subagent_type "lt-dev:production-readiness-orchestrator":
   - Blocking issues (Critical findings with file:line)
 ```
 
-If global verdict is `NOT-READY`, **stop the workflow** and surface the report. The user must decide whether to re-run earlier phases after manual fixes.
+If global verdict is `NOT-READY`, **stop the workflow** and surface the report (the open security check row alone never makes it `NOT-READY`; Phase 5 closes it). The user must decide whether to re-run earlier phases after manual fixes.
 
 ### Phase 5 — `/lt-dev:review` Iterate-Until-Clean
 
@@ -214,6 +216,11 @@ Loop with `iteration = 1`:
 The expectation: one review that fixes what it can, one round of resolving what it left open, and a second review only on a changed tree.
 
 If the `Skill` tool is not available in this runtime, fall back to spawning the same reviewers directly via `Agent` (mirror the parallel pattern from `/lt-dev:review` Phase 3A/3B). This is a degraded mode — record it in the final report.
+
+**Security check of the go-live gate.** The review above covers the diff against `<base-branch>`. Afterwards run the security
+check of [`go-live-gate.md`](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md)
+in the scope its table gives: a first go-live audits the whole codebase, not the diff. Its result closes the open row of
+Pillar 4, and an open Critical or High finding makes the global verdict `NOT-READY`.
 
 ### Phase 6 — `pnpm run check` Iterate-Until-Green
 
@@ -324,6 +331,11 @@ Recommended next commands:
 - /lt-dev:review --base=<branch>           # re-run review only
 - /lt-dev:production-ready --phase=<N>     # re-run a single phase
 ```
+
+Then the gate's evidence block, for the release MR/PR. Phases 5 to 8 may have changed code and packages after the checks,
+so first repeat the security check for `<checked commit>..HEAD`, and the performance check when that range touches the
+frontend, its packages or its build. `Stand` names the commit checked last, on a clean tree; uncommitted fixes are committed
+first (ask) or the block waits. No block when Phase 4 or 5 was skipped or did not finish.
 
 After printing the report, use `AskUserQuestion` to ask the user whether to:
 

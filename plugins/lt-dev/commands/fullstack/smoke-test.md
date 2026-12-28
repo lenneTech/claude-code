@@ -1,6 +1,6 @@
 ---
 description: End-to-end smoke test of the lt stack. Creates vendor-mode fullstack projects (Nuxt, Angular), validates them locally, deploys them through GitLab and TurboOps (dev and production), verifies both stages online, fixes base-repo errors and cleans up.
-argument-hint: '[--name=<name>] [--frontend=both|nuxt|angular] [--domain=<smoke-domain>] [--group=<gitlab-group>] [--server=<turboops-server>] [--rounds=1] [--components-checked=<starter-sha>:<components-sha>] [--keep] [--skip-deploy] [--skip-cleanup]'
+argument-hint: '[--name=<name>] [--frontend=both|nuxt|angular] [--domain=<smoke-domain>] [--group=<gitlab-group>] [--server=<turboops-server>] [--rounds=1] [--keep] [--skip-deploy] [--skip-cleanup]'
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, AskUserQuestion, ToolSearch
 disable-model-invocation: false
 ---
@@ -32,7 +32,7 @@ Runs the complete lifecycle of lt fullstack projects, from
 `lt fullstack init` to a production TurboOps deployment and back. Every error
 on the way counts as a **base-repo finding** (base repos = Grund-Repos): the fix
 belongs in `nest-server` / `nest-server-starter` / `nuxt-extensions` /
-`nuxt-base-starter` / `nuxt-base-components` / `ng-base` / `ng-base-starter` / `lt-monorepo` / `cli` /
+`nuxt-base-starter` / `ng-base` / `ng-base-starter` / `lt-monorepo` / `cli` /
 `lt-dev` (uncommitted, current branch), not in the throwaway project. The goal:
 a fresh project works without any rework, whichever frontend it has.
 
@@ -75,7 +75,7 @@ Traefik mismatch (see `deploying-to-turboops` Trap 5).
 | lt CLI linked globally | `lt --version` |
 | glab authenticated on the team GitLab | `glab auth status --hostname <gitlab-host>` |
 | TurboOps MCP reachable — hard prerequisite for Phases 3–7, no substitute | `list_workspaces` (MCP); on failure see "When the TurboOps MCP is missing" below |
-| turbo CLI + login | `turbo whoami` — on "Unauthorized": `turbo login` (browser flow; the user token lands in `~/Library/Preferences/turboops-cli-nodejs/config.json`) |
+| turbo CLI + login | `turbo whoami` — on "Unauthorized": `turbo login` (browser flow) |
 | MongoDB running locally | `pgrep mongod` |
 | mongosh installed (needed for DB cleanup) | `which mongosh` — otherwise `brew install mongosh` |
 | Caddy daemon (lt dev) | `curl -s http://localhost:2019/config/` |
@@ -188,18 +188,7 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
    **Angular project:** the app lints with `oxlint --type-aware` plus `eslint src`, and the vendored core sits
    in `projects/app/src/core/`; a flood of warnings from there means a gap in ng-base-starter's `.oxlintrc.json` or
    `eslint.config.js`.
-3b. **Nuxt project:** the nuxt-base-components check (skill `maintaining-lt-stack`, recipes.md) against a fresh clone
-    of nuxt-base-starter `main`, the state this project was scaffolded from. It runs in a temporary directory under
-    `$SMOKE_DIR` that the step removes afterwards, never in `projects/app`: the copied components would otherwise
-    ride along into the deploy. `lint`, `format:check` and `typecheck` exit 0 and the completeness comparison prints
-    nothing; a red gate is a nuxt-base-components finding. The CLI copies only from GitHub `main`, so a fix there is
-    checked with the recipe's local-copy variant.
-    With `--components-checked=<starter-sha>:<components-sha>` the caller already ran this check green in the same
-    run. Compare both with `git ls-remote https://github.com/lenneTech/<repo>.git main` for nuxt-base-starter and
-    nuxt-base-components: both equal, skip the step and report it as checked by the caller with both SHAs; one
-    moved, run it. A second full run within the hour exceeds GitHub's 60 API requests without a token (one run costs
-    about 34), and the CLI then leaves entries out, exiting 1 from CLI 1.62.1 and 0 up to 1.62.0.
-3c. **Page speed of the fresh project.** Every project starts with this page, so its values are the best any project
+3b. **Page speed of the fresh project.** Every project starts with this page, so its values are the best any project
     will have. Build and measure in directories of its own, with an API address nobody answers: the landing page needs
     no API, and an empty database would otherwise send the visitor to the first-run setup.
 
@@ -228,8 +217,8 @@ the missing, stale or wrong `paths` keys, which the CLI derives from the core's 
     `/auth/*` is `noindex` on purpose. Reference (2026-12-27): Nuxt 341 KB, Angular 272 KB, both
     100 / 100 / 100. Over 400 KB, first find what joined the start page; the limit is never raised to get past it.
 
-    **Nuxt project:** the compression comes with `@lenne.tech/nuxt-extensions`, in the first release after 4.1.4 that has
-    `htmlCompression`, once nuxt-base-starter pins it. `grep -rl htmlCompression projects/app/app/core` tells whether the
+    **Nuxt project:** the compression comes with `@lenne.tech/nuxt-extensions`, from 4.1.5 on
+    (`htmlCompression`), which nuxt-base-starter has to pin. `grep -rl htmlCompression projects/app/app/core` tells whether the
     vendored core has it. Without a hit this step is red, rightly: the fix is the release of nuxt-extensions and the
     starter that follows it, never a weaker check. **Angular project:** `src/server/compression.ts` of ng-base-starter.
 4. Fix each finding right away in the matching base repo, in its local clone. The path differs per machine, so search for it (`find "$HOME" -maxdepth 5 -type d -name nest-server-starter -not -path '*/node_modules/*'`) or ask instead of guessing. Mirror the fix into every smoke project it affects and repeat the step until it is green. Commit nothing in the base repos, because the user reviews the changes.
@@ -265,7 +254,7 @@ skill `deploying-to-turboops`):
 1. `create_deployment_project` (slug = `<name>`, customer lenne.Tech). Its response already carries the project's
    CI/CD token as `plainToken`, so no separate token has to be minted (verified in two smoke runs on 2026-10-11).
    Keep it for step 2: it is shown only once.
-2. GitLab CI variables: `TURBOOPS_PROJECT` (plain) + `TURBOOPS_TOKEN` (masked, **unprotected**) via `glab variable set`.
+2. GitLab CI variables: `TURBOOPS_PROJECT` (plain) + `TURBOOPS_TOKEN` (`--masked --protected`) via `glab variable set`.
    **`TURBOOPS_PROJECT` is the slug, not the project ID.** `scripts/turboops-guard.sh` compares it with
    `.turboops.json` (which carries the slug) and otherwise aborts `turboops-build`. The abort is correct: the
    images would go into one namespace while the other project would be deployed. The ID from
@@ -294,6 +283,11 @@ skill `deploying-to-turboops`):
 
 ### Phase 5 — Baseline deploys + online check
 
+0. **Protect `dev` before the first push**, otherwise the protected token does not reach its jobs and no dev deploy appears:
+   ```bash
+   GITLAB_HOST=<gitlab-host> glab api --method POST \
+     "projects/<group>%2F<name>/protected_branches?name=dev&push_access_level=40&merge_access_level=40"
+   ```
 1. `git push -u origin dev` → watch the pipeline (test → turboops-build → deploy-dev) via `glab api`.
 2. **Set `main` as a protected branch first**, otherwise `deploy-prod` never runs:
    ```bash
@@ -317,25 +311,23 @@ skill `deploying-to-turboops`):
     failed with a STARTTLS 502 (see Phase 4, step 6).
 3c. **The API does not boot as `local`, and no auth link reaches its log.** In the api service logs of each stage
     (same route as 3b), the boot line reads `Configured for: develop` on dev and `Configured for: production` on
-    production. `Configured for: local`, with or without `(requested: …)`, means the stage runs on the local block
-    (public dummy secrets, open first-run setup, `GET /config`) and is a Critical base-repo finding, as is a
+    production. `Configured for: local`, with or without `(requested: …)`, means the stage runs on the block for
+    developer machines and is a Critical base-repo finding, as is a
     restart loop with `has no block in src/config.env.ts` or `NODE_ENV is set but empty` (`deploying-to-turboops`
     Trap 9). After the 3b sign-up, the same logs carry no `[EMAIL VERIFICATION]` or `[PASSWORD RESET]` line:
     those links hold a live token and are printed only in the local environments.
 3d. **Only production is indexable.** `curl -sI https://dev.<domain>/ | grep -i x-robots-tag` answers
     `noindex, nofollow`, and `https://dev.<domain>/robots.txt` disallows everything (`indexing disabled` in the
     Nuxt project's header line, `Disallow: /` in the Angular one); production answers `index, follow` or no
-    `X-Robots-Tag` at all. An indexable dev stage is a base-repo finding: search engines list the customer's dev
-    and test stages next to production. Found 2026-11-26 on the Nuxt project: `NUXT_PUBLIC_APP_ENV=develop` alone
-    left the stage indexable, because nuxt-site-config judges by its own site environment, `production` in every
-    build. nuxt-base-starter's `server/plugins/site-indexing.ts` derives it from the app environment since then,
-    as ng-base-starter has done since 22.0.0.
+    `X-Robots-Tag` at all. An indexable dev stage is a base-repo finding. nuxt-site-config judges by its own site
+    environment, `production` in every build, so nuxt-base-starter's `server/plugins/site-indexing.ts` derives it from the
+    app environment; ng-base-starter does the same.
 3e. **Pages arrive compressed through the real proxy.**
     `node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" https://dev.<domain>/ https://<domain>/` exits 0 (each
-    stage after its own deploy). When Phase 2 step 3c was green and this is red, something between app and visitor
+    stage after its own deploy). When Phase 2 step 3b was green and this is red, something between app and visitor
     removes the encoding. When the line shows `-> …/auth/…`, the start page was redirected and its HTML was not judged:
     create the first user (3b) and repeat.
-4. 404 + `TRAEFIK DEFAULT CERT` ⇒ a server with its own Traefik: run the label pass from `deploying-to-turboops` Trap 5, and repeat it after **every** further deploy.
+4. 404 + `TRAEFIK DEFAULT CERT` ⇒ a server with its own Traefik: run the label pass from the internal marketplace (`plugins/*/reference/lt-smoke-test-environment.md`), and repeat it after **every** further deploy. Without access to it, stop here and report the stages as unreachable; that is no pass.
 
 ### Phase 6 — MR rounds (× `--rounds`)
 
@@ -422,7 +414,7 @@ up as well, not only the one that got further.
    `<name>-ng` may belong to a run in another session and is reported, never deleted.
 4. Local: `lt dev down` in the project, `lt dev test down` (if anything is left), delete the project folder, check the registry entry (`~/.lenneTech/projects.json`; `lt dev down` removes the Caddy block; clean orphaned entries via `lt dev prune`/registry check).
 5. Local Mongo: `lt dev prune --noConfirm` also removes orphaned smoke-test DBs (reserved `lt-smoke-test` prefix) automatically since CLI 1.38.0; the same sweep also runs on every `lt dev up` of any project. Direct drop commands may be blocked by a hook policy. In that case do not work around it; prune is the canonical way.
-5b. Server volumes: orphaned `<stack>_mongo_data` volumes remain after stage deletion and are reused by the next run. That is a data leak between runs, and the reason a fixed test email wrongly returns `400 Email already registered`. **They can be deleted through the TurboOps MCP, without SSH** (verified 2026-08-23): `exec_in_container` in a container with the Docker CLI and a read-write socket (on a deploy.party server the task container of the `deploy-party_api` service: pass its ID or full `deploy-party_api.1.<task>` name from `list_server_containers`, since the bare service name answers `No such container`), with `allowWrite: true` and `confirmHostname: <server-IP>`. Pass **the IP, not the server name**; a server name is rejected with "confirmHostname mismatch". First list with `volume ls --filter name=<name>`, then run `volume rm` on the two stack volumes. `exec_in_container` rejects `sh -c …` and every other shell wrapper, so pass one docker command per call instead of chaining them in a shell. An earlier version of this document claimed this was blocked by a blocklist and required SSH. That is not (or no longer) true: the command is classified as `needs-write` and runs with `allowWrite`. SSH remains the fallback when the MCP is unreachable.
+5b. Server volumes: orphaned `<stack>_mongo_data` volumes remain after stage deletion and are reused by the next run. That is a data leak between runs, and the reason a fixed test email wrongly returns `400 Email already registered`. List them first, then delete exactly the volumes of this run's stacks and nothing else. The administration steps are in the internal marketplace (`plugins/*/reference/lt-smoke-test-environment.md`); without access to it, report the volumes as left over.
 6. `turbo logout` is not needed (the user login stays); the project's CI/CD token dies with the project.
 7. Final check, for every project of the run: its four stage URLs must return 404/default cert again, `glab repo view` 404, the TurboOps project list without `<name>`, no `<name>` DBs, no `$SMOKE_DIR/<name>`.
 
@@ -447,8 +439,6 @@ project that showed it.
 - `--skip-deploy` — phases 0–2 only (local validation), no GitLab/TurboOps; Phase 7 still removes the local projects, stacks and databases.
 - `--skip-cleanup` — like `--keep`, but the report lists the remaining resources explicitly.
 - `--rounds=<n>` — number of MR rounds per project (default 1; the reference run did 2).
-- `--components-checked=<starter-sha>:<components-sha>` — the `main` commits of nuxt-base-starter and
-  nuxt-base-components the calling command already checked green (Phase 2 step 3b skips while both are current).
 
 ## Related Skills / Commands
 
