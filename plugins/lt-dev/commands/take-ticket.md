@@ -90,7 +90,8 @@ cycle carries it out. This command never parks on its own. What only this comman
   names another repository; release a Blocked ticket only through its `blocks` relations, each blocker Done/Canceled, or
   a code ticket of this repository whose identifier Git shows on the base (`git log origin/<base> -i -F --grep=<ID>`, or
   a remote branch carrying it whose tip a merge commit on the base brought in; a branch pushed before its first commit
-  is not merged). Content tickets and tickets of other repositories count only when Done.
+  is not merged; in a public repository, where commits carry no ID, the `Commit: <repository> <sha>` line in the
+  blocker's comments when it names this repository and `git merge-base --is-ancestor <sha> origin/<base>` succeeds). Content tickets and tickets of other repositories count only when Done.
 - **An explicit ID** naming another repository is not worked: print the result line with
   `übersprungen: Repository <owner/repo>` and end.
 - **Decision round** in the [autopilot mode](${CLAUDE_PLUGIN_ROOT}/skills/grilling-decisions/SKILL.md#autopilot-mode) of
@@ -419,7 +420,7 @@ git log --since="<newest ticket/comment timestamp>" --oneline origin/<BASE>
 git log --since="<…>" --oneline origin/<BASE> -- <paths from the requirements map>
 ```
 
-Nothing since that date → age is not a concern; skip to step 3. Commits touching the affected paths → read them. Also search the history for the ticket's own key (`git log --grep=<ISSUE_IDENTIFIER> origin/<BASE>`): if it is already there, the ticket has landed and you are about to build it twice.
+Nothing since that date → age is not a concern; skip to step 3. Commits touching the affected paths → read them. Also search the history for the ticket's own key (`git log --grep=<ISSUE_IDENTIFIER> origin/<BASE>`): if it is already there, the ticket has landed and you are about to build it twice. In a public repository commits carry no ticket ID: look for a `Commit: <repository> <sha>` line in the ticket's comments instead.
 
 **2. Parallel work — the ticket may be in flight right now.** `git worktree list`, `git ls-remote --heads origin | grep <ticket-number>` and (where used) `lt ticket list`. A branch or worktree for this ticket that is not yours means another session is on it — stop and ask, exactly as STEP 3 requires.
 
@@ -534,8 +535,8 @@ Whenever a TDD slice reaches green (red → green for one or more ACs in the sam
 
 1. **Run the full discovered `check` script** (`pnpm run check` / `npm run check` / `yarn run check`, monorepo-aware via the `running-check-script` skill). Iterate-until-green using the skill's escalation ladder — **no `--no-verify`, no `@ts-ignore`, no `eslint-disable` bypasses.**
 2. **Re-run the affected test pillar** if `check` introduced auto-fixes (formatter, lint-fix, dedupe). One-pillar re-run is enough at this point; the full three-pillar sweep happens in STEP 7.
-3. **Stage + commit** the slice with a Linear-prefixed conventional-commit message:
-   - Format: `<type>(<scope>): <subject>` — types: `feat`, `fix`, `test`, `refactor`, `docs`, `chore`. Prepend the Linear identifier in the subject **only** if the project's existing commit history uses that convention (check `git log --oneline -20 origin/<base>`); otherwise rely on the branch name to carry the identifier.
+3. **Stage + commit** the slice with a conventional-commit message:
+   - Format: `<type>(<scope>): <subject>` — types: `feat`, `fix`, `test`, `refactor`, `docs`, `chore`. Prepend the Linear identifier in the subject **only** if the repository is not public and its existing commit history uses that convention (check `git log --oneline -20 origin/<base>`); otherwise rely on the branch name to carry the identifier.
    - Example: `feat(orders): add cancel endpoint with role gating` — body lists the AC numbers covered.
 4. **Do not push** — the local branch stays unpushed until `git:ship` (or `dev-submit`) runs.
 

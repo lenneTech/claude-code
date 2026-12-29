@@ -173,8 +173,8 @@ surfaces after approval (house rule 31) gets its own question.
 
 ## Content Standards
 
-1. No history references ("new", "updated", "since vX.Y"); documented-incident notes with a date or ticket id are
-   the exception (house rule 25).
+1. No history references ("new", "updated", "since vX.Y"); documented-incident notes are the exception, with
+   the observed effect and no ticket number (house rule 25).
 2. Frontmatter complete and valid; tool names from `tools-reference.md`.
 3. Every cross-reference resolves.
 

@@ -212,8 +212,11 @@ ignore it silently.
 
 ## Writing
 
-25. **Documented-incident notes stay.** A dated or ticket-referenced note naming an observed failure explains why a
-    rule exists; it is exempt from the "no history references" rule. Version chatter ("new", "since vX") is not.
+25. **Documented-incident notes stay.** A note naming an observed failure, with its number or measuring date, explains
+    why a rule exists; it is exempt from the "no history references" rule. Version chatter ("new", "since vX") is not.
+    It carries no ticket number, project name or identifying circumstances: readers of this public repository cannot
+    open our tickets, so the reason itself belongs in the text (CLAUDE.md, "documented incidents are kept"). An
+    existing reference is no finding of an unrelated run.
 26. **State target behaviour at normal volume, with the reason.** Current models follow instructions literally, so
     stacked MUST/NEVER/CRITICAL markers cause over-triggering and rigidity. Keep real constraints (security,
     permissions, destructive commands) at full force, stated plainly with their reason. Measure the density with the

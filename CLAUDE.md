@@ -412,11 +412,13 @@ spawn from the default branch (not the caller's HEAD); callers pass isolation pe
 
 The two rules above target *changelog noise* — a feature described by when it arrived rather than by what it does. They do **not** cover the incident notes that carry a rule's reason:
 
-> Observed live on DEV-2574: the MR merged on a `pending` pipeline, so the full validation ran post-merge on `dev` instead of gating the merge.
+> Observed live: an MR merged on a `pending` pipeline, so the full validation ran post-merge on `dev` instead of gating the merge.
 
 That sentence is why the rule around it exists. It names a concrete failure, so a future reader can tell whether the rule still applies to their situation, and a future optimizer cannot quietly delete it as "obviously redundant". Stripped to a timeless paraphrase, the rule survives but its justification does not, and the next person removes the rule.
 
-**Keep** an incident note when it records something actually observed and names the failure precisely: the ticket id, the deploy that served a 22h-old build while reporting healthy, the advisory that went green in the audit but stayed vulnerable. Give it a date or a ticket reference — that is what makes it checkable rather than folklore.
+**Keep** an incident note when it records something actually observed and names the failure precisely: the deploy that served a 22h-old build while reporting healthy, the advisory that went green in the audit but stayed vulnerable. State the observed effect and, where there is one, the number or the measuring date ("measured on 2026-10-06") — that is what makes it checkable rather than folklore.
+
+**Without ticket numbers and without the story.** No Linear ID in elements, comments, test names, commit messages, changelogs or release notes, and no project name or circumstances that identify one: outside lenne.Tech nobody can open the ticket, so the ID explains nothing. Write the reason itself into the text. The trace goes the other way: a comment in the ticket names repository, short commit SHA and version. CVE and GHSA IDs and links to public upstream issues stay. Existing references are not reworded as a side job of another change.
 
 **Do not** turn this into a licence for version chatter. "Added in v5.4.0", "new since 2.1.80", "recently changed" in a description are still exactly what the rules above forbid.
 

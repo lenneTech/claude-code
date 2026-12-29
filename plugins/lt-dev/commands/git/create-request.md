@@ -1,6 +1,6 @@
 ---
 description: Create a Merge Request (GitLab) or Pull Request (GitHub) from the current branch
-allowed-tools: Bash(git:*), Bash(gh pr:*), Bash(glab mr:*), Read, AskUserQuestion
+allowed-tools: Bash(git:*), Bash(gh pr:*), Bash(gh repo view:*), Bash(glab mr:*), Bash(glab repo view:*), Read, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -118,6 +118,8 @@ Structure the description:
 ```
 
 A diff that adds or changes an ADR (`docs/adr/`) adds an `## Architecture decisions` section with one line per ADR; an explicit change reads `Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab (<one line>), ausdrücklich beauftragt in <ID>` ([`maintaining-architecture-decisions`](${CLAUDE_PLUGIN_ROOT}/skills/maintaining-architecture-decisions/SKILL.md#reporting-an-explicit-change)).
+
+**Public repository** (GitHub: `gh repo view --json visibility -q .visibility` is `PUBLIC`; GitLab: `visibility` in `glab repo view --output json` is `public`): readers there cannot open the ticket, so commit messages, title and body carry no ticket ID, also when the branch name does. Write the reason itself; the architecture line ends after `ausdrücklich beauftragt`.
 
 ### STEP 5: Create MR/PR
 

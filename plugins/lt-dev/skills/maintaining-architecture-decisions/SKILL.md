@@ -139,6 +139,8 @@ summary of the run, in the ticket's decisions comment and in the MR/PR descripti
 
 > Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab (GraphQL für neue Module erlaubt), ausdrücklich beauftragt in DEV-2000.
 
+In a public repository the MR/PR line ends after "ausdrücklich beauftragt": the ticket ID stays in the ticket.
+
 ## Recording decisions
 
 **An ADR records a choice between real alternatives that outlives the change**: the data model
@@ -180,9 +182,10 @@ Name a secret by its variable (`NSC__DATABASE__URL`) and where it lives (`the de
 store`), never its value. `adr.mjs check` scans for credentials and fails on them, but it is a net,
 not the rule.
 
-In a **public repository** (the lenne.Tech base repositories on GitHub) also no customer or
-project names, no internal hosts, IPs or server names, no person names (say "the maintainer"),
-and no local paths such as `/Users/<name>/`. A commit message quoted as evidence is anonymised
+In a **public repository** (the lenne.Tech base repositories on GitHub) also no ticket IDs (an
+origin reads `developer approval 2026-11-18`), no customer or project names, no internal hosts,
+IPs or server names, no person names (say "the maintainer"), and no local paths such as
+`/Users/<name>/`. A commit message quoted as evidence is anonymised
 when it carries any of these.
 
 ## The project's CLAUDE.md

@@ -356,15 +356,30 @@ export function resolveBaseRef(cwd, base) {
   return null;
 }
 
+/** Short SHAs from the `Commit: <repository> <sha>` trace lines that name this repository. */
+export function traceShas(comments, repoName) {
+  if (!repoName) return [];
+  const out = [];
+  for (const body of comments) {
+    for (const m of String(body || '').matchAll(/^[ \t>*-]*Commit:[ \t*`]*(\S+)[ \t`]+([0-9a-f]{7,40})\b/gim)) {
+      if (repoNameFromRemote(m[1]).toLowerCase() === String(repoName).toLowerCase()) out.push(m[2].toLowerCase());
+    }
+  }
+  return out;
+}
+
 /**
  * Whether Git shows a ticket merged into the base: a commit on `baseRef` whose message names the
  * identifier (squash subjects such as `DEV-3495: …`), or a remote branch carrying the identifier in
  * its name (`feature/dev-3495-…`) whose tip a merge commit on `baseRef` brought in as a non-first
  * parent. `git branch --merged` is not enough: a branch pushed before its first commit has a base
  * commit as its tip and counts as merged there while the ticket has no code on the base yet.
+ * In a public repository neither exists, because commits there carry no ticket identifier: the trace line
+ * `/lt-dev:git:ship` writes into the ticket (`Commit: <repository> <short SHA>`) counts once that commit
+ * is an ancestor of `baseRef` (`comments`: the ticket's comment bodies).
  * Returns `{ merged, evidence }`.
  */
-export function mergedInBase(identifier, { cwd = process.cwd(), baseRef }) {
+export function mergedInBase(identifier, { cwd = process.cwd(), baseRef, repoName = null, comments = [] }) {
   if (!baseRef) return { merged: false, evidence: 'kein Basis-Branch gefunden' };
   const re = idPattern(identifier);
   const log = runGit(cwd, ['log', baseRef, '-i', '-F', `--grep=${identifier}`, '--format=%h%x00%B%x1e']);
@@ -380,6 +395,11 @@ export function mergedInBase(identifier, { cwd = process.cwd(), baseRef }) {
   for (const row of (branches || '').split('\n').map((x) => x.trim()).filter(Boolean)) {
     const [tip, name] = row.split(' ');
     if (name && re.test(name) && mergedTips.has(tip)) return { merged: true, evidence: `Branch ${name} in ${baseRef} gemergt` };
+  }
+  for (const sha of traceShas(comments, repoName)) {
+    if (runGit(cwd, ['merge-base', '--is-ancestor', sha, baseRef]) !== null) {
+      return { merged: true, evidence: `Commit ${sha} laut Ticket auf ${baseRef}` };
+    }
   }
   return { merged: false, evidence: `kein Commit und kein gemergter Branch zu ${identifier} auf ${baseRef}` };
 }
@@ -688,11 +708,25 @@ async function fetchBlocked(token, { team, project, states, meId, assignee, desc
   let rows = filterByAssignee(E.issues.nodes, meId, assignee);
   if (repoName) rows = filterByRepo(rows, repoName).kept;
   const baseRef = base ? resolveBaseRef(process.cwd(), base) : null;
+  // Comments only for open blockers Git alone does not show as merged: a nested selection would multiply the query cost.
+  const here = repoName || repoNameFromRemote(runGit(process.cwd(), ['remote', 'get-url', 'origin']));
+  const commentsById = {};
+  if (baseRef) {
+    const open = [...new Set(rows.flatMap(blockersOf)
+      .filter((b) => !['completed', 'canceled'].includes((b.state || {}).type))
+      .map((b) => b.identifier))].filter((id) => !mergedInBase(id, { baseRef }).merged);
+    for (let i = 0; i < open.length; i += 20) {
+      const aliases = open.slice(i, i + 20)
+        .map((id, k) => `c${k}: issue(id: "${id}") { identifier comments(first: 50) { nodes { body } } }`).join(' ');
+      const F = await gql(token, `query { ${aliases} }`);
+      for (const k of Object.keys(F)) if (F[k]) commentsById[F[k].identifier] = F[k].comments.nodes.map((c) => c.body);
+    }
+  }
   const analysed = rows.map((r) => ({
     r,
     analysis: analyzeBlocked(r),
     autopilot: base
-      ? assessAutopilotRelease(r, { repoName, isMerged: (id) => mergedInBase(id, { baseRef }) })
+      ? assessAutopilotRelease(r, { repoName, isMerged: (id) => mergedInBase(id, { baseRef, repoName: here, comments: commentsById[id] }) })
       : undefined,
   }));
   analysed.sort((a, b) => {

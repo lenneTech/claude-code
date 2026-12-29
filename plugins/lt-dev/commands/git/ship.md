@@ -304,7 +304,7 @@ If all ACs are satisfied, log `All acceptance criteria satisfied — proceeding`
      - Option 3: "Abbrechen"
    - On Option 1:
      - `git add -A`, with the agent-memory exclusions from 1b when it kept a scope out
-     - Generate a concise commit message from the diff. Prefix with the Linear identifier if the branch name carries one (e.g. `abc-123-...` → `ABC-123: <summary>`).
+     - Generate a concise commit message from the diff. Prefix with the Linear identifier if the branch name carries one (e.g. `abc-123-...` → `ABC-123: <summary>`), except in a public repository (Hard Rules).
      - `git commit -m "<message>"`
 3. **Check unpushed commits:** `git log @{upstream}..HEAD --oneline 2>/dev/null` (or compare against the would-be upstream if no upstream is set).
 4. **If there are unpushed commits or no upstream:**
@@ -440,7 +440,7 @@ Store as `REQUEST_URL` and `REQUEST_ID`.
 
 Follow STEP 1-4 of [`create-request`](${CLAUDE_PLUGIN_ROOT}/commands/git/create-request.md) (provider detection already done; target branch is `$BASE_BRANCH`). Read that file: the command runs only by slash, so the Skill tool cannot start it. Capture `REQUEST_URL` and `REQUEST_ID` from the created MR/PR.
 
-**Title:** derive from branch name + Linear ID + ticket title (fetch via `mcp__plugin_lt-dev_linear__get_issue` if the branch carries a Linear identifier).
+**Title:** derive from branch name + Linear ID + ticket title (fetch via `mcp__plugin_lt-dev_linear__get_issue` if the branch carries a Linear identifier). In a public repository without the ID (Hard Rules).
 
 **Version** (feature mode only: promotion and hotfix MRs skip it, because the raise travels with the feature MR that warranted it, and a commit on a base branch leaves the promotion branch carrying something its source lacks): when the project shows `<Major>.<Minor>.<Build>` (`APP_VERSION_BUILD` in its Dockerfile), decide whether this branch raises Major.Minor in the project's version source (an app: its `package.json`; an API built on nest-server-starter: `src/meta.json`, which `GET /meta` and `/health-check` read; a monorepo: each project its own) (Minor: users get something noticeably new; Major: relaunch or a break with what users knew; fixes raise nothing). If it should and does not, raise it in a commit of its own and push it before the MR; the body names the raise or says none is needed. Never title or describe the raise as a release commit.
 
@@ -572,7 +572,7 @@ On Option 1 — perform the merge. The merge verb comes from `MERGE_MODE` (STEP 
 - **The back-merge in STEP 9c can land as a merge commit**; a hotfix in the stage without its back-merge is the half-done state this mode exists to prevent. GitLab: `glab api "projects/:id" | jq -r .squash_option` must not be `always`. GitHub: `gh api "repos/{owner}/{repo}" --jq .allow_merge_commit` must be `true`. Otherwise stop before the merge and ask the user to change the setting, or to name another way the back-merge reaches dev with its merge parents intact.
 - **The stage builds its own image.** Read the newest deploy job's log on the stage branch (GitLab: the newest pipeline from `glab api "projects/:id/pipelines?ref=<stage>&per_page=1"`, its jobs from `glab api "projects/:id/pipelines/<id>/jobs"`, then `glab ci trace <deploy-job-id>`; GitHub: `gh run view <id> --log`). A line like `Stage "<name>" uses promotion` marks a PROMOTE stage: its merge pipeline deploys the image of the stage before it, for a hotfix dev's build, migrations included, and rolling the image back does not roll the data back. On a PROMOTE stage, ask before the merge even with `--auto-merge`, naming that consequence, and agree with the user how this merge's automatic deploy is kept from running (cancel the deploy job in the merge pipeline before it starts, or another way they name); the image for the merge commit and its pinned redeploy follow in STEP 9b.3, as [`deploying-to-turboops`](${CLAUDE_PLUGIN_ROOT}/skills/deploying-to-turboops/SKILL.md) → "For a genuine hotfix" describes.
 
-**Commit message for the squash:** derive from MR/PR title + body. Prefix with the Linear ID if present. Carry the `Mitgenommen` list into the squash body, one line per take-along with its reason: the squash folds the separate commits into one, and on the base branch that body is the only remaining record of what came on top of the ticket.
+**Commit message for the squash:** derive from MR/PR title + body. Prefix with the Linear ID if present, except in a public repository (Hard Rules). Carry the `Mitgenommen` list into the squash body, one line per take-along with its reason: the squash folds the separate commits into one, and on the base branch that body is the only remaining record of what came on top of the ticket.
 
 ---
 
@@ -749,6 +749,8 @@ Store as `ISSUE_ID`.
 
 Generate a **German** comment for non-developers, using commits + diff stat from STEP 6. Follow [`writing-qa-test-instructions`](${CLAUDE_PLUGIN_ROOT}/skills/writing-qa-test-instructions/SKILL.md) — it owns the testability classification, the step format, the deployed-URL resolution, the check of the dev stage for accounts and records, and the rule that the comment names the account and links its private vault entry, **never a secret**.
 
+In a public repository the comment ends with one line for the trace (Hard Rules): `Commit: <repository> <short SHA on $BASE_BRANCH>`.
+
 Classify first (skill Part 1): can a non-developer exercise this change through the running application on the dev deployment? The answer picks the shape.
 
 For the testable shape, take the test context next (skill Part 4: an account per role with its private 1Password link, per step every record it opens or selects, under its displayed name, that already exists on dev or was prepared for it, and the files the steps upload, embedded in the comment). A context handed over by `/lt-dev:ticket-cycle` STEP 3b is used as it stands. Otherwise resolve it here; with `--unattended` and no handed-over context, use only the stored account mapping and skip every `op` call, because nobody is there to answer its unlock prompt. A record that stays unresolved becomes a `bitte vor Schritt <n> anlegen` line with every value, and the STEP 11 summary names it.
@@ -921,6 +923,7 @@ Nächste Schritte:
 
 - **Limit local Playwright runs to new + affected specs to keep TDD loops fast.** Default to `lt dev test -- <spec>` (non-lt projects: `pnpm exec playwright test <spec>`); the full Playwright suite is slow and runs in **CI**. Only run the full local suite when the user explicitly asks.
 - **Pre-flight `check` is a hard gate** — STEP 1 must be green before STEP 2 runs. No "fix later", no "ignore for now".
+- **No ticket numbers in a public repository.** Readers outside the team cannot open the ticket, so commit messages (the back-merge's `chore(<TICKET>)` scope included), squash subject and body, and MR/PR title and body carry no Linear ID there, whatever a template above shows; write the reason itself instead. Check once: GitHub `gh repo view --json visibility -q .visibility` is `PUBLIC`, GitLab `glab api "projects/:id" | jq -r .visibility` is `public`. The trace goes into the ticket: the STEP 10 comment ends with one line naming the repository and the short SHA of the merge on the base branch. In every other repository the prefix stays.
 - **Never force-push to a base branch** (`dev`, `develop`, `test`, `staging`, `main`, `master`). Force-push (`--force-with-lease`) is only ever applied to a feature branch's own rewritten history; in promotion mode the base source is never rebased or force-pushed at all.
 - **Squash is only ever applied to a feature source outside hotfix mode** (a hotfix into a stage is a regular merge, STEP 0 a2). Base branches (`dev`, `develop`, `test`, `staging`, `main`, `master`) are never squashed: promoting a base branch into a higher base branch (`dev`/`develop` → `test`/`staging` → `main`/`master`) always uses a **regular merge** (`MERGE_MODE = regular`), preserving each branch's commit history. STEP 0 classifies the source and derives `MERGE_MODE`; promotion mode additionally skips the rebase, force-push, and branch-delete of the base source.
 - **A hotfix ends with a back-merge that leaves dev exactly as it is** (STEP 9c): strategy always `ours`, dev's tree proven unchanged, merged as a merge commit, never squashed or rebased. What dev lacks of the hotfix goes into dev first through its own MR, never through the back-merge.

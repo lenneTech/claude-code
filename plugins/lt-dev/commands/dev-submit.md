@@ -1,7 +1,7 @@
 ---
 description: Submit current work for dev review — creates MR/PR, posts Linear comment, and moves ticket to Dev Review
 argument-hint: "[issue-id] [--unattended] [--autopilot]"
-allowed-tools: Read, Bash(git:*), Bash(gh pr:*), Bash(glab mr:*), mcp__plugin_lt-dev_linear__*, AskUserQuestion, ListAgents, SendMessage, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
+allowed-tools: Read, Bash(git:*), Bash(gh pr:*), Bash(gh repo view:*), Bash(glab mr:*), Bash(glab repo view:*), mcp__plugin_lt-dev_linear__*, AskUserQuestion, ListAgents, SendMessage, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
 disable-model-invocation: false
 ---
 
@@ -132,6 +132,8 @@ If an MR/PR already exists, skip creation and use the existing URL.
 2. Run `git diff <target-branch>..HEAD --stat` for changed files
 3. List the take-alongs apart from the core: every commit carrying a `Taken-Along:` trailer (`git log --grep='^Taken-Along:' --format='%s%n%(trailers:key=Taken-Along,valueonly)' <target-branch>..HEAD`) goes under its own `Mitgenommen` heading with its reason, and the description names the two commands that show core and take-alongs separately (`git log -p --invert-grep --grep='^Taken-Along:'` and `--grep='^Taken-Along:'`). A reviewer should know what the ticket asked for and what came on top before opening the first file.
 4. **Architecture decisions:** a diff that adds or changes an ADR gets an `Architekturentscheidungen` heading with one line per ADR (new, or superseding another); an explicit change reads `Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab (<one line>), ausdrücklich beauftragt in <ID>`, so the reviewer sees a changed decision before the first file ([`maintaining-architecture-decisions`](${CLAUDE_PLUGIN_ROOT}/skills/maintaining-architecture-decisions/SKILL.md#reporting-an-explicit-change)).
+
+**Public repository** (GitHub: `gh repo view --json visibility -q .visibility` is `PUBLIC`; GitLab: `visibility` in `glab repo view --output json` is `public`): readers there cannot open the ticket, so commit messages, title and body carry no ticket ID, also when the branch name does. Write the reason itself; the architecture line ends after `ausdrücklich beauftragt`. The way back from the ticket is the MR/PR URL in the STEP 3 comment.
 
 **Create MR/PR:**
 - GitHub: `gh pr create --base <target-branch> --title "<title>" --body "<description>"`

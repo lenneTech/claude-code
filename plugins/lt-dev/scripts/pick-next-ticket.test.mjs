@@ -25,6 +25,7 @@ import {
   filterByRepo,
   assessAutopilotRelease,
   mergedInBase,
+  traceShas,
   resolveBaseRef,
   blockedSortKey,
 } from './pick-next-ticket.mjs';
@@ -387,6 +388,12 @@ test('autopilot release: one open blocker among done ones keeps the ticket block
   assert.deepEqual(r.blockers.map((b) => b.ok), [true, false]);
 });
 
+test('traceShas: only trace lines of this repository', () => {
+  assert.deepEqual(traceShas(['Text\n`Commit: x`\nCommit: `lenneTech/cli ABCDEF1`', '**Commit:** cli 1234567'], 'cli'), ['abcdef1', '1234567']);
+  assert.deepEqual(traceShas(['see Commit: cli 1234567', 'Commit: cli-tools 1234567', null], 'cli'), []);
+  assert.deepEqual(traceShas(['Commit: cli 1234567'], null), []);
+});
+
 // ── autopilot: merge evidence from Git ───────────────────────────────────────
 
 test('mergedInBase: ticket ID in a base commit or in a merged remote branch, never a prefix match', () => {
@@ -442,6 +449,18 @@ test('mergedInBase: ticket ID in a base commit or in a merged remote branch, nev
     assert.equal(mergedInBase('DEV-200', { cwd: work, baseRef }).merged, false, 'an empty pushed branch is not merged');
     assert.equal(mergedInBase('DEV-78', { cwd: work, baseRef }).merged, false);
     assert.equal(mergedInBase('DEV-1', { cwd: work, baseRef: null }).merged, false);
+
+    // Public repository: no identifier in Git, the ticket's trace line names the commit.
+    const onBase = g(work, 'rev-parse', '--short', 'origin/dev').trim();
+    g(work, 'checkout', '-q', '-b', 'unmerged');
+    g(work, 'commit', '-q', '--allow-empty', '-m', 'not on the base');
+    const offBase = g(work, 'rev-parse', '--short', 'HEAD').trim();
+    const at = (comments) => mergedInBase('DEV-300', { cwd: work, baseRef, repoName: 'cli', comments }).merged;
+    assert.equal(at([]), false);
+    assert.equal(at([`## Umsetzung\n\nCommit: cli ${onBase}`]), true);
+    assert.equal(at([`Commit: cli ${offBase}`]), false, 'a commit that is not on the base');
+    assert.equal(at([`Commit: nest-server ${onBase}`]), false, 'another repository');
+    assert.equal(at(['Commit: cli 0000000']), false, 'an unknown commit');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
