@@ -173,7 +173,8 @@ Rules this refactor depends on:
   syntax; an options object for optional parameters.
 - Forms validate with Valibot only.
 - UI text stays in the project's existing UI language (translating it would change
-  the UI); code, names and comments are English.
+  the UI); code, names and comments are English unless an explicit rule sets another
+  language.
 - Naming: components PascalCase, pages kebab-case, modals with `Modal` prefix,
   composables with `use` prefix, frontend-only types in `*.interface.ts`.
 - A failing test is fixed at its root cause, pre-existing failures included; the
@@ -304,7 +305,8 @@ Rules this refactor depends on:
   a workaround.
 - Zero implicit any: typed input()/output()/model(), typed signals and computed(), explicit
   parameter and return types.
-- UI text stays in the project's existing UI language; code, names and comments are English.
+- UI text stays in the project's existing UI language; code, names and comments are English unless an explicit rule sets another
+  language.
 - A failing test is fixed at its root cause, pre-existing failures included; the assertions stay as
   they are, because they pin the behaviour this refactor keeps.
 

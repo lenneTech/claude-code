@@ -535,6 +535,12 @@ finding.
    `@ts-nocheck`): Phase 6 fixes its cause and removes it, or, where the cause lies outside the
    project, narrows it to `-next-line` with one rule, `@ts-expect-error` and the reason after `--`
    ("Suppression comments are the last resort too" in the same file).
+   Code is written in English by default, in every project type, unless the user, the project's own files (such as its
+   `CLAUDE.md`) or a machine-wide or team rule explicitly set another language. A name, test name or comment the diff adds in
+   a language other than the one that applies is no finding under the bar, and Phase 6 translates it. When the diff follows
+   existing non-English code and no rule says so, the closing block names it in one line. Names that existed before,
+   stored fields, API properties, enum values and text people read (UI, mails, documents, `ENGLISH (DEUTSCH)`
+   descriptions) stay as they are.
    **Markers and rule violations already in the touched files** do not stay either, though they
    fail Gate 3 as findings: a `TODO`, `FIXME`, `HACK` or `XXX`, and a `console.*`, `any` or
    suppression that breaks the rules above, in a file this diff changes

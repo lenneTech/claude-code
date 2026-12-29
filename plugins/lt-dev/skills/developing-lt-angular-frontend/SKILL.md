@@ -71,6 +71,9 @@ this skill does not repeat or reword them. Where a project has no such file, the
   ships (`pnpm run check:release` refuses it).
 - **The Angular CLI MCP is the project's own CLI** (`npx ng mcp` from the app, the pinned version), never
   `npx @angular/cli@latest mcp`: it answers best practices and documentation for the version the app runs.
+- **Code is written in English by default:** names, test names and comments. An explicit rule for another language wins
+  (user, project files such as `CLAUDE.md`, machine-wide or team-wide); existing code in another language alone is none.
+  Existing names are not renamed in passing. UI text follows the next rule.
 - **UI language and copy as in the Nuxt line:** detect the language from the project, never bulk-translate; UI text
   the task did not spell out follows the `unslop` rules.
 - **Types and logging as in the Nuxt line:** no `any` (the generated hey-api type, `unknown` with narrowing,

@@ -150,6 +150,11 @@ These rules have no exceptions, because the decorators and `securityCheck()` are
   point: `main.ts` and `config.env.ts`, CLI and build scripts, migrations, test setup and test infrastructure. A
   `console.error` in a catch becomes `logger.error` with the same information (message, stack, the fields the handler
   reads), never a deleted line that leaves the catch silent.
+- **Code is written in English by default**: names of variables, functions, types, files and tests, and every comment. An
+  explicit rule for another language wins: from the user, in the project's own files (such as its `CLAUDE.md`), or
+  machine-wide or team-wide. Existing code in another language alone is no such rule. Text people read keeps its
+  language: mails, translated error messages, and API descriptions as `ENGLISH (DEUTSCH)`. Existing names are not
+  renamed in passing, and a stored field, API property or enum value never without a migration.
 - **Suppression comments only where they are right** (`eslint-disable`, `oxlint-disable`, `@ts-ignore`): fix the
   cause first; otherwise `-next-line` with the one rule named, `@ts-expect-error` instead of `@ts-ignore`, the reason
   after `--` on the line, never to turn a red `check` green.

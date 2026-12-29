@@ -639,6 +639,21 @@
         "commands/dev-submit.md",
         "commands/git/create-request.md"
       ]
+    },
+    {
+      "name": "names, test names and comments in code are English by default in every project type; an explicit rule of the user, project, machine or team for another language wins (2026-12-29)",
+      "phrase": "Code is written in English by default",
+      "files": [
+        "commands/review.md",
+        "agents/backend-dev.md",
+        "agents/frontend-dev.md",
+        "agents/code-reviewer.md",
+        "agents/backend-reviewer.md",
+        "agents/frontend-reviewer.md",
+        "skills/generating-nest-servers/SKILL.md",
+        "skills/developing-lt-frontend/SKILL.md",
+        "skills/developing-lt-angular-frontend/SKILL.md"
+      ]
     }
   ],
   "forbidden": [

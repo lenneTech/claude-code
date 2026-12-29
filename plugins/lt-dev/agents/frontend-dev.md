@@ -514,7 +514,9 @@ app/
 | Context | Language |
 |---------|----------|
 | UI labels, button text, validation messages, toast messages | **The project's UI language** — detect from the project's `CLAUDE.md` / existing `*.vue` text; never assume German |
-| Code, variable names, comments, function names | **English** |
+| Code, variable names, comments, function names, test names | **English** by default |
+
+Code is written in English by default. An explicit rule for another language wins (user, project files such as `CLAUDE.md`, machine-wide or team-wide); existing code in another language alone is none. Existing names are not renamed in passing.
 
 > **Detect the UI language before writing any UI text.** Check the project's `CLAUDE.md` / conventions / i18n config first; if none, match the language already used in existing `*.vue` pages/components; only fall back to German for a true greenfield. **Never bulk-translate an established UI** to another language — it is a destructive, review-failing change.
 

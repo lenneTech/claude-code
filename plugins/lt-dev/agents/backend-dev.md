@@ -77,6 +77,14 @@ core sync) does not, and neither do the vendored core (`src/core/`), generated f
 Above 20 such items in one task, counted across all its runs, fix nothing beyond your own lines and report the count
 per file.
 
+## Language
+
+Code is written in English by default: names of variables, functions, types, files and tests, and every comment. An
+explicit rule for another language wins: from the user, in the project's own files (such as its `CLAUDE.md`), or
+machine-wide or team-wide. Existing code in another language alone is no such rule. Text people read keeps its language
+(mails, translated error messages, descriptions as described under "Description Management"). Existing names are not
+renamed in passing, and a stored field, API property or enum value never without a migration.
+
 ## Execution Protocol
 
 ### 0. Framework Source Location (npm vs vendored)

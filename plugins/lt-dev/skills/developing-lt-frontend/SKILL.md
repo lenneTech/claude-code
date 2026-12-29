@@ -144,7 +144,7 @@ nuxt.config.ts
 | Rule | Value |
 |------|-------|
 | UI Labels | Match the project's language — detect, never assume (see Gotchas) |
-| Code/Comments | English |
+| Code/Comments | Code is written in English by default: names, test names and comments. An explicit rule for another language wins (user, project files such as `CLAUDE.md`, machine-wide or team-wide); existing code in another language alone is none. Existing names are not renamed in passing |
 | Styling | TailwindCSS only, no `<style>` |
 | Colors | Semantic only (`primary`, `error`, `success`) |
 | Types | Explicit, no `any` (explicit or implicit; the rare exception carries `// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`; in reusable composables only at an extension point consumers foreseeably fill with their own shapes), see [reference/typescript.md](${CLAUDE_SKILL_DIR}/reference/typescript.md#any-is-the-last-resort) |

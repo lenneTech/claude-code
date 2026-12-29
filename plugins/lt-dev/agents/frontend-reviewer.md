@@ -208,7 +208,7 @@ Validate general code quality across all changed frontend files:
 
 - [ ] No unnecessary code duplication (DRY) — repeated logic extracted to composables or utilities
 - [ ] Functions/methods have single responsibility
-- [ ] Naming is clear and descriptive (English for code; UI labels in the project's UI language — detect it, do NOT flag English as wrong when the project's UI is English)
+- [ ] Naming is clear and descriptive. Code is written in English by default: names, test names and comments the diff adds, unless the user, the project's own files (such as its `CLAUDE.md`) or a machine-wide or team rule explicitly set another language (UI labels in the project's UI language — detect it, do NOT flag English as wrong when the project's UI is English)
 - [ ] No overly complex logic (cyclomatic complexity) — deep nesting > 3 levels split into helpers
 - [ ] Backward compatibility maintained (or breaking changes documented)
 - [ ] Code style consistent with surrounding codebase (follow existing patterns for composables, state management, API calls)
@@ -442,7 +442,7 @@ Validate styling and naming:
 - [ ] Toast notifications in the project's UI language with color codes
 - [ ] No debug leftovers (`console.log`, `console.debug`, `console.info`); real failures via `console.error` / `console.warn` or the project's consola logger where `consola` is declared
 - [ ] No `alert()` for user feedback — use `useToast()`
-- [ ] UI labels in the project's UI language (detected, not assumed German), code in English
+- [ ] UI labels in the project's UI language (detected, not assumed German), code in English unless an explicit rule sets another language
 - [ ] **Valibot ONLY** for form validation — no Zod imports
 - [ ] **Programmatic modals** via `useOverlay()` — no inline `v-model:open`
 - [ ] **Options object pattern** for optional parameters — no positional optionals

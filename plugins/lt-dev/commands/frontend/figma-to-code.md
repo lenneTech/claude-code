@@ -200,7 +200,7 @@ For each selected screen:
    - Use Tailwind spacing scale — never arbitrary values
    - Export images to `public/images/figma/` if needed
    - Strict TypeScript: typed refs, typed functions, no implicit any
-   - German UI labels, English code
+   - German UI labels, English code unless an explicit rule sets another language
 7. **Update status** — Mark screen as "implemented" in `figma-project.json`
 
 ### Team Mode (`--team`)

@@ -494,7 +494,7 @@ grep -n "additionalErrorRegistry" src/config.env.ts
 
 - [ ] No unnecessary code duplication (DRY)
 - [ ] Functions/methods have single responsibility
-- [ ] Naming is clear and descriptive (English)
+- [ ] Naming is clear and descriptive. Code is written in English by default: names, test names and comments the diff adds, unless the user, the project's own files (such as its `CLAUDE.md`) or a machine-wide or team rule explicitly set another language
 - [ ] No overly complex logic (cyclomatic complexity)
 - [ ] No hardcoded values that should be configurable
 - [ ] Backward compatibility maintained (or breaking changes documented)

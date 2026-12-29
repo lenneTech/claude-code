@@ -214,7 +214,7 @@ grep -rn "import .*ErrorCode.* from '@lenne.tech/nest-server'" src/server/ --inc
 
 **Both:**
 - [ ] No code duplication (DRY)
-- [ ] Clear naming (English)
+- [ ] Clear naming. Code is written in English by default, whatever the project type: names, test names and comments the diff adds, unless the user, the project's own files (such as its `CLAUDE.md`) or a machine-wide or team rule explicitly set another language; UI text, mails and documents keep the project's language
 - [ ] No excessive complexity
 - [ ] Backward compatibility maintained
 - [ ] Consistent with surrounding codebase
