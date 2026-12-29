@@ -234,7 +234,7 @@ the anonymous view (an image with `showsCustomer` is left out there).
 
 - **Title.** As above: the block title is the section label, not repeated inside the HTML.
 - **Files in Block HTML.** Write a file relative, as `/files/id/<fileId>`, without host and without `/api`. The page
-  and the API point it at the showcase-bound route (files are not public, DEV-3496), and the PDF embeds exactly this
+  and the API point it at the showcase-bound route (files are not public), and the PDF embeds exactly this
   form; an absolute URL keeps its host in front of the embedded image and breaks in the PDF. The same holds for
   `text.html`.
 - **Colors.** The page has a light and a dark mode. Use its theme variables instead of fixed colors:

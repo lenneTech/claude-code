@@ -160,7 +160,7 @@ Team member cards with photo, name, role and an optional short bio.
 ```
 
 `answer` may be HTML, exactly like a `text` block: paragraphs, `<strong>`, `<em>`, lists, `<a>`,
-`<code>`. Same sanitising and the same prose styles, online and in the PDF (DEV-3444). Plain text
+`<code>`. Same sanitising and the same prose styles, online and in the PDF. Plain text
 keeps working unchanged — including `<`, `>` and `&` in running text, so „a < b" and „Q&A" come
 out as written, and a newline becomes a line break instead of collapsing into a space.
 
@@ -170,10 +170,8 @@ mean the characters.
 
 `question` is plain text.
 
-**Before DEV-3444 the answer was plain text and the tags were visible to the customer.** On one
-customer's concept folder nine answers had to be flattened to plain text for exactly that reason,
-which cost them the emphasis they were written for. If you are reading this in a checkout where
-the feature has not landed yet, treat the answer as plain text.
+An installation that does not support this yet shows the tags to the reader as text: write the
+answer as plain text there.
 
 ---
 
@@ -372,8 +370,8 @@ The field is named `fileId` on purpose: orphan-file cleanup and backup remapping
 
 - **Order**: Start at 0, increment by 1
 - **Visible**: Always `true` unless intentionally hiding (e.g., draft blocks)
-- **ShowInToc**: Set to `true` for major sections, `false` for dividers/small blocks. It arrives over MCP since DEV-3422 — before that the server dropped the key silently and every block created this way ended up in the table of contents, whatever was sent. If a document created before that fix has stray entries, re-send its blocks with `showInToc` and they disappear.
-- **Unknown block keys are rejected by name** (DEV-3422). A block has exactly six properties: `type`, `title`, `content`, `order`, `visible`, `showInToc`. A typo in one of them now fails the call with a message naming the key and the block, instead of being dropped. `content` stays a free object — it differs per block type.
+- **ShowInToc**: Set to `true` for major sections, `false` for dividers/small blocks. It arrives over MCP too. If an older document has stray entries in its table of contents, re-send its blocks with `showInToc` and they disappear.
+- **Unknown block keys are rejected by name**. A block has exactly six properties: `type`, `title`, `content`, `order`, `visible`, `showInToc`. A typo in one of them now fails the call with a message naming the key and the block, instead of being dropped. `content` stays a free object — it differs per block type.
 - **File references**: Use existing `fileId` values from uploaded files. For Lottie files, use `add_lottie_animation`; for HTML embeds, use `add_html_embed` or an upload ticket; for offer-source files (briefing material, NOT content blocks) use `upload_offer_source_file`.
 - **Uploading new files via MCP**: `create_upload_ticket` (`purpose`: `"html-embed"` | `"image"` | `"file"` | `"backup"`) returns a single-use upload URL valid for 15 minutes. `POST` the file as multipart form-data (field `file`) to that URL — no session required, the token IS the authorization. Purpose selects the server-side validation: `html-embed` (validated HTML, ≤ 5 MB), `image` (`image/*`, ≤ 10 MB), `file` (any type, ≤ 25 MB), `backup` (a backup ZIP, recognised by its bytes, ≤ 100 MB; its file id is only for `restore_backup`, never for a block). Caveat: `curl` sends `application/octet-stream` for less-common extensions like `.webp` — set the MIME type explicitly (`-F "file=@shot.webp;type=image/webp"`), otherwise an `image` ticket rejects the upload with 400 and the single-use ticket is burned.
 - **Image tokens**: Inside `text`, `custom-html`, `rich-component` blocks, embed GridFS images via `{{fileUrl:<24-hex-id>}}` — the renderer expands these at view/PDF time and keeps the HTML portable across environments.

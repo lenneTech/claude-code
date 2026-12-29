@@ -399,7 +399,7 @@ invisible the moment the promotion branch carries something the source branch
 does not — and it fails **silently**: the deploy is green, the containers are
 healthy, and the branch simply does not describe what is running.
 
-Observed (DEV-3239): an urgent fix was cherry-picked onto `test` alone, to
+Observed: an urgent fix was cherry-picked onto `test` alone, to
 keep five unrelated in-review tickets off the customer stage. Git was correct —
 `test` held only the fix, verified byte-identical to the dev commit. The deploy
 promoted dev's image anyway, so the customer stage ran the full dev build. The

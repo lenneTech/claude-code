@@ -144,7 +144,7 @@ Applies in promotion mode **and in feature mode** when `BASE_BRANCH` is `main`, 
 
 Applies when STEP 0 classified the run as **hotfix mode**: a fix branch goes into a stage above dev (`BASE_BRANCH` rank ≥ 2) while dev has moved on, for example dev on a new framework major and `test`/`main` still on the old one.
 
-**The rule:** every hotfix ends with a back-merge that leaves dev exactly as it is. Its strategy is always `ours`. Whatever dev lacks of the hotfix goes into dev first, as an ordinary MR of its own, never through the back-merge. Without the back-merge the next `dev` → `test` → `main` promotion runs into conflicts; a back-merge that takes content along brings stage code into dev. Observed 2026-11-11: a back-merge done as a normal merge with hand-resolved conflicts carried a test file from `test` into `dev`. The flow below was then run end to end on DEV-4235 (2026-11-15).
+**The rule:** every hotfix ends with a back-merge that leaves dev exactly as it is. Its strategy is always `ours`. Whatever dev lacks of the hotfix goes into dev first, as an ordinary MR of its own, never through the back-merge. Without the back-merge the next `dev` → `test` → `main` promotion runs into conflicts; a back-merge that takes content along brings stage code into dev. Observed 2026-11-11: a back-merge done as a normal merge with hand-resolved conflicts carried a test file from `test` into `dev`. The flow below was then run end to end (2026-11-15).
 
 **Preparing the branches** (before this command runs):
 

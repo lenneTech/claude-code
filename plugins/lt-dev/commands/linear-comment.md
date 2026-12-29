@@ -45,8 +45,8 @@ Determine the target issue ID:
 1. **If `$ARGUMENTS` is provided and non-empty:** Use it directly as the issue ID.
 2. **If no argument:** Auto-detect from the current git branch name:
    - Run `git branch --show-current`
-   - Extract the issue identifier (e.g., branch `dev-1575` → issue `DEV-1575`, branch `feature/LIN-42-some-description` → issue `LIN-42`)
-   - Pattern: Look for a prefix followed by digits, separated by `-` (e.g., `dev-1575`, `lin-42`, `feat/abc-123-title`)
+   - Extract the issue identifier (e.g., branch `dev-1234` → issue `DEV-1234`, branch `feature/LIN-42-some-description` → issue `LIN-42`)
+   - Pattern: Look for a prefix followed by digits, separated by `-` (e.g., `dev-1234`, `lin-42`, `feat/abc-123-title`)
    - If no issue ID can be extracted, ask the user to provide one
 
 Store the resolved issue ID as `ISSUE_ID` for subsequent steps.

@@ -36,7 +36,7 @@ ignore it silently.
    the budget. `plugins/lt-dev/context-budget.json` holds the accepted size; `scripts/context-budget.mjs --check`
    fails Plugin CI and `/lt-dev:plugin:check` on growth, so raising it is a visible `--update` in the same change.
    Measure with that script, not `claude plugin details`, which counts slash-only top-level commands in full and
-   misses nested ones (probe plugin, 2026-10-08, DEV-3466). Observed 2026-08-23: three trimming rounds against a
+   misses nested ones (probe plugin, 2026-10-08). Observed 2026-08-23: three trimming rounds against a
    wrongly assumed per-plugin limit cost trigger vocabulary and prevented no dropping, so padding is cut, trigger
    words are not.
 5. **Teaching material is copy-paste source.** Templates and examples in `developing-claude-plugins` are checked
@@ -215,8 +215,7 @@ ignore it silently.
 25. **Documented-incident notes stay.** A note naming an observed failure, with its number or measuring date, explains
     why a rule exists; it is exempt from the "no history references" rule. Version chatter ("new", "since vX") is not.
     It carries no ticket number, project name or identifying circumstances: readers of this public repository cannot
-    open our tickets, so the reason itself belongs in the text (CLAUDE.md, "documented incidents are kept"). An
-    existing reference is no finding of an unrelated run.
+    open our tickets, so the reason itself belongs in the text (CLAUDE.md, "documented incidents are kept").
 26. **State target behaviour at normal volume, with the reason.** Current models follow instructions literally, so
     stacked MUST/NEVER/CRITICAL markers cause over-triggering and rigidity. Keep real constraints (security,
     permissions, destructive commands) at full force, stated plainly with their reason. Measure the density with the

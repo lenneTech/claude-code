@@ -418,7 +418,7 @@ That sentence is why the rule around it exists. It names a concrete failure, so 
 
 **Keep** an incident note when it records something actually observed and names the failure precisely: the deploy that served a 22h-old build while reporting healthy, the advisory that went green in the audit but stayed vulnerable. State the observed effect and, where there is one, the number or the measuring date ("measured on 2026-10-06") — that is what makes it checkable rather than folklore.
 
-**Without ticket numbers and without the story.** No Linear ID in elements, comments, test names, commit messages, changelogs or release notes, and no project name or circumstances that identify one: outside lenne.Tech nobody can open the ticket, so the ID explains nothing. Write the reason itself into the text. The trace goes the other way: a comment in the ticket names repository, short commit SHA and version. CVE and GHSA IDs and links to public upstream issues stay. Existing references are not reworded as a side job of another change.
+**Without ticket numbers and without the story.** No Linear ID in elements, comments, test names, commit messages, changelogs or release notes, and no project name or circumstances that identify one: outside lenne.Tech nobody can open the ticket, so the ID explains nothing. Write the reason itself into the text. The trace goes the other way: a comment in the ticket names repository, short commit SHA and version. CVE and GHSA IDs and links to public upstream issues stay.
 
 **Do not** turn this into a licence for version chatter. "Added in v5.4.0", "new since 2.1.80", "recently changed" in a description are still exactly what the rules above forbid.
 

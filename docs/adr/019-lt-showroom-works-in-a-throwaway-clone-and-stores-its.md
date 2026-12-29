@@ -5,9 +5,9 @@
 
 ## Context
 
-7294774 (2026-10-11, DEV-3508): "The screenshot pipeline used to run in the developer's checkout and ended with broad
+7294774 (2026-10-11): "The screenshot pipeline used to run in the developer's checkout and ended with broad
 pkill / kill -9 / docker compose down, which hit other sessions, and `lt dev up` seeded into the developer's local
-database." On 2026-10-22 (9e06d41, DEV-3507, DEV-3535) the analysis moved into the Showroom platform as well.
+database." On 2026-10-22 (9e06d41) the analysis moved into the Showroom platform as well.
 
 ## Decision
 
@@ -45,9 +45,8 @@ database." On 2026-10-22 (9e06d41, DEV-3507, DEV-3535) the analysis moved into t
 ## Evidence
 
 - 7294774 (2026-10-11) "feat(lt-showroom): capture screenshots from a throwaway clone without touching anything
-  else", Refs DEV-3508
-- 9e06d41 (2026-10-22) "feat(lt-showroom): Showroom as source of truth, screenshot uploads via upload tickets",
-  DEV-3507, DEV-3535
+  else"
+- 9e06d41 (2026-10-22) "feat(lt-showroom): Showroom as source of truth, screenshot uploads via upload tickets"
 - c9303e7 (2026-10-27) "feat(lt-showroom): own work folder per project, generated teaser, tech section"
 - `plugins/lt-showroom/README.md:3`, `:47`, `:61-64`, `:81`; `plugins/lt-showroom/scripts/screenshot-session.mjs`;
   `plugins/lt-showroom/hooks/hooks.json` (`sweep-screenshot-sessions.sh`)

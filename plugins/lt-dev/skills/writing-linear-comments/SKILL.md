@@ -278,7 +278,7 @@ needs them finds them there or in the code.
 
 ## Part 3 — The mechanics
 
-Verified against the Linear MCP on 2026-09-07 with a throwaway issue (DEV-3171, since cancelled).
+Verified against the Linear MCP on 2026-09-07 with a throwaway issue.
 All four calls below were executed and their results confirmed, so the flow is known to work rather
 than assumed to.
 

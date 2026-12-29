@@ -381,8 +381,8 @@ empty answer proves nothing without it). A ticket that left the status the pool 
 assigned to somebody else, or that carries a decisions comment or a branch by somebody else, is taken: set it to
 `skipped` with "übernommen von <Autor>", write nothing on it, and name it where the step closes. An assignee that is
 still the user or nobody does not prove it free, because somebody can start a ticket that stays assigned to the user. The run's own claim is not a takeover: In Progress, assigned to the user, a
-local branch and no other worktree or remote branch holding it (`take-ticket` `--stack-on`). Observed on DEV-4582
-(2026-12-14): another developer's run set it In Progress and posted its decisions comment; half an hour later the
+local branch and no other worktree or remote branch holding it (`take-ticket` `--stack-on`). Observed
+2026-12-14: another developer's run set it In Progress and posted its decisions comment; half an hour later the
 batch, which had analysed it before, posted a second decisions comment and a second questions document, and noticed
 only when the cycle reached `take-ticket` STEP 3, after the other merge request had merged. The Linear MCP has no tool
 to delete a document, so the duplicate had to be removed through Linear's GraphQL API (`documentDelete`).

@@ -307,7 +307,7 @@ Once every branch is pushed: `rm -rf /tmp/nest-server-head.k3J9aQ`
 
 ## Project-Specific (Not Contributed)
 These stay in the vendor as documented in VENDOR.md:
-- `a4714b4` — SEC-005 Buyer IDOR restriction (customer-specific access rules)
+- `a4714b4` — Restrict orders to their owner (project-specific access rules)
 - ...
 ```
 

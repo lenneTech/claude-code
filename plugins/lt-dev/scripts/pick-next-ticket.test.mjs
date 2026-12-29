@@ -106,15 +106,15 @@ test('filterByAssignee: me+null keeps mine + unassigned, drops others', () => {
   assert.deepEqual(filterByAssignee(rows, ME, 'any').map((r) => r.identifier), ['A', 'B', 'C']);
 });
 
-test('rank: reproduces a real pick (DEV-2676 > DEV-2678 > DEV-2681)', () => {
+test('rank: priority first, then the older ticket', () => {
   const { fixNeededIds } = computeEligibleStates(STATES);
   const rows = [
-    issue({ identifier: 'DEV-2681', priority: 4, createdAt: '2026-07-24T03:59:28.651Z', stateId: 's-open' }),
-    issue({ identifier: 'DEV-2678', priority: 3, createdAt: '2026-07-24T02:51:32.874Z', stateId: 's-open' }),
-    issue({ identifier: 'DEV-2676', priority: 3, createdAt: '2026-07-24T02:50:55.678Z', stateId: 's-open' }),
+    issue({ identifier: 'DEV-103', priority: 4, createdAt: '2026-07-24T03:59:28.651Z', stateId: 's-open' }),
+    issue({ identifier: 'DEV-102', priority: 3, createdAt: '2026-07-24T02:51:32.874Z', stateId: 's-open' }),
+    issue({ identifier: 'DEV-101', priority: 3, createdAt: '2026-07-24T02:50:55.678Z', stateId: 's-open' }),
   ];
   const ranked = rankCandidates(rows, ME, fixNeededIds).map((d) => d.r.identifier);
-  assert.deepEqual(ranked, ['DEV-2676', 'DEV-2678', 'DEV-2681']);
+  assert.deepEqual(ranked, ['DEV-101', 'DEV-102', 'DEV-103']);
 });
 
 test('rank key 1: priority dominates — an Urgent Open beats a Low Fix-needed', () => {
@@ -409,7 +409,7 @@ test('mergedInBase: ticket ID in a base commit or in a merged remote branch, nev
     g(work, 'checkout', '-q', '-b', 'dev');
     writeFileSync(path.join(work, 'a.txt'), 'a\n');
     g(work, 'add', '.');
-    g(work, 'commit', '-q', '-m', 'DEV-3495: MCP-Anmeldung — Consent-Seite');
+    g(work, 'commit', '-q', '-m', 'DEV-1234: add consent page');
     g(work, 'checkout', '-q', '-b', 'feature/dev-77-badge');
     writeFileSync(path.join(work, 'b.txt'), 'b\n');
     g(work, 'add', '.');
@@ -437,10 +437,10 @@ test('mergedInBase: ticket ID in a base commit or in a merged remote branch, nev
 
     const baseRef = resolveBaseRef(work, 'auto');
     assert.equal(baseRef, 'origin/dev');
-    assert.equal(mergedInBase('DEV-3495', { cwd: work, baseRef }).merged, true);
-    assert.equal(mergedInBase('dev-3495', { cwd: work, baseRef }).merged, true, 'case-insensitive');
-    assert.equal(mergedInBase('DEV-349', { cwd: work, baseRef }).merged, false, 'no prefix match');
-    assert.equal(mergedInBase('DEV-34951', { cwd: work, baseRef }).merged, false);
+    assert.equal(mergedInBase('DEV-1234', { cwd: work, baseRef }).merged, true);
+    assert.equal(mergedInBase('dev-1234', { cwd: work, baseRef }).merged, true, 'case-insensitive');
+    assert.equal(mergedInBase('DEV-123', { cwd: work, baseRef }).merged, false, 'no prefix match');
+    assert.equal(mergedInBase('DEV-12341', { cwd: work, baseRef }).merged, false);
     assert.equal(mergedInBase('DEV-77', { cwd: work, baseRef }).merged, true, 'the merge commit names the branch');
     const branch = mergedInBase('DEV-88', { cwd: work, baseRef });
     assert.equal(branch.merged, true);

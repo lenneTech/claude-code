@@ -370,8 +370,8 @@ export function traceShas(comments, repoName) {
 
 /**
  * Whether Git shows a ticket merged into the base: a commit on `baseRef` whose message names the
- * identifier (squash subjects such as `DEV-3495: …`), or a remote branch carrying the identifier in
- * its name (`feature/dev-3495-…`) whose tip a merge commit on `baseRef` brought in as a non-first
+ * identifier (squash subjects such as `DEV-1234: …`), or a remote branch carrying the identifier in
+ * its name (`feature/dev-1234-…`) whose tip a merge commit on `baseRef` brought in as a non-first
  * parent. `git branch --merged` is not enough: a branch pushed before its first commit has a base
  * commit as its tip and counts as merged there while the ticket has no code on the base yet.
  * In a public repository neither exists, because commits there carry no ticket identifier: the trace line

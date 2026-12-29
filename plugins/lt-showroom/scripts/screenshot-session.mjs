@@ -805,7 +805,7 @@ function cmdClone(slug, source, flags) {
 }
 
 /**
- * The showcase `source` (Showroom, DEV-3500) of the commit the last `clone` checked out, read from
+ * The showcase `source` of the commit the last `clone` checked out, read from
  * the manifest so it still works after cleanup removed the clone. `analyzedAt` is now: run it right
  * after the analysis. `--path` names the subfolder of a monorepo the showcase is about.
  */
