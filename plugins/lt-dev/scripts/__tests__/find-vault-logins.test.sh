@@ -100,6 +100,12 @@ echo "\$*" >>"$OP_LOG"
 case "\${OP_STUB_MODE:-ok}" in
   noaccounts) [ "\$1 \$2" = "account list" ] && { echo "[]"; exit 0; } ;;
   listfail) [ "\$1 \$2" = "item list" ] && { echo "[ERROR] account is not signed in" >&2; exit 1; } ;;
+  # A service account: no account list, whoami answers, --account is not accepted.
+  service)
+    case " \$* " in *" --account "*) echo "[ERROR] --account with a service account" >&2; exit 1 ;; esac
+    [ "\$1 \$2" = "account list" ] && { echo "[]"; exit 0; }
+    [ "\$1" = "whoami" ] && { echo '{"url":"https://team.1password.example","user_type":"SERVICE_ACCOUNT"}'; exit 0; }
+    [ "\$1 \$2" = "item list" ] && { cat "$FIX/items-team.json"; exit 0; } ;;
 esac
 if [ "\$1 \$2" = "account list" ]; then cat "$FIX/accounts.json"; exit 0; fi
 if [ "\$1 \$2" = "item list" ]; then
@@ -175,6 +181,14 @@ echo "— no match exits 1 without output"
 run --host app.dev.nothing.test
 assert_eq "$CODE" "1" "exit 1 when nothing matches"
 assert_eq "$OUT" "" "no output when nothing matches"
+
+echo "— a service account has no account list and is searched without --account"
+OP_STUB_MODE=service run --host app.dev.example.com
+assert_eq "$CODE" "0" "exit 0 with a service account"
+assert_contains "$OUT" '"itemId":"itmadmin"' "item found through the service account"
+assert_contains "$OUT" '"link":"https://start.1password.com/open/i?a=ACC&v=vltproj&i=itmadmin' "private link is attached"
+assert_contains "$OUT" '"account":"https://team.1password.example"' "account comes from whoami"
+assert_eq "$(echo "$OUT" | wc -l | tr -d ' ')" "1" "each item once"
 
 echo "— op unavailable or not signed in exits 2"
 : >"$OP_LOG"

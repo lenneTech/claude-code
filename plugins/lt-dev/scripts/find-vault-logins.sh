@@ -30,7 +30,8 @@
 #   --host              stage host to match; a full URL is reduced to its host.
 #                       Pass the app host and the API host of the stage.
 #   --account           1Password account (sign-in address or ID); default: every
-#                       account `op account list` reports
+#                       account `op account list` reports, or the service account
+#                       op runs as (it reports no list)
 #   --title-contains    additionally require this text in the item title
 #                       (case-insensitive), e.g. the project slug
 #   --include-personal  keep items from personal vaults
@@ -42,7 +43,8 @@
 #   0  at least one matching login
 #   1  no matching login
 #   2  op or jq missing, bad arguments, or no account could be listed
-#      (op not signed in, authorization prompt dismissed)
+#      (op not signed in, authorization prompt dismissed; `op whoami` names no
+#      service account either)
 
 set -u
 
@@ -50,6 +52,7 @@ hosts=()
 account=""
 title_contains=""
 include_personal=false
+pass_account=true
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -57,7 +60,7 @@ while [ $# -gt 0 ]; do
     --account) account="${2:-}"; shift 2 ;;
     --title-contains) title_contains="${2:-}"; shift 2 ;;
     --include-personal) include_personal=true; shift ;;
-    -h|--help) sed -n '2,46p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "find-vault-logins: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -81,9 +84,15 @@ if [ -n "$account" ]; then
   accounts="$account"
 else
   accounts=$(op account list --format json 2>/dev/null | jq -r '.[]?.url // empty' 2>/dev/null)
+  if [ -z "$accounts" ]; then
+    # A service account answers every item call, but `op account list` is empty for it. It is
+    # bound to one account, so the calls below leave --account out.
+    accounts=$(op whoami --format json 2>/dev/null | jq -r '.url // empty' 2>/dev/null)
+    pass_account=false
+  fi
 fi
 if [ -z "$accounts" ]; then
-  echo "find-vault-logins: no 1Password account available (op account list returned none)" >&2
+  echo "find-vault-logins: no 1Password account available (op account list and op whoami returned none)" >&2
   exit 2
 fi
 
@@ -121,7 +130,10 @@ trap 'rm -f "$tmp"' EXIT
 while IFS= read -r acct; do
   acct="${acct%$'\r'}"
   [ -n "$acct" ] || continue
-  if ! op item list --categories Login --account "$acct" --format json >"$tmp" 2>/dev/null; then
+  acct_args=()
+  [ "$pass_account" = true ] && acct_args=(--account "$acct")
+  # ${a[@]+…}: bash 3.2 treats an empty array as unset under `set -u`.
+  if ! op item list --categories Login ${acct_args[@]+"${acct_args[@]}"} --format json >"$tmp" 2>/dev/null; then
     echo "find-vault-logins: could not list items for account $acct" >&2
     continue
   fi
@@ -131,7 +143,7 @@ while IFS= read -r acct; do
     [ -n "$item" ] || continue
     item_id=$(printf '%s' "$item" | jq -r '.itemId')
     vault_id=$(printf '%s' "$item" | jq -r '.vaultId')
-    link=$(op item get "$item_id" --vault "$vault_id" --account "$acct" --share-link 2>/dev/null | head -n 1)
+    link=$(op item get "$item_id" --vault "$vault_id" ${acct_args[@]+"${acct_args[@]}"} --share-link 2>/dev/null | head -n 1)
     printf '%s' "$item" | jq -c --arg account "$acct" --arg link "$link" '. + {account: $account, link: $link}'
     found=$((found + 1))
   done < <(jq -c --argjson hosts "$hosts_json" --arg title "$title_contains" \
