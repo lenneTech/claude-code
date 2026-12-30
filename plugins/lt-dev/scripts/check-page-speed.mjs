@@ -18,6 +18,11 @@
 // is the run with the median performance score. `--min-mobile`, `--min-desktop`, `--min-accessibility` and `--max-kb` turn
 // a worse result into a finding. `--max-kb` also notices a growing bundle that the score still forgives.
 //
+// Before and after (--compare <file>): <file> is the `--lighthouse --json` output for the state before the change. A page
+// counts as worse by more than 5 points, by more than 10 % KB, or by any accessibility point; the finding names the audits
+// that fail only now. Pages match by path, because the two builds run on different ports. A page without an earlier value
+// is held against fixed limits instead (mobile 90, desktop 95, accessibility 100).
+//
 // A dev server is refused: it serves unbundled, uncompressed modules, so every number from it is wrong.
 //
 // Exit codes: 0 no finding · 1 finding · 3 a page could not be checked (unreachable, no HTML, dev server, Lighthouse
@@ -43,6 +48,11 @@ export const EXIT = { FINDING: 1, INCOMPLETE: 3, OK: 0 };
  */
 const LIGHTHOUSE = 'lighthouse@13.8.0';
 
+/** Limits for a page without an earlier value, and how much worse than the earlier value is worse */
+const LIMITS = { accessibility: 100, desktop: 95, mobile: 90 };
+const WORSE_POINTS = 5;
+const WORSE_BYTES = 0.1;
+
 const MIN_BYTES = 1024;
 const HEAVY_IMAGE_BYTES = 200 * 1024;
 const MAX_ASSETS = 60;
@@ -54,7 +64,7 @@ const TIMEOUT_MS = 20000;
 const HELP = `check-page-speed.mjs: is a built web app delivered compressed, and how fast is it?
 
 Usage: node check-page-speed.mjs <url>... [--lighthouse] [--runs <n>] [--min-mobile <score>] [--min-desktop <score>]
-       [--min-accessibility <score>] [--max-kb <n>] [--json]
+       [--min-accessibility <score>] [--max-kb <n>] [--compare <file>] [--json]
 
   <url>            page of the production build or of a deployed stage, never of a dev server
   --lighthouse     also measure with Lighthouse, mobile and desktop
@@ -63,12 +73,13 @@ Usage: node check-page-speed.mjs <url>... [--lighthouse] [--runs <n>] [--min-mob
   --min-desktop    the same for desktop
   --min-accessibility  lowest accepted accessibility score, on both devices (implies --lighthouse)
   --max-kb         most KB a page may transfer in total, images and fonts included (implies --lighthouse)
+  --compare        --lighthouse --json output of the state before the change: worse is a finding (implies --lighthouse)
   --json           machine-readable output
 
 Exit codes: 0 no finding, 1 finding, 3 not everything could be checked.`;
 
 export function parseArgs(argv) {
-  const args = { json: false, lighthouse: false, maxKb: null, minAccessibility: null, minDesktop: null, minMobile: null, runs: 3, urls: [] };
+  const args = { compare: null, json: false, lighthouse: false, maxKb: null, minAccessibility: null, minDesktop: null, minMobile: null, runs: 3, urls: [] };
   const number = (name, value, min, max) => {
     const parsed = Number(value);
     if (value === undefined || value === '' || !Number.isInteger(parsed) || parsed < min || parsed > max) {
@@ -82,7 +93,10 @@ export function parseArgs(argv) {
     if (name === '--help' || name === '-h') args.help = true;
     else if (name === '--json') args.json = true;
     else if (name === '--lighthouse') args.lighthouse = true;
-    else if (name === '--runs') args.runs = number(name, value(), 1, 15);
+    else if (name === '--compare') {
+      args.compare = value();
+      if (!args.compare) throw new Error('--compare needs a file');
+    } else if (name === '--runs') args.runs = number(name, value(), 1, 15);
     else if (name === '--min-mobile') args.minMobile = number(name, value(), 0, 100);
     else if (name === '--min-desktop') args.minDesktop = number(name, value(), 0, 100);
     else if (name === '--min-accessibility') args.minAccessibility = number(name, value(), 0, 100);
@@ -94,7 +108,7 @@ export function parseArgs(argv) {
       args.urls.push(url.href);
     }
   }
-  if ([args.maxKb, args.minAccessibility, args.minDesktop, args.minMobile].some((limit) => limit !== null)) args.lighthouse = true;
+  if (args.compare !== null || [args.maxKb, args.minAccessibility, args.minDesktop, args.minMobile].some((limit) => limit !== null)) args.lighthouse = true;
   if (!args.help && args.urls.length === 0) throw new Error('no address given');
   return args;
 }
@@ -309,11 +323,17 @@ export function readLighthouse(report) {
   };
   if (score('performance') === null) throw new Error('Lighthouse returned no performance score');
   const metric = (name) => report.audits?.[name]?.numericValue ?? null;
+  const failing = ['performance', 'accessibility'].flatMap((name) =>
+    (report.categories?.[name]?.auditRefs ?? [])
+      .filter(({ group, id }) => group !== 'metrics' && typeof report.audits?.[id]?.score === 'number' && report.audits[id].score < 0.9)
+      .map(({ id }) => id),
+  );
   return {
     accessibility: score('accessibility'),
     bestPractices: score('best-practices'),
     bytes: metric('total-byte-weight'),
     cls: metric('cumulative-layout-shift'),
+    failing: [...new Set(failing)].sort(),
     fcp: metric('first-contentful-paint'),
     lcp: metric('largest-contentful-paint'),
     score: score('performance'),
@@ -353,6 +373,7 @@ function runLighthouse(url, device) {
 
 export function measure(page, { maxKb = null, minAccessibility = null, minDesktop, minMobile, runs }, run = runLighthouse) {
   page.lighthouse = {};
+  page.lighthouseVersion = LIGHTHOUSE;
   for (const [device, minimum] of [['mobile', minMobile], ['desktop', minDesktop]]) {
     try {
       const results = Array.from({ length: runs }, () => run(page.finalUrl, device));
@@ -371,6 +392,51 @@ export function measure(page, { maxKb = null, minAccessibility = null, minDeskto
     } catch (error) {
       page.errors.push(`${device}: ${error.message}`);
     }
+  }
+}
+
+const pathOf = (url) => {
+  const { pathname, search } = new URL(url);
+  return pathname + search;
+};
+
+export function readBaseline(file) {
+  const pages = JSON.parse(readFileSync(file, 'utf8'));
+  if (!Array.isArray(pages) || !pages.some((page) => page?.lighthouse)) throw new Error(`no --lighthouse --json output: ${file}`);
+  return pages;
+}
+
+/** Turns what got worse since `baseline` into findings, and says what the page was compared with */
+export function compare(page, baseline) {
+  const before = baseline.find((entry) => typeof entry?.url === 'string' && URL.canParse(entry.url) && pathOf(entry.url) === pathOf(page.url));
+  if (before?.lighthouse && before.lighthouseVersion !== LIGHTHOUSE) {
+    page.errors.push(`earlier values come from ${before.lighthouseVersion ?? 'an unknown Lighthouse version'}, not ${LIGHTHOUSE}: measure that state again`);
+    return;
+  }
+  // A page that redirected elsewhere before (login, 404 page) is another page
+  const samePage = before?.finalUrl && page.finalUrl && pathOf(before.finalUrl) === pathOf(page.finalUrl);
+  for (const [device, now] of Object.entries(page.lighthouse ?? {})) {
+    const was = samePage ? before.lighthouse?.[device] : undefined;
+    if (!was) {
+      page.notices.push(`${device}: no earlier value, held against the limits ${LIMITS[device]} and ${LIMITS.accessibility}`);
+      if (now.score < LIMITS[device]) page.findings.push(`Lighthouse performance ${device} ${now.score}, at least ${LIMITS[device]} expected`);
+      if (!(now.accessibility >= LIMITS.accessibility)) {
+        page.findings.push(`Lighthouse accessibility ${device} ${now.accessibility}, at least ${LIMITS.accessibility} expected`);
+      }
+      continue;
+    }
+    const worse = [];
+    if (was.score - now.score > WORSE_POINTS) worse.push(`performance ${was.score} -> ${now.score}`);
+    if (was.accessibility !== null && !(now.accessibility >= was.accessibility)) worse.push(`accessibility ${was.accessibility} -> ${now.accessibility}`);
+    if (was.bytes !== null && !(now.bytes !== null && now.bytes <= was.bytes * (1 + WORSE_BYTES))) {
+      worse.push(`transferred ${kb(was.bytes)} -> ${now.bytes === null ? '?' : kb(now.bytes)}`);
+    }
+    if (worse.length === 0) {
+      page.notices.push(`${device}: not worse than before (performance ${was.score} -> ${now.score}, ${kb(was.bytes ?? 0)} -> ${kb(now.bytes ?? 0)})`);
+      continue;
+    }
+    const audits = (now.failing ?? []).filter((id) => !(was.failing ?? []).includes(id));
+    page.findings.push(`worse than before, ${device}: ${worse.join(', ')}${audits.length > 0 ? `; failing only now: ${audits.join(', ')}` : ''}`);
   }
 }
 
@@ -412,8 +478,10 @@ export function formatReport(pages) {
 
 export async function main(argv) {
   let args;
+  let baseline = null;
   try {
     args = parseArgs(argv);
+    if (args.compare) baseline = readBaseline(args.compare);
   } catch (error) {
     console.error(`${error.message}\n\n${HELP}`);
     return EXIT.INCOMPLETE;
@@ -426,6 +494,7 @@ export async function main(argv) {
   for (const url of args.urls) {
     const page = await checkDelivery(url);
     if (args.lighthouse && page.errors.length === 0) measure(page, args);
+    if (baseline && page.lighthouse) compare(page, baseline);
     pages.push(page);
   }
   console.log(args.json ? JSON.stringify(pages, null, 2) : formatReport(pages));

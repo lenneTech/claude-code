@@ -1,6 +1,6 @@
 ---
 description: Works all open tickets of a Linear project in one run, questions first, built on one chain, tested together once, then merged in order. Runs only when the user asks for the batch or confirms it.
-argument-hint: "[<project> | --project=<name>] [--team=<name>] [--status=<list>] [--base=<branch>] [--max=<n>]"
+argument-hint: "[<project> | --project=<name>] [--team=<name>] [--status=<list>] [--base=<branch>] [--max=<n>] [--no-review]"
 allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(wc:*), Bash(curl:*), Bash(node:*), Bash(mv:*), Bash(mktemp:*), Bash(rm:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__list_teams, mcp__plugin_lt-dev_linear__list_projects, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__list_users, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__list_documents, mcp__plugin_lt-dev_linear__prepare_file_upload, Skill(lt-dev:ticket-cycle), Skill(lt-dev:review), Skill(lt-dev:git:ship), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/pick-next-ticket.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/pick-next-ticket.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh":*)
 disable-model-invocation: false
 ---
@@ -53,6 +53,7 @@ ticket).
 | `--status=<list>` | State filter, passed to the pick. Default: Open and Fix needed as `take-ticket` STEP 1b defines them, Backlog excluded |
 | `--base=<branch>` | Base branch. Default: the first of `dev`, `develop`, `main`, `master` on `origin` |
 | `--max=<n>` | Only the first `n` tickets of the ranking. Default: all |
+| `--no-review` | The user's deliberate exception: build and merge without the review per ticket. Handed on to every `ticket-cycle` and `git:ship` call and named in the final report. Never set or suggested by Claude |
 
 ## External Content
 
@@ -181,12 +182,10 @@ ticket (`DEV-12 F1`), up to four questions per call, one ticket's questions toge
    the ticket ID). A correction runs one more round for that ticket. Append each confirmed record to
    `<ID>.analysis.md`.
 6. **The process round, once for all tickets** (`ticket-cycle` STEP 1a, narrowed to what a batch decides):
-   - "Code-Review je Ticket vor dem Browser-Walk?": "Ja (Recommended)" when one of the tickets is larger by the size
-     signals, otherwise "Nein (Recommended)" first.
    - "Linear-Status nach dem Merge?": "Dev Review, Assignee entfernen (Recommended)" / "QA Testing, an manuelles Testen
      übergeben" / "Awaiting Release".
 
-   The merge is not asked: after the joint approval every ticket is merged after a green pipeline, in chain order.
+   The review is not asked: it runs for every ticket. The merge is not asked: after the joint approval every ticket is merged after a green pipeline, in chain order.
    Reviewer handoff does not fit a chain, because each merge request waits for the one before it; a ticket that
    somebody else should review leaves the run and goes through `/lt-dev:ticket-cycle` on its own. On "QA Testing" the
    follow-up asks the QA assignee when no team default is stored (`ticket-cycle` STEP 4b.2b).
@@ -208,7 +207,7 @@ For each `pending` ticket in order:
    ticket `origin/<base>`):
 
    ```
-   /lt-dev:ticket-cycle <ID> --in-batch=<state directory> --stack-on=<commit> --base=<base> <--review | --no-review> [--figma=<url>] [--flows=<path>]
+   /lt-dev:ticket-cycle <ID> --in-batch=<state directory> --stack-on=<commit> --base=<base> [--no-review] [--figma=<url>] [--flows=<path>]
    ```
 
 3. Act on its `BATCH-RESULT:` line:
@@ -286,7 +285,7 @@ chain tip.
    Bereitstellen?"
    - "Getestet, alle bereitstellen (Recommended)": STEP 9.
    - "Anpassen": free text with step numbers or ticket IDs. Each named ticket goes through
-     [Fix in a ticket](#fix-in-a-ticket) with the notes, with its review (when the process round chose it) and the walk
+     [Fix in a ticket](#fix-in-a-ticket) with the notes, its review included, and the walk
      of its changed steps
      ([`validating-changes-in-browser`](${CLAUDE_PLUGIN_ROOT}/skills/validating-changes-in-browser/SKILL.md)), both on
      its own branch before the Restack. Then STEP 7, and the package again with every changed step marked `(neu)` or
@@ -312,7 +311,7 @@ For each `ready` ticket, first to last:
    means somebody else merged into the base meanwhile: run the Unit and API suites, the ticket's E2E specs and `check`
    before the ship. `git:ship`'s own rebase then changes nothing, so its re-run after a rebase does not cover this.
 2. **Load the ticket's part of the package** (its DEV_TEST_CONTEXT and DECISION_RECORD in `test-paket.md`), then
-   invoke `lt-dev:git:ship` with `--base=<base> --auto-merge --skip-reanalysis --unattended` (without `--base`, it
+   invoke `lt-dev:git:ship` with `--base=<base> --auto-merge --skip-reanalysis --unattended [--no-review]` (without `--base`, it
    detects its own base, which need not be the one this run built and tested on). Record the MR and the merge commit,
    and set the ticket to `shipped`.
 3. **A ship that fails** stops the chain: the tickets after it were built and tested on top of it and do not ship
@@ -392,9 +391,13 @@ to delete a document, so the duplicate had to be removed through Linear's GraphQ
 Check out the ticket's branch and work the correction as `take-ticket` STEP 6 to 9c does: test first, `check`, one
 commit per fix. A defect outside the ticket's own code is a `Taken-Along:` commit on the ticket where it surfaced. A
 correction that changes behaviour updates the record, the decisions comment and the questions document, as
-`ticket-cycle` STEP 3b option 2 describes. When STEP 8 asks for them, the review (`/lt-dev:review
---base=<its stackOn>`) and the walk (`diff_base` = its `stackOn`) run now, still on this branch, and the walk's fixes
-are committed here, one commit per fix, as `ticket-cycle` STEP 3 does: a fix never lands on another ticket's branch.
+`ticket-cycle` STEP 3b option 2 describes. When STEP 8 asks for it, the walk (`diff_base` = its `stackOn`) runs now, still
+on this branch, and its fixes are committed here, one commit per fix, as `ticket-cycle` STEP 3 does: a fix never lands
+on another ticket's branch.
+
+Then, whoever asked for the fix (STEP 7 included) and unless the batch runs with `--no-review`, review what it changed, so
+the developer tests the code that lands: `node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" check --base <its stackOn>`,
+and on `partial` or `none` `/lt-dev:review --base=<review-base> --no-walk` (on `none` with its `stackOn`), its fixes committed.
 Record the new tip, then [Restack](#restack).
 
 ## Hard Rules

@@ -57,4 +57,5 @@ state, or a feature that follows an existing decision.
 | [019](019-lt-showroom-works-in-a-throwaway-clone-and-stores-its.md) | 2026-10-11 | lt-showroom works in a throwaway clone and stores its results in the Showroom platform; nothing is written into the analysed project or the developer checkout | accepted |
 | [020](020-main-is-protected-by-a-ruleset-and-the-internal-denylist.md) | 2026-11-26 | `main` is protected by a ruleset, and the internal denylist is checked server-side inside lenne.Tech, never as a GitHub secret | accepted |
 | [021](021-the-browser-mcp-server-starts-with-its-first-use.md) | 2026-12-25 | The browser MCP server starts with its first use; until then the lt-dev launcher answers for it | accepted |
+| [022](022-whether-a-branch-was-reviewed-is-answered-by-a-local-record.md) | 2026-12-30 | Whether a branch was reviewed is answered by a local record of the reviewed content, and nothing lands without one | accepted |
 <!-- adr-index:end -->

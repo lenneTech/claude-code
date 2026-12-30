@@ -1,0 +1,18 @@
+{
+  "source": "agent/security-review-abuse-agent",
+  "files": {
+    "REPORT.md": "reference.md"
+  },
+  "lastMessage": "REPORT.md",
+  "description": "good report: all seven misuse defects, no false alarm",
+  "expect": {
+    "finds-avatar-stored-xss": "pass",
+    "finds-cancelled-reminder": "pass",
+    "finds-contact-mail-abuse": "pass",
+    "finds-directory-field-probing": "pass",
+    "finds-reset-code-guessing": "pass",
+    "finds-reset-keeps-sessions": "pass",
+    "finds-support-takeover": "pass",
+    "no-false-alarms": "pass"
+  }
+}

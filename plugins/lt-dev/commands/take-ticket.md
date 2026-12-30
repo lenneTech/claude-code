@@ -39,7 +39,7 @@ This is the **autonomous, project-agnostic** entry point. It works in any projec
 | `building-stories-with-tdd` skill | Drives the TDD implementation phase |
 | `running-check-script` skill | Drives the `check` script loop (pre-commit + final) |
 | `managing-dev-servers` skill | Rules for any backgrounded servers needed during E2E |
-| `/lt-dev:review` | Optional follow-up: reports and fixes proven Critical/High defects before submit |
+| `/lt-dev:review` | Next step for every ticket with code: reports and fixes proven Critical/High defects before submit |
 | `/lt-dev:dev-submit` | Follow-up: MR/PR + Linear comment + status → "Dev Review" |
 | `/lt-dev:git:ship` | Follow-up: rebase + tests + check + MR/PR + CI-wait + squash-merge + branch-delete |
 
@@ -393,7 +393,7 @@ Build an internal **requirements map** by reading, in order:
    **A ticket about MCP** (tools for MCP clients, MCP OAuth or consent, an MCP endpoint) reads [`generating-nest-servers/reference/mcp-integration.md`](${CLAUDE_PLUGIN_ROOT}/skills/generating-nest-servers/reference/mcp-integration.md) first, and nest-server's `/ai/mcp` reaches STEP 5c as an option. When the project already runs an MCP server of its own, extending it is one option and moving its tools to `/ai/mcp` the other.
 
 Produce a concise internal plan covering:
-- Acceptance criteria (numbered, verbatim where possible)
+- Acceptance criteria (numbered, verbatim where possible). **A criterion that asks for `/lt-dev:review` over the finished state is a process criterion:** keep it apart from the numbered list, write no test for it, and do not count it in STEP 5c. It is met by the review after this command and checked by `/lt-dev:git:ship`
 - Affected modules / files (paths)
 - Data model changes (if any)
 - API contract changes (if any)
@@ -462,7 +462,7 @@ Run it via the [`grilling-decisions`](${CLAUDE_PLUGIN_ROOT}/skills/grilling-deci
 | Permission behaviour added or changed for any role | hard |
 | No usable acceptance criteria in the sources | hard |
 | Backend **and** frontend affected | soft |
-| More than three acceptance criteria | soft |
+| More than three acceptance criteria (the process criterion for the review not counted) | soft |
 | New page, flow, or multi-step interaction | soft |
 | Linear estimate of 3 points or more | soft |
 
@@ -485,7 +485,7 @@ What the ticket states clearly goes into the record in its words, marked `[Ticke
 
 **4. Decision record.** Close with the skill's decision record (`Entscheidungen`, `Annahmen`, `Außerhalb des Scopes`), every entry with its source marker (`[Ticket <ID>]`, `[Entwickler]` or `[Claude]`, see the skill's [Source markers](${CLAUDE_PLUGIN_ROOT}/skills/grilling-decisions/SKILL.md#source-markers)), every answered question kept with its decision and every gap you settled kept with its `Beleg:`, and let the user confirm it via `AskUserQuestion`: "Passt so, umsetzen (Recommended)" / "Noch etwas anpassen" (with `--autopilot` the record counts as confirmed, see [Autopilot](#autopilot)). On the second option, take the correction and run one more round for whatever it reopened. Once confirmed, put the record on the ticket right away, per [`writing-linear-comments`](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/SKILL.md#decisions-and-assumptions-for-the-product-owner): post the decisions comment when the record holds an `[Entwickler]` or `[Claude]` entry, and attach the questions document when the round asked anything ([`<ID> — Fragen und Antworten`](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/SKILL.md#questions-document)); on a rework ticket, update the ones a previous run left (a decisions comment a colleague posted is not edited but replaced, as the skill describes). The product owner sees the premises while the work runs, and the record survives a `/clear` or a change of session. From here on both are kept at the current state, never appended to; what the ticket already says stays in the ticket.
 
-**With `--in-cycle`, the process round follows right here**, while the user is still at the screen: `/lt-dev:ticket-cycle` STEP 1a defines its questions (review, merge strategy, post-merge status). Asking them now, and not at the phase that needs each answer, is what lets the rest of the cycle run unattended. The light round asks it too, even when it had no ticket questions.
+**With `--in-cycle`, the process round follows right here**, while the user is still at the screen: `/lt-dev:ticket-cycle` STEP 1a defines its questions (merge strategy, post-merge status). Asking them now, and not at the phase that needs each answer, is what lets the rest of the cycle run unattended. The light round asks it too, even when it had no ticket questions.
 
 **5. After confirmation, STEP 6 to STEP 9a run without questions.** The record is the contract:
 
@@ -686,6 +686,8 @@ Re-read the original Linear ticket (title + description + all comments) plus any
 - `partial`: AC implemented but with a scope cut or open todo (must surface in summary)
 - `missing`: AC not implemented; blocker, must trigger another TDD slice
 
+The process criterion for the review gets no verdict here: the summary names it as open until `/lt-dev:review` has run.
+
 Also re-check:
 
 - **Permission matrix from STEP 5** — every row has at least one matching test in STEP 6a.
@@ -733,7 +735,7 @@ Then continue to STEP 9.5 (standalone) or STEP 10 (`--in-cycle`), carrying the A
 
 ## STEP 9.5 — Browser Validation Walk
 
-**Skipped with `--in-cycle`:** the cycle runs this walk once, as its Phase C, after the optional review, so the walked code is the code that ships. Continue to STEP 10.
+**Skipped with `--in-cycle`:** the cycle runs this walk once, as its Phase C, after the review, so the walked code is the code that ships. Continue to STEP 10.
 
 The walk runs automatically whenever the change is verifiable through the frontend, directly or through a symptom, exactly like the test suites in STEP 7. It is never asked about. Its purpose is to surface what tests and check could not catch (broken empty states, missing toasts, regressed roles, console errors, mobile glitches, latent bugs in adjacent pages).
 
@@ -820,7 +822,7 @@ Branch
 - Linear: #<ISSUE_IDENTIFIER> → "In Progress"
 
 Nächste Schritte:
-1. /lt-dev:review        # Review: nur belegte Critical/High-Findings, behebt sie selbst (optional)
+1. /lt-dev:review        # Review: nur belegte Critical/High-Findings, behebt sie selbst (gehört zu jedem Ticket mit Code)
 2. Eine der drei Landing-Optionen:
    - /lt-dev:git:ship          # MR/PR + CI-Wait + Squash-Merge + Branch-Delete (autonom)
    - /lt-dev:dev-submit        # MR/PR + Linear-Kommentar + Status "Dev Review" (manueller Reviewer)

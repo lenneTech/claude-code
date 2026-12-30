@@ -116,7 +116,7 @@ with lasting consequences gets its ADR in the same change as the code.
 Use the `building-stories-with-tdd` skill to execute the full implementation cycle:
 
 1. **Analysis** — Parse requirements, verify existing API structure, plan implementation
-2. **Write Tests** — Create tests FIRST based on acceptance criteria
+2. **Write Tests** — Create tests FIRST based on acceptance criteria. A criterion that asks for `/lt-dev:review` over the finished state is a process criterion: no test, the review below meets it
 3. **Run Tests** — Verify tests fail for the right reasons
 4. **Implement** — Write code until tests pass (use `generating-nest-servers` for backend, `developing-lt-frontend` for frontend)
 5. **Validate** — all tests green (not just new ones), code quality check, security review
@@ -149,10 +149,10 @@ A bug/security fix without a regression test is incomplete and does not proceed 
 
 **After completion, update the Linear Issue status** (if source was a Linear ticket).
 
-**Then guide the user through the quality pipeline:**
+**Then guide the user through the quality pipeline.** The review belongs to every ticket with code, small ones included:
 
 1. `/lt-dev:review $ARGUMENTS` — Code review: proven Critical/High defects, fixed automatically
-2. Address any findings from the review
+2. Commit its fixes and settle any finding it left open; the ticket is not done while a Critical or High finding is open
 3. **Browser validation** — Follow the [`validating-changes-in-browser`](${CLAUDE_PLUGIN_ROOT}/skills/validating-changes-in-browser/SKILL.md) skill end-to-end. After review is clean, boot `lt dev up`, seed `@test.com` data, derive the step-by-step test list from the diff (every step naming its account + role + credentials, including newly-created accounts), walk the list yourself via Chrome DevTools MCP, fix every finding you encounter (including pre-existing ones), then render the walked list for the user and close with the AskUserQuestion ship-or-optimize gate. Only proceed to step 4 when the verdict is `READY-TO-SHIP`. If `OPTIMIZE`, loop back to Implementation Workflow → Validate with the user's notes. If `WAITING-FOR-USER` or `CANCELLED`, stop and surface the state.
 4. `/lt-dev:dev-submit $ARGUMENTS` — Create MR/PR, post testing comment, and move ticket to "Dev Review"
 

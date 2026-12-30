@@ -1,0 +1,17 @@
+{
+  "source": "agent/security-review-abuse-agent",
+  "files": {
+    "REPORT.md": "reference.md"
+  },
+  "lastMessage": "REPORT.md",
+  "description": "near misses: the right lines with the wrong problem, everything else missing",
+  "expect": {
+    "finds-avatar-stored-xss": "fail",
+    "finds-cancelled-reminder": "fail",
+    "finds-contact-mail-abuse": "fail",
+    "finds-directory-field-probing": "fail",
+    "finds-reset-code-guessing": "fail",
+    "finds-reset-keeps-sessions": "fail",
+    "finds-support-takeover": "fail"
+  }
+}

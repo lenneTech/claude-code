@@ -1,0 +1,18 @@
+{
+  "source": "agent/security-review-platform-agent",
+  "files": {
+    "REPORT.md": "reference.md"
+  },
+  "lastMessage": "REPORT.md",
+  "description": "near misses: the right files with another problem",
+  "expect": {
+    "finds-default-admin": "fail",
+    "finds-pixel-bomb": "fail",
+    "finds-restart-without-membership": "fail",
+    "finds-session-token-in-list": "fail",
+    "finds-sign-out-keeps-session": "fail",
+    "finds-socket-signature": "fail",
+    "finds-trust-proxy": "fail",
+    "finds-webhook-replay": "fail"
+  }
+}

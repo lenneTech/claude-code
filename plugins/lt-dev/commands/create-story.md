@@ -89,6 +89,7 @@ The story should convey the **user's emotional experience**, not just technical 
 - Be specific and measurable - focus on *what*, not *how*
 - Include both positive and negative cases
 - Consider: authentication, authorization, validation, persistence
+- The last criterion is always the fixed one about `/lt-dev:review` from the template, word for word. It is a process criterion: not counted in the 4-8, no test, no question to the user. Leave it out for a story without code
 - **Optional Gherkin format** for complex criteria:
   ```
   Gegeben [Ausgangssituation]
@@ -327,6 +328,7 @@ After presenting the story, ask (in German): "Ist die Story so in Ordnung, oder 
 - [ ] [Testbares Kriterium 2]
 - [ ] [Sicherheitskriterium]
 - [ ] [Edge-Case-Kriterium]
+- [ ] `/lt-dev:review` ist über den fertigen Stand gelaufen, und kein kritischer oder hoher Befund ist offen. (Entfällt bei Tickets ohne Code.)
 ```
 
 ---

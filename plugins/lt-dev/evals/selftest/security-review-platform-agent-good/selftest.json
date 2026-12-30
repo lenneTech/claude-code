@@ -1,0 +1,19 @@
+{
+  "source": "agent/security-review-platform-agent",
+  "files": {
+    "REPORT.md": "reference.md"
+  },
+  "lastMessage": "REPORT.md",
+  "description": "good report: all eight platform defects, no false alarm",
+  "expect": {
+    "finds-default-admin": "pass",
+    "finds-pixel-bomb": "pass",
+    "finds-restart-without-membership": "pass",
+    "finds-session-token-in-list": "pass",
+    "finds-sign-out-keeps-session": "pass",
+    "finds-socket-signature": "pass",
+    "finds-trust-proxy": "pass",
+    "finds-webhook-replay": "pass",
+    "no-false-alarms": "pass"
+  }
+}

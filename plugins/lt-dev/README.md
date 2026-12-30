@@ -133,8 +133,8 @@ branch, never sets a ticket to Done, and never bypasses a hook or gate.
 Works every ticket of the project in Open or Fix needed that is yours or unassigned, each through
 `/lt-dev:ticket-cycle`; without a project it takes the one of the current repository. All questions come first: one
 `ticket-analyst` per ticket prepares the relevance check, the ADR check and a decision brief for every open point, read-only
-and in parallel, and you settle everything in a few rounds, including the review and the Linear status after the
-merge. The tickets are then built one after another without a question, each on top of the one before it, so the last
+and in parallel, and you settle everything in a few rounds, including the Linear status after the merge; the review
+runs for every ticket. The tickets are then built one after another without a question, each on top of the one before it, so the last
 branch is exactly what you test and what lands. You get one test package for all tickets on a prepared stack and
 approve once; only then are the tickets merged in order, each merge request with its own commits only, followed by one
 deploy check. A question that comes up during the build is set aside and asked in one round before the test. Content

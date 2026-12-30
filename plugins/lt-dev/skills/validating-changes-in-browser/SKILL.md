@@ -21,7 +21,7 @@ Activates at the end of these workflows (invoked from each):
 
 - `/lt-dev:resolve-ticket` — after the review-pipeline guidance, before `/lt-dev:dev-submit`
 - `/lt-dev:take-ticket` — as its STEP 9.5, before the summary (with `owns_release_gate: true`; the command's own closing question follows the walk)
-- `/lt-dev:ticket-cycle` — as its Phase C, after the optional review and before the release gate (with `owns_release_gate: true`)
+- `/lt-dev:ticket-cycle` — as its Phase C, after the review and before the release gate (with `owns_release_gate: true`)
 - `/lt-dev:review` — as the final Phase 7, after Phase 6 decision & fix-execution
 - `/lt-dev:debug` — after Step 7 (fix implementation) succeeded
 - `/lt-dev:production-ready` — as the final phase, after CI validation

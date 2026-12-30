@@ -493,7 +493,8 @@ Use mcp__plugin_lt-dev_chrome-devtools__lighthouse_audit on each changed page UR
 It returns accessibility, SEO, best practices and agentic browsing. It returns no performance score.
 ```
 
-**Performance** needs the production build, never the dev server (`lt dev up` included), and three runs per page:
+**Performance:** when the caller passes a page speed report (`/lt-dev:review` Phase 1.7), use its values and measure
+nothing here. Otherwise it needs the production build, never the dev server (`lt dev up` included), and three runs per page:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs" <url of each changed public page> --lighthouse

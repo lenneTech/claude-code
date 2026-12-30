@@ -183,6 +183,8 @@ Generate the complete task ticket and **present it to the user first**.
 
 **Display the ticket in a clearly marked code block** so the user can review and request changes.
 
+The last line under `Verifikation` is fixed and goes in word for word, without asking. Leave it out for a task without code.
+
 After presenting, ask (in German): "Ist der Task so in Ordnung, oder möchtest du noch etwas anpassen?"
 
 **If changes requested:** Make adjustments and present again.
@@ -233,6 +235,7 @@ After presenting, ask (in German): "Ist der Task so in Ordnung, oder möchtest d
 
 - [ ] [Wie prüfen wir, dass es korrekt umgesetzt wurde?]
 - [ ] [Test/Check 2]
+- [ ] `/lt-dev:review` ist über den fertigen Stand gelaufen, und kein kritischer oder hoher Befund ist offen. (Entfällt bei Tickets ohne Code.)
 ```
 
 ---

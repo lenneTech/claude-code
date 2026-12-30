@@ -1,7 +1,7 @@
 ---
 description: Submit current work for dev review — creates MR/PR, posts Linear comment, and moves ticket to Dev Review
-argument-hint: "[issue-id] [--unattended] [--autopilot]"
-allowed-tools: Read, Bash(git:*), Bash(gh pr:*), Bash(gh repo view:*), Bash(glab mr:*), Bash(glab repo view:*), mcp__plugin_lt-dev_linear__*, AskUserQuestion, ListAgents, SendMessage, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
+argument-hint: "[issue-id] [--unattended] [--autopilot] [--no-review]"
+allowed-tools: Read, Bash(git:*), Bash(gh pr:*), Bash(gh repo view:*), Bash(glab mr:*), Bash(glab repo view:*), mcp__plugin_lt-dev_linear__*, AskUserQuestion, ListAgents, SendMessage, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
 disable-model-invocation: false
 ---
 
@@ -51,6 +51,9 @@ Determine the target issue ID:
 issue ID or a Linear state with no match ends the command with `PARK: <reason>` as its last line, which the cycle carries
 out ([question table](${CLAUDE_PLUGIN_ROOT}/commands/ticket-cycle.md#every-question-and-its-default)). Strip it like
 `--unattended`.
+
+**`--no-review`** is the user's deliberate exception, handed on by `/lt-dev:ticket-cycle`. It changes only the review line
+in STEP 2. Never set on Claude's own judgement; strip it like the others.
 
 1. **If `$ARGUMENTS` is provided and non-empty:** Use it directly as the issue ID.
 2. **If no argument:** Auto-detect from the current git branch name:
@@ -138,6 +141,8 @@ If an MR/PR already exists, skip creation and use the existing URL.
 **Create MR/PR:**
 - GitHub: `gh pr create --base <target-branch> --title "<title>" --body "<description>"`
 - GitLab: `glab mr create --target-branch <target-branch> --title "<title>" --description "<description>"`
+
+**Review status:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" check --base origin/<target-branch>` tells whether `/lt-dev:review` covered the committed state. The description carries one line: `Code-Review: gelaufen, kein kritischer oder hoher Befund offen` (`complete`), `entfällt (kein Code)` (`no-code`), or `nicht belegt für <n> von <m> Dateien` (`partial`, `none`, or exit 3 with its reason). With `--no-review` the line reads `Code-Review: nicht gelaufen (bewusste Ausnahme)` and nothing is advised. Otherwise `nicht belegt` also goes into the STEP 5 summary with the advice to run the review before the merge. It does not stop the handoff, because a person reviews before merging.
 
 Store the MR/PR URL as `REQUEST_URL`.
 

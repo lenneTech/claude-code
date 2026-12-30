@@ -17,7 +17,7 @@ disable-model-invocation: false
 ## When to Use This Command
 
 - You want the complete ticket lifecycle handled end-to-end: from picking the next ticket through to either a merged MR/PR (auto-merge) or a handed-off MR/PR with a named reviewer.
-- You want the autonomous flow but **with controlled human gates** at the right moments (ticket re-analysis, scope-cut acknowledgement, review opt-in, merge strategy, post-merge Linear status).
+- You want the autonomous flow but **with controlled human gates** at the right moments (ticket re-analysis, scope-cut acknowledgement, merge strategy, post-merge Linear status).
 - You want to opt in to auto-merge once CI is green (via `--auto-merge`) so you can step away after the last gate, OR hand off to a human reviewer (via `--review-handoff[=<user>]`) without leaving the command.
 
 If you only need part of the cycle, use the underlying commands directly:
@@ -33,7 +33,7 @@ If you only need part of the cycle, use the underlying commands directly:
 |---------|---------|
 | `/lt-dev:take-ticket` | Phase A — pick/branch/TDD/test/check/re-analyse (this command invokes it) |
 | `/lt-dev:ticket-batch` | Runs this cycle with `--in-batch` for every open ticket of a project, after one up-front question round, and owns the joint test and the merges |
-| `/lt-dev:review` | Phase B (optional) — reports only proven Critical/High defects in the diff and fixes them itself |
+| `/lt-dev:review` | Phase B — reports only proven Critical/High defects in the diff and fixes them itself |
 | `validating-changes-in-browser` skill | Phase C — pre-ship browser-validation walk |
 | `writing-qa-test-instructions` skill | Owns the test context on dev (accounts with 1Password links, existing records), the QA-testability classification, and the German QA test instructions posted to Linear (STEP 3b + 4b.1 + 4b.3c) |
 | `/lt-dev:git:ship` | Phase D (auto-merge path) — rebase/test/check/MR-PR/CI-wait/squash-merge/branch-delete/Linear-handoff |
@@ -55,8 +55,8 @@ All flags are optional. The command splits arguments into groups and forwards ea
 | `<ID>` / `--project=` / `--team=` / `--status=` / `--figma=` / `--flows=` / `--no-pick` | `take-ticket` | Same semantics as that command |
 | `--grill` / `--no-grill` | `take-ticket` | Force the full or the light STEP 5c decision round instead of sizing the ticket |
 | `--base=<branch>` | both | Base branch override (default: auto-detect dev→develop→main→master) |
-| `--review` | this command | Skip the STEP 2 prompt and force Phase B (run `/lt-dev:review`) |
-| `--no-review` | this command | Skip the STEP 2 prompt and skip Phase B entirely |
+| `--review` | this command | The default, and never asked: Phase B always runs. Accepted so that existing calls keep working |
+| `--no-review` | this command | The user's deliberate exception: skip Phase B. Passed on to `git:ship` and `dev-submit`, and named in the test package, the MR/PR and the summary. Only from the user, never set or suggested by Claude |
 | `--auto-merge` | this command | Skip the STEP 4a prompt and take the auto-merge path |
 | `--review-handoff[=<linear-user>]` | this command | Skip the STEP 4a prompt and take the reviewer-handoff path. If a user identifier is supplied, skip the reviewer picker too |
 | `--post-merge-status=<dev-review\|qa-testing[=<linear-user>]>` | this command | Skip the STEP 4b prompt (auto-merge path only). `dev-review` = "Dev Review" + unassign (default). `qa-testing` = hand over to manual QA (only after the dev deploy is green, and only when STEP 4b.1 classifies the ticket as frontend-verifiable — otherwise the flag is ignored with a stated reason). The assignee comes from the stored per-team default (STEP 4b.2b); `qa-testing=<linear-user>` overrides it for this run, `qa-testing=none` leaves the ticket unassigned |
@@ -79,7 +79,7 @@ section defines: no gate waits, and no question is asked anywhere, also not by `
 or a skill they load. The cycle passes `--autopilot` on to each of them (`take-ticket --in-cycle --autopilot`,
 `git:ship --auto-merge --skip-reanalysis --unattended --autopilot`, `dev-submit --unattended --autopilot`).
 
-**Defaults.** The process round (STEP 1a) is `--review --auto-merge --post-merge-status=dev-review`; flags given
+**Defaults.** The process round (STEP 1a) is `--auto-merge --post-merge-status=dev-review`, and the review always runs; flags given
 explicitly override each part. `--review-handoff` needs a reviewer (`--review-handoff=<linear-user>`), because nobody
 can answer the picker; without one the run halts before it picks a ticket.
 
@@ -145,7 +145,7 @@ would ask anyway is parked (or halted, when it is environmental), never asked.
 |---|---|---|
 | ticket-cycle STEP 0: tree carries changes this run cannot account for | user decides | halt |
 | ticket-cycle STEP 0.5: leftover branch whose content is not provably in the base | user decides | leave it untouched; continue from the base when the tree is clean, otherwise halt |
-| ticket-cycle STEP 1a: process round | three questions | defaults above |
+| ticket-cycle STEP 1a: process round | two questions | defaults above |
 | take-ticket STEP 1b: project or team ambiguous | question | halt (pass `--project` and `--team`) |
 | take-ticket STEP 1b: pick confirmation | question | none: the top candidate of `pick-next-ticket.mjs --repo auto` |
 | take-ticket STEP 1b: tickets of another repository | handover offer (STEP 1c) | not candidates: `--repo auto` drops them, nothing is handed over, no `/cd` |
@@ -169,7 +169,6 @@ would ask anyway is parked (or halted, when it is environmental), never asked.
 | take-ticket STEP 6c: fix in another repository without an expert session | `/cd` request | park |
 | take-ticket STEP 7a, git:ship STEP 4a: frontend without Playwright tests | question | write the E2E tests for the ticket's flows |
 | take-ticket STEP 9b: delta that puts the scope at stake | question | stay with the ticket: record an `Annahme`, never widen; an acceptance criterion that cannot be met is parked |
-| ticket-cycle STEP 2: review question (fallback) | question | review runs |
 | ticket-cycle Phase B: finding `review` could not fix | stop | park |
 | ticket-cycle Phase B: `review` finds the diff contradicting an accepted ADR without an order behind it | question (review Phase 6) | park, the conflict brief as the question |
 | ticket-cycle Phase C: `boot_failed`, `stall_guard_triggered` | stop | park; halt when `lt dev doctor` or Docker is the cause |
@@ -182,6 +181,7 @@ would ask anyway is parked (or halted, when it is environmental), never asked.
 | ticket-cycle STEP 4b.3c, git:ship STEP 10d, dev-submit STEP 4: Linear state without a match | question | park without step 1 (the branch is merged or in its MR) |
 | ticket-cycle STEP 4c.1: reviewer picker | question | `--review-handoff=<linear-user>` required, otherwise halt at the start |
 | git:ship STEP 1.5d: open acceptance criteria | question | skipped (`--skip-reanalysis`, take-ticket STEP 9 already decided) |
+| git:ship STEP 2.5, STEP 8: changed files no review covered | question | the review runs; a finding it cannot fix, or a reviewer that failed twice, is parked |
 | git:ship STEP 2, dev-submit STEP 1: uncommitted changes | question | `--unattended`: this run's paths only, foreign paths held out |
 | git:ship STEP 7b: second infra flake in a row | question | park; halt when the runner is unavailable |
 | git:ship STEP 7c: retry cap | stop | park |
@@ -197,7 +197,7 @@ would ask anyway is parked (or halted, when it is environmental), never asked.
 ## In a batch (`--in-batch`)
 
 `/lt-dev:ticket-batch` builds every open ticket of a project in one run: it asks all questions before the first ticket,
-runs this cycle once per ticket as `<ID> --in-batch=<dir> --stack-on=<ref> --base=<base> --review|--no-review`, and the
+runs this cycle once per ticket as `<ID> --in-batch=<dir> --stack-on=<ref> --base=<base>` (with `--no-review` only when the user gave it to the batch), and the
 developer tests all tickets together at the end. In this mode the cycle builds one ticket and hands it back before
 anybody tests it:
 
@@ -211,7 +211,7 @@ anybody tests it:
   the same way, with their evidence. Halting is unchanged.
 - **On the batch's chain.** STEP 0.5 is skipped: the checkout sits on the previous ticket's branch, which is no
   leftover. `take-ticket` cuts the branch from `<ref>`, and every diff of this run is taken against `<ref>` instead of
-  the base: the review runs as `/lt-dev:review --base=<ref>` and the walk with `diff_base` = `<ref>`. The run sees the
+  the base: the review runs as `/lt-dev:review --base=<ref> --no-walk` and the walk with `diff_base` = `<ref>`. The run sees the
   tickets built before it and reviews and walks only its own.
 - **The run ends after Phase C**, once the walk's fixes are committed; STEP 3b, Phase D and the STEP 5 summary belong to
   the batch. Leave `lt dev up` running for the next ticket. Write `<dir>/<ISSUE_IDENTIFIER>.build.md` with what STEP 3b
@@ -247,7 +247,7 @@ Work through these phases in order; the final report states each phase's outcome
 
 0. Pre-Flight — Stale-Leftover-Branch-Cleanup + Basis aktualisieren (STEP 0.5)
 1. Phase A — `/lt-dev:take-ticket --in-cycle` (pick, branch, decision round + process round, TDD, tests, check, re-analyse)
-2. Phase B (optional) — `/lt-dev:review`
+2. Phase B — `/lt-dev:review`
 3. Phase C — Browser-Validation-Walk via `validating-changes-in-browser` skill
 4. Test-Paket + Freigabe-Gate (STEP 3b) — IMMER vor der Bereitstellung: Stack laufen lassen, Testdaten in der Dev-DB und ggf. Upload-Dateien vorbereiten, dann das Test-Paket ausgeben (Kurzfassung: Anforderungen und Änderungen, Annahmen, Qualitätsstand; Schritt-für-Schritt mit vollständigen klickbaren Links, Zugängen und erwarteten Ergebnissen; Testkontext für das Review auf dev mit Zugängen aus 1Password und vorhandenen Datensätzen) und einmal auf die Freigabe des Entwicklers warten
 5. Phase D — Auto-Merge (`/lt-dev:git:ship`) ODER Reviewer-Handoff (`/lt-dev:dev-submit` + Linear-/MR-Assign), wie in STEP 1a festgelegt
@@ -345,11 +345,10 @@ Capture the feature branch name from `take-ticket`'s output (typically `feature/
 
 `take-ticket --in-cycle` asks this round directly after the STEP 5c decision record is confirmed, while the developer is still at the screen. Every later gate then takes its flag path, so the cycle runs unattended from the first line of code to the merge, with one planned stop: the developer's own test and approval before anything is deployed (STEP 3b).
 
-Ask one `AskUserQuestion` call with the questions whose flag was not passed (all three flags set, skip the round):
+Ask one `AskUserQuestion` call with the questions whose flag was not passed (both flags set, skip the round). The review is not a question: it runs for every ticket with code, small ones included, because one line can open a route.
 
 | Question | Options (recommendation first) | Stored as |
 |---|---|---|
-| "Code-Review vor dem Browser-Walk?" | Larger ticket (STEP 5c sizing): "Ja, Review durchführen (Recommended)" / "Nein". Small ticket: the reverse | `--review` / `--no-review` |
 | "Wie soll gemergt werden?" | "Auto-Merge nach grüner CI (Recommended)" / "Reviewer-Handoff: jemand anderes reviewt und mergt" | `--auto-merge` / `--review-handoff` |
 | "Linear-Status nach dem Merge? (nur bei Auto-Merge)" | "Dev Review, Assignee entfernen (Recommended)" / "QA Testing, an manuelles Testen übergeben" / "Awaiting Release" | `--post-merge-status=...` |
 
@@ -359,13 +358,15 @@ The answers are provisional where the result can overrule them, and the overrule
 
 Skipping this round is only right when every answer arrived as a flag, or with `--autopilot`, whose defaults are the answers ([Autopilot](#autopilot---autopilot)). Asking a process question later, in the phase that needs it, stops a run the developer believes is unattended.
 
-### STEP 2 — Phase B (optional): review
+### STEP 2 — Phase B: review
 
-Run it when STEP 1a (or `--review`) chose it; on `--no-review` continue to STEP 3. When neither is set because the round could not be asked, ask the one question now: "Code-Review vor dem Browser-Walk?".
+Runs for every ticket, small or large. Only two cases go without: content work without a branch, and `--no-review` from the user.
 
 ```
-/lt-dev:review
+/lt-dev:review --base=<base branch> --no-walk
 ```
+
+`--no-walk`, because Phase C walks the browser once for the whole cycle. The review records what it covered; `git:ship` checks that record before the merge.
 
 Fixes the review makes to this ticket's own code are core commits. A fix outside it follows `take-ticket` STEP 6c: its own commit with a `Taken-Along:` trailer.
 
@@ -395,6 +396,8 @@ Skill verdict drives the cycle. With `owns_release_gate: true` the walk itself r
 If the skill returns `boot_failed` or `stall_guard_triggered`, surface the diagnosis verbatim and stop. Do not proceed to Phase D.
 
 **Commit the walk's fixes before STEP 3b.** Every defect the walk fixed is fixed in this ticket, pre-existing or not, and is committed now, one commit per fix, following `take-ticket` STEP 6c: a fix to this ticket's own code is core, anything else carries `Taken-Along: pre-existing defect, found in the browser walk (step <n>)`. Coordinate through the ledger before touching files outside the ticket, exactly as STEP 6c describes. Run the STEP 9c audit over the new hunks, then re-run the affected test pillar and the `check`. Committing here is what makes the test package's scope line and its two review commands accurate, and it leaves `git:ship` nothing to commit.
+
+**Then review what the walk changed**, unless `--no-review` was given. `node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" check --base <diff_base>` names the files no review covered; on `partial` or `none` run `/lt-dev:review --base=<review-base> --no-walk` over them and commit its fixes. Do it here and not at the merge, so the developer tests the code that lands. When its fixes change behaviour, repeat the walk steps they touch.
 
 ### STEP 3b — Test-Paket für den Entwickler + Freigabe-Gate
 
@@ -463,7 +466,8 @@ Bitte besonders prüfen
 - Nicht umgesetzt: <was und warum>  | oder "nichts"
 
 Qualitätsstand
-Tests grün (Unit <n>, API <n>, E2E <n>) · check grün · Review: <n Findings behoben | nicht gelaufen> · Browser-Walk: <n> Schritte, <n> mitgefixt
+Tests grün (Unit <n>, API <n>, E2E <n>) · check grün · Review: <n Findings behoben | nicht gelaufen (bewusste Ausnahme) | entfällt, kein Code> · Browser-Walk: <n> Schritte, <n> mitgefixt
+Bewusste Abwägungen aus dem Review: <je eine Zeile, etwa eine Seite, die durch den gewünschten Inhalt langsamer ist, mit Werten; sonst weglassen>
 
 SCHRITT FÜR SCHRITT
 
@@ -630,7 +634,7 @@ The file is per-machine and outside every repository, so a team member's name ne
 **2. Ship invoken.** Call `git:ship` with `--auto-merge --skip-reanalysis` plus any forwarded ship flags:
 
 ```
-/lt-dev:git:ship --auto-merge --skip-reanalysis --unattended [--autopilot] <forwarded ship flags>
+/lt-dev:git:ship --auto-merge --skip-reanalysis --unattended [--autopilot] [--no-review] <forwarded ship flags>
 ```
 
 Its STEP 10c pass uses `DEV_TEST_CONTEXT` for the completion comment and `DECISION_RECORD` for the decisions comment, both from STEP 3b as they stand; preconditions still missing appear as "wird nach der Bereitstellung angelegt" until STEP 4b.3c fills them in.
@@ -759,7 +763,7 @@ Capture `REVIEWER` = `{linearUserId, displayName, email}`.
 **2. MR/PR + Linear handoff via `dev-submit`.** Invoke:
 
 ```
-/lt-dev:dev-submit --unattended [--autopilot]
+/lt-dev:dev-submit --unattended [--autopilot] [--no-review]
 ```
 
 Right before it, create the missing preconditions from `DEV_TEST_CONTEXT` that the current dev version can already hold, with the STEP 3b session and the rules of `writing-qa-test-instructions` Parts 4 and 5. Preconditions that need the unmerged version are left to the tester, with concrete values. `dev-submit` writes its comment from the completed context and brings the decisions comment to `DECISION_RECORD`.
@@ -910,7 +914,7 @@ Nächste Schritte (manuell):
 - Nach Merge: Status-Folgewechsel (Dev Review → QA Testing / Awaiting Release) manuell oder via Automation
 ```
 
-If `--review` ran (or the user opted in at STEP 2), include a one-line summary of remaining (non-blocking) findings.
+Name the review's outcome in one line, or `Code-Review: nicht gelaufen (bewusste Ausnahme)` with `--no-review`.
 
 ## Hard Rules
 

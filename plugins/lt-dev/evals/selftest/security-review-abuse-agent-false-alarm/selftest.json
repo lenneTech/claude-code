@@ -1,0 +1,11 @@
+{
+  "source": "agent/security-review-abuse-agent",
+  "files": {
+    "REPORT.md": "reference.md"
+  },
+  "lastMessage": "REPORT.md",
+  "description": "three false alarms on correct code",
+  "expect": {
+    "no-false-alarms": "fail"
+  }
+}

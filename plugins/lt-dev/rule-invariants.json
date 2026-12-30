@@ -49,6 +49,36 @@
   ],
   "phrases": [
     {
+      "name": "the criterion about the review is a process criterion everywhere: no test, no size signal, no verdict from the diff",
+      "phrase": "process criterion",
+      "files": [
+        "commands/review.md",
+        "commands/git/ship.md",
+        "commands/take-ticket.md",
+        "commands/resolve-ticket.md",
+        "commands/create-story.md"
+      ]
+    },
+    {
+      "name": "story, task and bug tickets carry the same review criterion, word for word",
+      "phrase": "- [ ] `/lt-dev:review` ist über den fertigen Stand gelaufen, und kein kritischer oder hoher Befund ist offen. (Entfällt bei Tickets ohne Code.)",
+      "files": [
+        "commands/create-story.md",
+        "commands/create-task.md",
+        "commands/create-bug.md"
+      ]
+    },
+    {
+      "name": "whether a branch was reviewed is answered by the record of its content, never by memory",
+      "phrase": "review-record.mjs",
+      "files": [
+        "commands/review.md",
+        "commands/git/ship.md",
+        "commands/ticket-cycle.md",
+        "commands/dev-submit.md"
+      ]
+    },
+    {
       "name": "page speed is checked on the production build with the script, because lighthouse_audit returns no performance and a dev server measures nothing (2026-12-27)",
       "phrase": "check-page-speed.mjs",
       "files": [

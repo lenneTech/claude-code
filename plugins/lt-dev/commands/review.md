@@ -1,7 +1,7 @@
 ---
 description: Code review of what the current diff changed. Reports only proven Critical and High defects, plus security risks with a demonstrated attack path, and fixes them automatically, running the check script with auto-fix. Anything below that bar is dropped.
 argument-hint: "[issue-id] [--base=main] [--repo=<path>]"
-allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
+allowed-tools: Read, Edit, Write, Grep, Glob, Bash(git:*), Bash(echo:*), Bash(grep:*), Bash(wc:*), Bash(jq:*), Bash(cat:*), Bash(ls:*), Bash(test:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Agent, Skill(security-review), AskUserQuestion, ListAgents, SendMessage, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, Bash(curl:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/ai-models.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-runtime-images.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-diff-risks.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-diff-risks.mjs":*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs":*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install --frozen-lockfile:*), Bash(npm ci:*), Bash(yarn install --frozen-lockfile:*), Bash(yarn install --immutable:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/check-page-speed.mjs":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/detect-frontend.sh":*)
 disable-model-invocation: false
 ---
 
@@ -10,7 +10,7 @@ disable-model-invocation: false
 > **Invocation policy.** Start this command only when the user asks for it explicitly
 > (`/lt-dev:review`, "review das mal") **or** when an orchestrating lt-dev command invokes it
 > as a documented step — `/lt-dev:ticket-cycle` STEP 2 (Phase B), `/lt-dev:production-ready`,
-> `/lt-dev:refactor-frontend`, `/lt-dev:publish` step 2b and `/lt-dev:maintenance:maintain-stack` are the canonical
+> `/lt-dev:refactor-frontend`, `/lt-dev:git:ship` STEP 2.5, `/lt-dev:publish` step 2b and `/lt-dev:maintenance:maintain-stack` are the canonical
 > callers. Never start it off your own
 > initiative: it fans out a large parallel reviewer fleet and is correspondingly expensive.
 >
@@ -191,6 +191,8 @@ This command is the **direct orchestrator** — it spawns all reviewers in paral
 │  Phase 1b: Change provenance — who wrote this, and what were they solving?
 │          (attribution ladder → one ORIGIN per author-peer → provenance_block)
 │  Phase 1.6: Runtime images, every review whatever the diff (check-runtime-images.mjs → runtime_report)
+│  Phase 1.7: Page speed before and after, when the diff can change a public page (check-page-speed.mjs → page_speed_report)
+│  Phase 1.8: Risk patterns in the added lines, every review (check-diff-risks.mjs → risk_report)
 │  Phase 2: Content validation (requirements the diff was supposed to meet, edge cases in new paths)
 │
 │  Phase 3A: Code-only reviewers — ALL spawned in parallel (single message):
@@ -205,7 +207,7 @@ This command is the **direct orchestrator** — it spawns all reviewers in paral
 │  Phase 3B: Browser reviewers — sequential (Chrome DevTools MCP has global page state):
 │  ├── frontend-reviewer    (if frontend changes — Types, Components, Code Quality, SSR, Performance, Styling)
 │  ├── ux-reviewer          (if frontend changes — State Handling, Feedback, Navigation, Form UX, Responsive)
-│  └── a11y-reviewer        (if frontend changes — ARIA, Semantic HTML, Keyboard, Contrast, SEO, Lighthouse a11y, page speed on the production build)
+│  └── a11y-reviewer        (if frontend changes — ARIA, Semantic HTML, Keyboard, Contrast, SEO, Lighthouse a11y)
 │
 │  Phase 4: The Gate — every raw finding is run against the four gates of "The Bar";
 │           cross-domain evidence is used to disprove, confirm, or deduplicate.
@@ -233,6 +235,7 @@ Parse arguments from `$ARGUMENTS`:
 - **Issue ID** (optional): Linear issue identifier (e.g., `LIN-123`) for requirement validation
 - **`--base=<ref>`** (optional, default: `main`): Branch, tag or commit to diff against; a release tag (`--base=v1.4.0`) reviews everything since that release
 - **`--repo=<path>`** (optional, default: the current repository): Review another checkout, such as the release worktree `/lt-dev:publish` builds for a downstream repo. Every git, script and check command of this review then runs there (`git -C <path>`, or `cd <path> && …` inside one Bash call), and every reviewer prompt below carries one more line, `Repository root: <path>`
+- **`--no-walk`** (set by `/lt-dev:ticket-cycle` and `/lt-dev:git:ship`, which walk the browser or have walked it themselves): skip Phase 7 and name the caller's walk as the reason in "Nicht geprüft"
 
 ### Turn endings
 
@@ -422,6 +425,53 @@ reads as current. Trivy and `pnpm audit` are no substitute: neither sees the lib
 runtime binary. devops-reviewer and security-reviewer get `runtime_report` and do not run the check
 again.
 
+### Phase 1.7: Page Speed Before and After (when the diff can change a public page)
+
+Runs on both review paths and before any reviewer is spawned, because parallel work on the same machine distorts the
+numbers. One image or one script can slow a page noticeably, so a small diff is measured too.
+
+**When.** The diff touches something a page without a login delivers: a page, layout, component, composable, plugin,
+style, font or image of the app, its framework config, a server route or middleware, or a dependency of the app. Tests,
+types and code that only pages behind a login load do not count. Otherwise set `page_speed_report` to
+`not measured: no public page affected` and go on.
+
+**Which pages.** The changed public pages; for a change every page shares (layout, plugin, global style, config,
+dependency) the start page and one page per public page type it reaches. Three pages at most, the most affected ones;
+name the others under "Nicht geprüft".
+
+**How.** Follow
+[`performance.md`](${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md) → "Before and after a
+change": build and measure the state before the change once per merge base, then the current one with
+`check-page-speed.mjs <url>... --lighthouse --compare <file>`. Keep the output as `page_speed_report`, with the reason
+where something could not be measured (no production build, no API, no content). "Not measured" never reads as passed.
+
+What the `FINDING` lines become in Phase 4:
+
+| Line | Finding |
+|---|---|
+| `worse than before` (more than 5 points, more than 10 % KB, or any accessibility point) | **High** once this diff's cause is named: the audit that fails only now, the added file, request or element. Measure both states again first when only the score moved. Without a cause after that it is no finding, but it stays visible in the report's "Seitentempo" section |
+| `at least … expected` on a page without an earlier value | **High**: the page is new, so all of it is this diff's |
+| HTML, JS or CSS uncompressed | the delivery finding of the performance-reviewer; one finding, not two |
+
+**A page that was slow before is no finding.** Its value stands in the report and nothing else happens: the ticket was
+not about it, and the go-live check measures every page type.
+
+### Phase 1.8: Risk Patterns in the Added Lines (every review)
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/check-diff-risks.mjs" --base <base-branch>
+```
+
+It names places in the added lines that often mean a hole: a published internal port, a data store without a login, the
+Docker socket, a secret in an image layer or with a fallback in the code, TLS checks switched off, a proxy setting that
+believes every `X-Forwarded-For`, `$where`, CI that runs foreign code or writes everything, an install without the
+lockfile, invisible characters, files that start tools when the checkout is opened. Keep the output as `risk_report` for the security and devops reviewers.
+
+**A hit is a suspicion, not a finding.** It goes through the four gates like everything else: somebody must be able to
+use it. A line marked `(local)` belongs to a test or a developer's machine and usually ends there. Every `suspicion` gets
+an answer, proven or settled with the reason; a `hint` gets one look. No hit proves nothing: ownership, sessions and who
+may fetch a file are invisible to a pattern. Exit 3 goes into "Nicht geprüft".
+
 ### Small-Diff Optimization
 
 If the diff is small (**< 20 changed lines AND <= 2 changed files**), skip Phases 2-5 and spawn the single-pass `code-reviewer` agent instead. Phase 2 step 7 (Architecture Decisions) still runs here, in this command: a two-line diff can contradict an ADR as well as a large one, and its result goes to the report and Phase 6 outside the bar. So does step 6 (Cleanup Check): a two-line diff is exactly where a stray `console.*` or `any` slips through.
@@ -472,9 +522,22 @@ found correct.
 Produce your structured single-pass report.
 ```
 
-After the single-pass agent completes, run its findings and Phase 1.6's runtime entries through Phase 4's gate yourself — the agent's own filtering is a first pass, not the decision — and present the result in the Phase 5 report shape. Then continue with Phase 6 (auto-fix) exactly as on the parallel path.
+**Security does not shrink with the diff.** One changed line can open a route. When Phase 1.8 reports a `suspicion`
+outside `(local)`, or a changed line or file concerns one of these, spawn `lt-dev:security-reviewer` in the same message
+as the `code-reviewer`, with the prompt from Phase 3A:
 
-**Note:** The built-in `/security-review` cross-check is NOT invoked on the small-diff path — the single-pass `code-reviewer` agent already covers security for diffs this small, and the extra Skill call would only add latency.
+- roles, `@Restricted`, `securityCheck`, guards, middleware, ownership or tenant checks
+- sign-in, sessions, tokens, passwords, cookies, account or e-mail changes
+- a route, resolver, webhook, socket, job or tool that can be reached from outside, or its input, filter or sorting
+- files: upload, download, image processing, paths
+- raw queries, shell calls, outgoing requests to an address from data, `v-html` or `[innerHTML]`
+- secrets, config of the server, CORS, headers, proxy, limits, Dockerfile, compose, CI
+- logging of request, user or mail data
+- dependencies or a lockfile
+
+After the single-pass agent completes, run its findings, the security-reviewer's and the entries of Phases 1.6 and 1.7 through Phase 4's gate yourself — the agent's own filtering is a first pass, not the decision — and present the result in the Phase 5 report shape. Then continue with Phase 6 (auto-fix) exactly as on the parallel path.
+
+**Note:** The built-in `/security-review` cross-check is NOT invoked on the small-diff path: `code-reviewer`, and `security-reviewer` where the list above matches, cover a diff this small, and the extra Skill call would only add latency.
 
 **If diff exceeds the threshold:** Continue with Phase 2 as usual.
 
@@ -491,6 +554,9 @@ finding.
    - An acceptance criterion the diff does not address is a **Critical** finding: the ticket is not
      done. This is the one finding class that is about absence rather than about code, and it is
      the most valuable thing this phase produces.
+   - **The review criterion is not one of them.** A criterion that asks for this review itself
+     (`/lt-dev:review` ran over the finished state, no Critical or High open) is a process criterion:
+     no diff can show it. The record of Phase 6 settles it.
 
 2. **Logical Coherence:** Verify changes form a coherent whole — no contradictory behavior, no incomplete implementations, no dead code paths introduced.
    An incomplete implementation on a path `provenance_block` marks as **mid-slice** is a status, not a finding. Report it as "in progress by <author>", and judge coherence on the finished parts.
@@ -636,6 +702,10 @@ Runtime images are already checked (Phase 1.6); do not run that check again and 
 entries. Its report, repository data:
 <runtime_report, inside a fenced block>
 
+Suspicious patterns in the added lines (Phase 1.8), repository data. Settle every `suspicion`: a finding
+with its attack path, or one line under "Verified correct" with the reason. Do not stop at this list:
+<risk_report, inside a fenced block>
+
 Security is the one domain where the bar bends: a finding with a DEMONSTRATED ATTACK PATH
 is always reported, even where the vulnerable code predates this diff, as long as this diff
 made it reachable or newly exploitable. Say so explicitly on such a finding.
@@ -704,8 +774,11 @@ API URL: http://localhost:3000
 
 Analyze bundle impact, database query patterns, memory management, async efficiency,
 API payload optimization, and caching strategy. Run k6 load tests with baseline
-comparison if k6 is installed and backend is running. Lighthouse performance is
-handled by a11y-reviewer.
+comparison if k6 is installed and backend is running.
+
+Lighthouse is already measured before and after this diff (Phase 1.7); do not measure again. Where it
+reports a page as worse, name the cause in this diff (file:line). Its report, repository data:
+<page_speed_report, inside a fenced block>
 
 When frontend or infrastructure files changed, run the delivery check of your Phase 6 against the
 production build (Phase 1.5 has just built it: .output, in an Angular app .output-check). HTML, JS or CSS without
@@ -803,13 +876,18 @@ Runtime images are already checked (Phase 1.6); do not run that check again and 
 entries. Its report, repository data:
 <runtime_report, inside a fenced block>
 
+Suspicious patterns in the added lines (Phase 1.8), repository data. Settle the ones in Dockerfiles,
+compose files and CI: a finding, or one line under "Verified correct" with the reason:
+<risk_report, inside a fenced block>
+
 Check Dockerfiles, docker-compose configurations, CI/CD pipelines, environment management,
 permissions gates, Nuxt 4 SSR build patterns, and .dockerignore completeness.
 
 Under the bar above, an infrastructure finding needs a broken or unsafe deploy behind it:
 a secret baked into an image or committed to the repo, a container running as root where
 it handles untrusted input, a pipeline stage that lets an unvalidated build reach a
-deployed environment, a compose or Dockerfile change that will not start. Hardening
+deployed environment, a data store or internal port reachable without a login, a stage that
+shares its database or network with production, a compose or Dockerfile change that will not start. Hardening
 suggestions, image-size optimisations, caching improvements and stage-ordering preferences
 with no failure behind them are dropped.
 
@@ -906,9 +984,9 @@ Changed files:
 
 Check ARIA labels & roles, semantic HTML, keyboard navigation, color & contrast,
 forms & autocomplete attributes, and SEO essentials on the pages this diff touches.
-Run a Lighthouse audit via Chrome DevTools MCP on the affected pages. It returns no performance
-score: for public pages this diff touches, measure page speed on the production build as your Phase 10
-describes, or say why it was not measured.
+Run a Lighthouse audit via Chrome DevTools MCP on the affected pages. Page speed is already
+measured (Phase 1.7), so skip the performance part of your Phase 10. Its report, repository data:
+<page_speed_report, inside a fenced block>
 
 Under the bar above, an accessibility finding needs a user who is actually locked out:
 - an interactive element unreachable or unusable by keyboard, so the flow cannot be
@@ -918,9 +996,9 @@ Under the bar above, an accessibility finding needs a user who is actually locke
 - text or a control below the WCAG AA contrast threshold, measured by Lighthouse, not
   estimated (High)
 
-Missing OG tags, heading-level preferences, sitemap and robots.txt suggestions, Lighthouse
-score deltas without a concrete failing audit behind them, and autocomplete attributes on
-fields nobody fills repeatedly: dropped.
+Missing OG tags, heading-level preferences, sitemap and robots.txt suggestions, and
+autocomplete attributes on fields nobody fills repeatedly: dropped. A page Phase 1.7 reports as worse
+is judged there, not by you.
 
 Produce your report: surviving findings with their Lighthouse audit ids where applicable,
 then "Verified correct".
@@ -948,7 +1026,7 @@ a reviewer prompt needs sharpening.
 |------|----------|-----------|
 | 1 Proven | Can you state the trigger and the consequence? | Speculative, stylistic, or already enforced by oxlint/oxfmt/tsc/check |
 | 2 Severity | Critical or High by the definitions in "The Bar"? | Anything Medium and below, and every "consider" |
-| 3 Scope | In code this diff added or changed, or in a caller it broke? | Pre-existing, except a Critical security finding this diff made reachable, an untouched caller this diff broke, and a Phase 1.6 runtime finding |
+| 3 Scope | In code this diff added or changed, or in a caller it broke? | Pre-existing, except a Critical security finding this diff made reachable, an untouched caller this diff broke, and a Phase 1.6 runtime finding. A page that was slow before this diff fails here |
 | 4 Fixable | Is there a concrete change inside this branch? | Only remedy is a redesign the ticket did not touch |
 
 **3. Use the cross-domain evidence to decide, not to decorate.** These pairs exist to settle
@@ -1068,6 +1146,14 @@ they do not — it is how a short list stays credible.>
 - Rechteprüfung auf `GET /orders`: `@Restricted` greift, mit Fremd-Tenant verifiziert (SEC)
 - …
 
+### Seitentempo
+
+<Omit when no public page is affected. Otherwise one row per measured page from `page_speed_report`, after the fixes,
+and below it one line per page that is worse without a cause in this diff.>
+
+| Seite | Mobil vorher → jetzt | Desktop vorher → jetzt | Barrierefreiheit | KB vorher → jetzt |
+|---|---|---|---|---|
+
 ### Nicht berichtet
 
 <The one-line count from Phase 4 step 7. Never a list.>
@@ -1076,7 +1162,7 @@ they do not — it is how a short list stays credible.>
 
 <What this review could not check, one line each with the reason: a reviewer that failed or timed
 out, a phase that was skipped (small-diff path without `/security-review`, browser reviewers without
-a running app), tests that could not run, a claim about other code that could not be settled. When
+a running app), page speed that could not be measured or compared, tests that could not run, a claim about other code that could not be settled. When
 everything ran, the single line "Nichts, alle Phasen liefen vollständig." This section is never
 omitted: a reader can only trust a short report when they know where it did not look.>
 
@@ -1139,6 +1225,14 @@ regression test: re-run the script (it reads the version from the registry), and
 build the runner stage and `docker run --rm --entrypoint node <image> -p process.version`. A finding
 on another long-lived branch is fixed here only on the reviewed branch; for that branch, step 3 asks.
 
+**A page this diff made slower** (Phase 1.7) is optimised at the cause, by the recipes in
+[`performance.md`](${CLAUDE_PLUGIN_ROOT}/skills/developing-lt-frontend/reference/performance.md): load on demand what
+the first view does not need, size and prioritise the images, keep a module out of the public bundle. Then measure
+again; the numbers are the proof, a regression test is not needed. What remains after two rounds because the ticket
+asks for exactly this content is a trade-off and no open finding: it goes into "Bewusste Abwägungen" with cause and
+values, the record below is written, and the caller names it where the user approves (test package, MR/PR). What remains
+for any other reason stays an open finding.
+
 **Every `any` Phase 2 step 6 listed** gets its type in the same pass: the input or generated type, an intersection
 for a field the model does not declare (`Offer & { tenantId: string }`; declaring it on the model is a model change,
 not a typing fix), `unknown` with narrowing, `Record<string, unknown>`, or in an API test the expected shape on the
@@ -1152,6 +1246,18 @@ another session's unfinished code the step 3 rule applies.
 
 **2. Re-run the check script** after all fixes, per the `running-check-script` skill. Fixes that
 break the build are worse than the findings they addressed. Iterate until green.
+
+**Then record the review.** With no Critical or High finding open and no reviewer missing, on both paths:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" write --base <base-branch> [--exclude <path>]...
+```
+
+It remembers the content of the reviewed files, the fixes included, in this clone. `/lt-dev:git:ship` asks it whether
+the branch was reviewed. Leave out with `--exclude` (relative to the repository root) what the review did not cover: another session's unfinished
+paths.
+**With a finding open or a reviewer that failed, write nothing**, and say so in the closing block. When step 3 settles the
+open finding, record afterwards.
 
 **3. Ask the user only in these six cases.** They are the only ones where the answer changes what
 you do:
@@ -1204,6 +1310,7 @@ applies, and in practice a review should file zero.
 - Behoben: N Findings (C1, C2, H1 …), M Dateien geändert
 - Regressionstests ergänzt: N
 - Check nach den Fixes: gruen / <blocker>
+- Review-Nachweis: gespeichert (<n> Dateien) / nicht gespeichert: <offener Befund oder ausgefallener Reviewer>
 - Marker und Regelverstöße in berührten Dateien: N erledigt; mit Verhaltensänderung: <Datei:Zeile — was sich ändert, Test, oder "keine">; wartet auf Freigabe: <Datei:Zeile — fertiger Fix, oder "keine">; offen: <Datei:Zeile — was zur Lösung fehlt, über 20 als Anzahl pro Datei, oder "keine">
 - Zurückgegeben an andere Sessions: <Finding-IDs + Autor, oder "keine">
 - Tickets angelegt: <Ticket-IDs, oder "keine">
@@ -1217,7 +1324,7 @@ After Phase 6's fixes have been applied, run a manual-style end-to-end browser p
 It runs even on a clean review — in fact especially then. A review that found nothing has proved
 something about the code, not about the running application, and the walk is where that gap closes.
 
-**Skip condition:** only when the user explicitly opts out. A Critical finding must never ship without the walk — say so if the user tries to skip it while one is unresolved.
+**Skip condition:** only with `--no-walk`, or when the user explicitly opts out. A Critical finding must never ship without the walk — say so if the user tries to skip it while one is unresolved.
 
 Follow the [`validating-changes-in-browser`](${CLAUDE_PLUGIN_ROOT}/skills/validating-changes-in-browser/SKILL.md) skill end-to-end:
 
@@ -1226,6 +1333,10 @@ Follow the [`validating-changes-in-browser`](${CLAUDE_PLUGIN_ROOT}/skills/valida
 3. Derive a step-by-step test list from the diff `<base-branch>...HEAD`. Every step explicitly names its account (or marks it as a no-login / public step), so the user can re-walk without follow-up questions.
 4. Walk the list yourself via Chrome DevTools MCP. Fix every finding — including pre-existing ones — in the same loop. Note them as also-fixed for the final summary.
 5. The skill renders the walked list and closes with its own AskUserQuestion ship-or-optimize gate.
+
+**When the walk changed code**, those changes have not been reviewed. Spawn `lt-dev:code-reviewer` over them with the
+small-diff prompt (and `lt-dev:security-reviewer` where its list matches), whatever their size, run the result through
+Phase 4 and Phase 6, and record the review again.
 
 After the skill returns, print a short final block:
 

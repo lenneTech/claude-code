@@ -175,6 +175,8 @@ Generate the complete bug report and **present it to the user first**.
 
 **Display the report in a clearly marked code block** so the user can review and request changes.
 
+The line under `Verifikation` is fixed and goes in word for word, without asking. Leave it out for a bug that needs no code.
+
 After presenting, ask (in German): "Ist der Bug-Report so in Ordnung, oder möchtest du noch etwas anpassen?"
 
 **If changes requested:** Make adjustments and present again.
@@ -232,6 +234,10 @@ After presenting, ask (in German): "Ist der Bug-Report so in Ordnung, oder möch
 ## Workaround (optional)
 
 [Temporäre Lösung, falls vorhanden]
+
+## Verifikation
+
+- [ ] `/lt-dev:review` ist über den fertigen Stand gelaufen, und kein kritischer oder hoher Befund ist offen. (Entfällt bei Tickets ohne Code.)
 ```
 
 ---

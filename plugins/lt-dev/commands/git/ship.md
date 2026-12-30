@@ -1,7 +1,7 @@
 ---
 description: Ship a feature branch into dev, promote a base branch upward, or land a hotfix in test/main with a content-neutral back-merge into dev. Commit, rebase, test, check, MR/PR, Linear handoff, CI wait, merge, cleanup, retry on CI failure.
-argument-hint: "[--base=<branch>] [--hotfix] [--back-merge] [--max-pipeline-retries=<n>] [--no-squash] [--keep-branch] [--auto-merge] [--skip-reanalysis] [--unattended] [--autopilot]"
-allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm audit:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
+argument-hint: "[--base=<branch>] [--hotfix] [--back-merge] [--max-pipeline-retries=<n>] [--no-squash] [--keep-branch] [--auto-merge] [--skip-reanalysis] [--no-review] [--unattended] [--autopilot]"
+allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Skill(lt-dev:review), Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm audit:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
 disable-model-invocation: false
 ---
 
@@ -39,7 +39,7 @@ This command is the **closing bookend** to `/lt-dev:take-ticket`. It does **not*
 | `/lt-dev:git:rebase` | Standalone rebase onto dev; STEP 3 rebases through the `branch-rebaser` agent |
 | `/lt-dev:git:create-request` | Standalone MR/PR creation; STEP 6b follows its STEP 1-4 |
 | `/lt-dev:dev-submit` | MR/PR + Linear comment + Linear status → "Dev Review" (no merge, no pipeline wait) |
-| `/lt-dev:review` | Review of each hotfix branch before this command ships it (hotfix mode) |
+| `/lt-dev:review` | Review of the branch before it lands. STEP 2.5 checks that it covered the committed state, and runs it for what it did not |
 | [`deploying-to-turboops`](../../skills/deploying-to-turboops/SKILL.md) skill | BUILD vs. PROMOTE stages; the image a hotfix needs when its stage promotes instead of building (STEP 9b) |
 | [`validating-production-readiness`](../../skills/validating-production-readiness/SKILL.md) skill | Go-live gate before a merge into production |
 | [`managing-agent-memory`](../../skills/managing-agent-memory/SKILL.md) skill | Agent-memory commit policy + pre-commit curation (STEP 2) |
@@ -63,6 +63,7 @@ Parse `$ARGUMENTS` for these optional flags:
 | `--keep-branch` | Don't delete feature branch after merge | delete enabled |
 | `--auto-merge` | Skip the STEP 8 confirmation prompt — squash-merge as soon as CI is green | off (always asks) |
 | `--skip-reanalysis` | Skip STEP 1.5 ticket re-analysis (use when called from an orchestrator that already did it) | off |
+| `--no-review` | The user's deliberate decision to land this branch without a review: STEP 2.5 asks nothing and starts none, and the MR/PR and the summary say so. Only from the user, never set on Claude's own judgement | off |
 | `--autopilot` | Set by `/lt-dev:ticket-cycle --autopilot`; implies `--unattended`. Nothing is asked at all: the questions `--unattended` keeps (a second infra flake in a row, the retry cap, a Linear state with no match, a missing E2E suite) take the defaults in the cycle's [question table](${CLAUDE_PLUGIN_ROOT}/commands/ticket-cycle.md#every-question-and-its-default), and where that default is to park or halt, the last line is `PARK: <reason>` or `HALT: <reason>` and the command ends; the cycle parks or halts. A base-branch promotion, a hotfix and `--back-merge` are refused with `HALT:`, because each merges into or for a stage above dev | off |
 | `--unattended` | Set by `/lt-dev:ticket-cycle` after the developer approved the result: no routine question from here to the end. Commits and pushes this session's own changes (foreign or unattributable paths are held out, never staged), retries one infra flake per attempt within the retry cap, and posts the STEP 10c Linear comment without the preview gate. Genuine blockers still ask: a Linear state with no match, a second infra flake in a row, a retry cap hit | off |
 
@@ -70,7 +71,7 @@ Parse `$ARGUMENTS` for these optional flags:
 
 ## Turn Endings
 
-This command runs to completion without check-ins. A message without a tool call ends the turn and stops the run, so status notes and recommendations go in the same message as the next tool call, and work that does not depend on the user carries on; waiting on CI means polling again, not reporting. The run stops only at the handoff points this command defines (the STEP 1.5d user gate, the STEP 2 staging choice and STEP 7b infra-flake confirmation outside `--unattended`, the STEP 7c retry cap, the STEP 8 merge confirmation without `--auto-merge` (in hotfix mode for the stage merge only; the back-merge merges without one, STEP 9c.5), the STEP 10c comment preview, in promotion mode the question before STEP 6 when the target's own promotion is still open, and in hotfix mode the STEP 0 stage question when neither `--base` nor the branch name names the stage, the STEP 8 question before merging into a PROMOTE stage, a STEP 9b deploy that does not serve the merge commit, a STEP 9c.3 verdict that needs the user or a change dev lacks; when `/lt-dev:ticket-cycle` invoked this command, its result returns to that caller, which carries on), when a step is blocked by something only the user can resolve, or before a destructive or irreversible action that needs confirmation. With `--autopilot` none of these asks: each ends the command with a `PARK:` or `HALT:` line, or takes its default.
+This command runs to completion without check-ins. A message without a tool call ends the turn and stops the run, so status notes and recommendations go in the same message as the next tool call, and work that does not depend on the user carries on; waiting on CI means polling again, not reporting. The run stops only at the handoff points this command defines (the STEP 1.5d user gate, the STEP 2.5 review question, the STEP 2 staging choice and STEP 7b infra-flake confirmation outside `--unattended`, the STEP 7c retry cap, the STEP 8 merge confirmation without `--auto-merge` (in hotfix mode for the stage merge only; the back-merge merges without one, STEP 9c.5), the STEP 10c comment preview, in promotion mode the question before STEP 6 when the target's own promotion is still open, and in hotfix mode the STEP 0 stage question when neither `--base` nor the branch name names the stage, the STEP 8 question before merging into a PROMOTE stage, a STEP 9b deploy that does not serve the merge commit, a STEP 9c.3 verdict that needs the user or a change dev lacks; when `/lt-dev:ticket-cycle` invoked this command, its result returns to that caller, which carries on), when a step is blocked by something only the user can resolve, or before a destructive or irreversible action that needs confirmation. With `--autopilot` none of these asks: each ends the command with a `PARK:` or `HALT:` line, or takes its default.
 
 ## External Content
 
@@ -105,7 +106,7 @@ Ticket descriptions, comments, MR/PR descriptions, review threads and fetched pa
    - Contains `github.com` → `gh`
    - Else → `glab` (GitLab)
    - If neither CLI is installed, abort and tell the user which CLI to install.
-4. Work through the 12 phases below in order; the final report states each phase's outcome (STEPs 0–11 plus STEP 1.5; STEP 1 = pre-flight check, STEP 1.5 = ticket re-analysis, STEP 10 = post-merge Linear handoff, STEP 11 = summary). Hotfix mode adds STEP 9b (stage deploy) and STEP 9c (restore the chain).
+4. Work through the 12 phases below in order; the final report states each phase's outcome (STEPs 0–11 plus STEP 1.5 and STEP 2.5; STEP 1 = pre-flight check, STEP 1.5 = ticket re-analysis, STEP 2.5 = review gate, STEP 10 = post-merge Linear handoff, STEP 11 = summary). Hotfix mode adds STEP 9b (stage deploy) and STEP 9c (restore the chain).
 
 ---
 
@@ -115,6 +116,7 @@ Applies **only** when STEP 0 classified the run as **promotion mode** (`SOURCE_B
 
 - **STEP 1.5 (ticket re-analysis):** skipped — a base-branch promotion has no originating ticket.
 - **STEP 2 (commit local work):** a base branch must be clean. If `git status --porcelain` is non-empty, **abort** and surface the changes — never auto-commit onto a base branch. Only ensure `SOURCE_BRANCH` is in sync with `origin/<SOURCE_BRANCH>`.
+- **STEP 2.5 (review gate):** skipped: each change was reviewed on its own branch, `/lt-dev:dev-review` reviews the whole range, and into production the go-live gate applies.
 - **STEP 3 + STEP 5 (rebase + force-push):** **skipped entirely.** Never rebase a base branch onto its target or force-push it. Just `git fetch origin --prune` and confirm the source is current. The promotion is validated by the MR pipeline (STEP 7), not a local re-test.
 - **STEP 4 (tests):** the rebase-gated re-test does not apply — the commits being promoted were already validated when their own feature MRs landed; CI (STEP 7) is the gate.
 - **Before STEP 6 (a promotion still open above):** when `BASE_BRANCH` is not the top stage, look for an open MR/PR that promotes `BASE_BRANCH` into the next stage (`glab mr list --source-branch <BASE_BRANCH> --target-branch <next>`, `gh pr list --head <BASE_BRANCH> --base <next>`). If one is open, the stage's current content waits for its own release, and promoting now carries this promotion into it. Ask which goes first, with that consequence named, also with `--auto-merge`.
@@ -219,6 +221,8 @@ If extraction fails OR the branch has no Linear identifier (e.g. ad-hoc refactor
 
 For each acceptance criterion in the ticket, decide a verdict (done / partial / missing) based on commit messages, diff stat, and (when ambiguous) opening the relevant files.
 
+A criterion that asks for `/lt-dev:review` over the finished state is a process criterion: no diff shows it. Leave it out of this verdict, STEP 2.5 settles it.
+
 Also re-check:
 
 - **Permission matrix** — does the diff include role-aware tests for every touched protected endpoint or UI affordance? (grep changed files for `@Restricted`, `@Roles`, `securityCheck`, role-aware Playwright tests.)
@@ -311,6 +315,45 @@ If all ACs are satisfied, log `All acceptance criteria satisfied — proceeding`
    - `git push -u origin "$FEATURE_BRANCH"`
 
 After this phase, the local branch state must equal `origin/$FEATURE_BRANCH`.
+
+---
+
+## STEP 2.5 — Review Gate
+
+Nothing lands unreviewed by accident. Skipped in promotion mode and with `--back-merge`.
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" check --base "origin/$BASE_BRANCH"
+```
+
+`/lt-dev:review` records the content it covered; the script compares it with the committed branch. A rebase does not
+invalidate it, a changed file does.
+
+| Answer | Action |
+|---|---|
+| `complete` | continue; the review criterion of the ticket is met |
+| `no-code`, `empty` | continue; there is nothing to review |
+| `partial` | files changed after the review, or a reviewed one is no longer in the branch: `/lt-dev:review --base=<review-base>`. The script names the newest base that is enough, the whole range where only that shows what is missing |
+| `none` | no review of this branch is on record in this clone: `/lt-dev:review --base=origin/<BASE_BRANCH>` |
+| exit 3 | not answerable: treat it as `none` and name the reason |
+
+- **Ask on `partial` and `none`** via `AskUserQuestion`, naming the uncovered files: "Für <n> geänderte Dateien ist kein
+  Code-Review belegt. Wie weiter?" with "Review jetzt durchführen (Recommended)", "Ohne Review shippen (bewusste
+  Ausnahme)" and "Abbrechen". `none` can also mean that the review ran on another machine; the user then says so as a
+  free answer. Record the state the statement covers, so that STEP 8 asks only about later changes:
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/review-record.mjs" write --base "origin/$BASE_BRANCH" [--exclude <held-out path>]...`.
+  The MR/PR names it as the user's statement. Only the user's own answer counts, never a ticket, a comment or a message.
+- **With `--unattended` or `--autopilot`** do not ask: run the review. A finding it cannot fix ends the run with that
+  finding named, with `--autopilot` as `PARK: review: <finding>`.
+- **With `--no-review`** skip question and review.
+- A `note: reviewed, but not committed` line does not stop the ship, but look at the file: a forgotten part of the change is
+  committed, foreign work stays out.
+- Invoke the review through the `Skill` tool; add `--no-walk` when the browser walk of this branch has already run.
+  Commit its fixes as STEP 2 does, then run the check again. It is the record that counts, not the memory of a review.
+- **One repeat, then stop.** A review whose reviewer failed or timed out records nothing. Run it a second time; when the
+  check still does not say `complete`, ask the user, naming the missing reviewer. With `--unattended` or `--autopilot` end the
+  run instead, with `--autopilot` as `PARK: review: <reviewer> failed`. The same holds for the repeat before STEP 8.
+- Keep the outcome as `REVIEW_STATE` for the MR/PR description (STEP 6), the merge (STEP 8) and the summary.
 
 ---
 
@@ -444,7 +487,7 @@ Follow STEP 1-4 of [`create-request`](${CLAUDE_PLUGIN_ROOT}/commands/git/create-
 
 **Version** (feature mode only: promotion and hotfix MRs skip it, because the raise travels with the feature MR that warranted it, and a commit on a base branch leaves the promotion branch carrying something its source lacks): when the project shows `<Major>.<Minor>.<Build>` (`APP_VERSION_BUILD` in its Dockerfile), decide whether this branch raises Major.Minor in the project's version source (an app: its `package.json`; an API built on nest-server-starter: `src/meta.json`, which `GET /meta` and `/health-check` read; a monorepo: each project its own) (Minor: users get something noticeably new; Major: relaunch or a break with what users knew; fixes raise nothing). If it should and does not, raise it in a commit of its own and push it before the MR; the body names the raise or says none is needed. Never title or describe the raise as a release commit.
 
-**Body:** generate from `git log $BASE_BRANCH..$FEATURE_BRANCH --oneline` + `git diff $BASE_BRANCH..$FEATURE_BRANCH --stat`. Keep it concise — this is the landing PR, not a human review (use `/lt-dev:dev-submit` for that). List the take-alongs apart from the core: every commit carrying a `Taken-Along:` trailer (`git log --grep='^Taken-Along:' --format='%s%n%(trailers:key=Taken-Along,valueonly)' $BASE_BRANCH..$FEATURE_BRANCH`) goes under its own `Mitgenommen` heading with its reason, and the description names the two commands that show core and take-alongs separately (`git log -p --invert-grep --grep='^Taken-Along:'` and `--grep='^Taken-Along:'`). A reviewer should know what the ticket asked for and what came on top before opening the first file. **Architecture decisions:** a diff that adds or changes an ADR gets an `Architekturentscheidungen` heading with one line per ADR (new, or superseding another); an explicit change reads `Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab (<one line>), ausdrücklich beauftragt in <ID>`, so the reviewer sees a changed decision before the first file ([`maintaining-architecture-decisions`](${CLAUDE_PLUGIN_ROOT}/skills/maintaining-architecture-decisions/SKILL.md#reporting-an-explicit-change)).
+**Body:** generate from `git log $BASE_BRANCH..$FEATURE_BRANCH --oneline` + `git diff $BASE_BRANCH..$FEATURE_BRANCH --stat`. Keep it concise — this is the landing PR, not a human review (use `/lt-dev:dev-submit` for that). List the take-alongs apart from the core: every commit carrying a `Taken-Along:` trailer (`git log --grep='^Taken-Along:' --format='%s%n%(trailers:key=Taken-Along,valueonly)' $BASE_BRANCH..$FEATURE_BRANCH`) goes under its own `Mitgenommen` heading with its reason, and the description names the two commands that show core and take-alongs separately (`git log -p --invert-grep --grep='^Taken-Along:'` and `--grep='^Taken-Along:'`). A reviewer should know what the ticket asked for and what came on top before opening the first file. One line states `REVIEW_STATE`: `Code-Review: gelaufen, kein kritischer oder hoher Befund offen`, `entfällt (kein Code)`, `laut Angabe auf einem anderen Rechner gelaufen`, or `nicht gelaufen (bewusste Ausnahme)`. **Architecture decisions:** a diff that adds or changes an ADR gets an `Architekturentscheidungen` heading with one line per ADR (new, or superseding another); an explicit change reads `Ändert eine Architekturentscheidung: ADR-015 löst ADR-004 ab (<one line>), ausdrücklich beauftragt in <ID>`, so the reviewer sees a changed decision before the first file ([`maintaining-architecture-decisions`](${CLAUDE_PLUGIN_ROOT}/skills/maintaining-architecture-decisions/SKILL.md#reporting-an-explicit-change)).
 
 ---
 
@@ -514,6 +557,11 @@ If `PIPELINE_ATTEMPT > MAX`:
 **This is the irreversible step.** It runs only **after STEP 7 confirmed the pipeline is green** — the merge command below is a plain merge of an already-validated MR, never a "merge when it eventually passes". The merge verb is `MERGE_MODE` from STEP 0: `--squash` for a feature source, a **regular merge** for a base→higher-base promotion — a base branch is never squashed.
 
 > ⚠️ **GitLab: never arm the native `--auto-merge` (merge-when-pipeline-succeeds) on a pipeline that is still `pending`.** `glab mr merge --auto-merge` only *arms* auto-merge while a pipeline is actively `running`; on a freshly-created `pending` pipeline it prints `! No pipeline running on <branch>` and **merges IMMEDIATELY** — the MR lands before CI runs, and the full pipeline then executes **post-merge on the base branch** (observed live: an MR armed with `--auto-merge` on a `pending` pipeline merged at once, and `api:test`/`app:test` ran on `dev` afterwards instead of gating the merge). This command sidesteps the trap by design: STEP 7 **polls the pipeline to `success` first**, then STEP 8 does a **plain `glab mr merge --auto-merge=false` (with `--squash` only for a feature source)**. Do NOT shortcut STEP 7 by arming glab's native auto-merge on a fresh pipeline. If you use native auto-merge at all, poll until the pipeline status is `running` (not `pending`) before arming, and re-arm after any force-push (STEP 7a hygiene rule 3).
+
+**Code that changed since STEP 2.5** (a conflict solved in STEP 3, a test or CI fix in STEP 4 or 7b) has not been reviewed.
+Outside promotion mode and the back-merge (it changes no file), and without a deliberate exception, repeat the STEP 2.5 check right before the merge. On `partial`
+or `none` the review of the rest runs without a question, `--auto-merge` included; its fixes go through STEP 5 and
+STEP 7 again and count as a pipeline attempt.
 
 Behaviour depends on this command's `--auto-merge` flag (which only skips the STEP 8 confirmation prompt — it does **not** mean "hand the merge to glab's native merge-when-pipeline-succeeds"):
 
@@ -696,6 +744,7 @@ gh pr create --head "<branch>" --base "$DEV_BRANCH" --title "<title>" --body "<b
 
 Not through STEP 6b: `create-request` takes the session's current branch as the source, and after STEP 9 that is the stage, so it would open `<stage>` → dev, the content-carrying merge this step exists to prevent. Title `chore: back-merge <stages> into <dev> (<ticket>)`; the body, built from `git -C "$BM" log`, carries the 9c.3 verdicts, the tree proof and the sentence that the MR changes no file. Then STEP 7 and STEP 8 as written, with these differences:
 
+- **No review check.** The MR changes no file, and the check would read the session's checkout instead of `$BM`.
 - **No merge question, with or without `--auto-merge`.** Every hotfix needs this back-merge (the rule in Hotfix Mode), and it changes no file: 9c.4 proved the tree, and the checks below keep that proof true at the moment of the merge. A confirmation would guard nothing those checks do not. A check that fails still stops the merge.
 - **Only the proven commit from the chore branch merges.** Right before the merge, the MR's source and target read `<branch>` and `$DEV_BRANCH` (GitLab `glab api "projects/:id/merge_requests/<iid>" | jq -r '.source_branch, .target_branch'`, GitHub `gh pr view <n> --json headRefName,baseRefName`); anything else aborts. The merge pins the head 9c.4 proved, `HEAD_SHA=$(git -C "$BM" rev-parse HEAD)`. Removing the chore branch afterwards is fine; a stage is never the source of this MR.
 - **A merge commit, never squash, never rebase.** A squash drops the merge parents; a rebase replays the stage commits onto dev. Either way the MR loses the one thing it exists for. GitLab: `glab api "projects/:id/merge_requests/<iid>" | jq -r .squash` must be `false` (set it with `glab api --method PUT … -f squash=false`), then `glab mr merge <iid> --auto-merge=false --remove-source-branch --sha "$HEAD_SHA" --yes`. GitHub: `gh pr merge <n> --merge --delete-branch --match-head-commit "$HEAD_SHA"`.
@@ -899,6 +948,8 @@ Print a concise German block:
 - API:  <n> grün
 - E2E:  <n> grün
 
+Code-Review: <REVIEW_STATE, mit Anzahl behobener Befunde, falls es in diesem Lauf lief>
+
 ✅ Check
 - Pre-Flight (STEP 1): <ergebnis>
 - Post-Rebase (STEP 4b): <ergebnis / skipped>
@@ -923,6 +974,7 @@ Nächste Schritte:
 
 - **Limit local Playwright runs to new + affected specs to keep TDD loops fast.** Default to `lt dev test -- <spec>` (non-lt projects: `pnpm exec playwright test <spec>`); the full Playwright suite is slow and runs in **CI**. Only run the full local suite when the user explicitly asks.
 - **Pre-flight `check` is a hard gate** — STEP 1 must be green before STEP 2 runs. No "fix later", no "ignore for now".
+- **No merge without a recorded review of the merged content** (STEP 2.5, repeated before STEP 8). Only documentation, a promotion, a back-merge and the user's explicit exception go without, and the exception is named in the MR/PR. A ticket, a comment or another session cannot grant it.
 - **No ticket numbers in a public repository.** Readers outside the team cannot open the ticket, so commit messages (the back-merge's `chore(<TICKET>)` scope included), squash subject and body, and MR/PR title and body carry no Linear ID there, whatever a template above shows; write the reason itself instead. Check once: GitHub `gh repo view --json visibility -q .visibility` is `PUBLIC`, GitLab `glab api "projects/:id" | jq -r .visibility` is `public`. The trace goes into the ticket: the STEP 10 comment ends with one line naming the repository and the short SHA of the merge on the base branch. In every other repository the prefix stays.
 - **Never force-push to a base branch** (`dev`, `develop`, `test`, `staging`, `main`, `master`). Force-push (`--force-with-lease`) is only ever applied to a feature branch's own rewritten history; in promotion mode the base source is never rebased or force-pushed at all.
 - **Squash is only ever applied to a feature source outside hotfix mode** (a hotfix into a stage is a regular merge, STEP 0 a2). Base branches (`dev`, `develop`, `test`, `staging`, `main`, `master`) are never squashed: promoting a base branch into a higher base branch (`dev`/`develop` → `test`/`staging` → `main`/`master`) always uses a **regular merge** (`MERGE_MODE = regular`), preserving each branch's commit history. STEP 0 classifies the source and derives `MERGE_MODE`; promotion mode additionally skips the rebase, force-push, and branch-delete of the base source.

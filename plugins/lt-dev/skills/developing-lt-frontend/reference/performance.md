@@ -213,3 +213,31 @@ NODE_ENV=production NITRO_PORT=3901 NUXT_API_URL=<API URL> NUXT_PUBLIC_API_URL=<
 - Angular: `PORT` instead of `NITRO_PORT`, `NG_API_URL`, `NG_PUBLIC_API_URL`, `NG_PUBLIC_SITE_URL`, and
   `NG_PUBLIC_APP_ENV=production` at start.
 - The SEO score is low on purpose where a page is `noindex`: `/auth/*` and every stage but production.
+
+### Before and after a change
+
+A score alone does not say whether a change slowed the page. Both states are measured on the same machine, against the
+same running API and the same content, one after the other, with nothing else heavy running:
+
+```bash
+BASE=$(git merge-base <base-branch> HEAD)
+STORE="$(git rev-parse --path-format=absolute --git-common-dir)/lt-dev/page-speed"   # local, never committed
+ls "$STORE/$BASE.json"                    # there already, with every page you need: skip the first measurement
+git worktree add --detach <checkout>-speed-base "$BASE"
+# in the worktree: frozen install, then build and start as above on a port of its own (3902)
+mkdir -p "$STORE"
+node "<plugin root>/scripts/check-page-speed.mjs" http://localhost:3902/<page>... --lighthouse --json > "$STORE/$BASE.json"
+# stop exactly this process, then: git worktree remove --force <checkout>-speed-base
+# then the current state, built and started as above on port 3901:
+node "<plugin root>/scripts/check-page-speed.mjs" http://localhost:3901/<page>... --compare "$STORE/$BASE.json"
+```
+
+- **Worse** is more than 5 points, more than 10 % KB, or any accessibility point; the script names the audits that fail
+  only now. A page without an earlier value has to reach mobile 90, desktop 95 and accessibility 100.
+- **A stored value ages with the machine's load.** When only the score is worse and neither KB nor an audit changed,
+  measure the earlier state again before looking for a cause.
+- **The earlier state no longer runs** (its page needs an API answer the change removed): there is no comparison. Say so
+  and hold the page against the limits.
+- **Starting or stopping the build is refused** (permissions, nobody there to confirm): do not wait and do not work around it.
+  Report `not measured` with that reason.
+- An exit code of 3 for the earlier state leaves no usable file: remove it instead of comparing with it.

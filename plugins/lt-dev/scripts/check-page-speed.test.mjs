@@ -10,6 +10,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import {
   assetUrls,
   checkDelivery,
+  compare,
   exitCodeOf,
   formatReport,
   imageNotices,
@@ -296,4 +297,56 @@ test('the command line returns the exit code', async () => {
   await withServer(app('br'), async (url) => assert.equal((await run(`${url}/`)).code, 0));
   assert.equal((await run()).code, 3);
   assert.equal((await run('--help')).code, 0);
+});
+
+const BEFORE = { accessibility: 100, bytes: 400_000, cls: 0, failing: ['image-delivery-insight'], fcp: 1, lcp: 1, score: 97, tbt: 0 };
+const speedPage = (url, mobile, version = 'lighthouse@13.8.0') => ({
+  errors: [], finalUrl: url, findings: [], lighthouse: { mobile: { ...BEFORE, ...mobile } }, lighthouseVersion: version, notices: [], url,
+});
+
+test('compare: only a real deterioration is a finding, and it names what fails only now', () => {
+  const cases = [
+    [{ score: 92 }, 0],
+    [{ score: 91 }, /performance 97 -> 91/],
+    [{ bytes: 440_000 }, 0],
+    [{ bytes: 440_001 }, /transferred 391 KB -> 430 KB/],
+    [{ bytes: null }, /-> \?/],
+    [{ accessibility: 96, failing: ['color-contrast', 'image-delivery-insight'] }, /accessibility 100 -> 96; failing only now: color-contrast$/],
+  ];
+  for (const [now, expected] of cases) {
+    const page = speedPage('http://localhost:3901/a?x=1', now);
+    compare(page, [speedPage('http://localhost:3902/a?x=1', {})]);
+    if (expected === 0) assert.deepEqual(page.findings, [], JSON.stringify(now));
+    else assert.match(page.findings.join(), expected);
+  }
+});
+
+test('compare: a page that was slow before is no finding, a page without an earlier value meets the limits', () => {
+  const slow = speedPage('http://localhost:3901/', { score: 60 });
+  compare(slow, [speedPage('http://localhost:3902/', { score: 62 })]);
+  assert.deepEqual(slow.findings, []);
+  const fresh = speedPage('http://localhost:3901/new', { score: 89 });
+  compare(fresh, [speedPage('http://localhost:3902/', {})]);
+  assert.match(fresh.findings.join(), /mobile 89, at least 90/);
+  const redirected = speedPage('http://localhost:3901/new', { score: 89 });
+  compare(redirected, [{ ...speedPage('http://localhost:3902/new', { score: 90 }), finalUrl: 'http://localhost:3902/404' }]);
+  assert.match(redirected.findings.join(), /at least 90/);
+});
+
+test('compare: values of another Lighthouse version are not compared', () => {
+  const page = speedPage('http://localhost:3901/', { score: 10 });
+  compare(page, [speedPage('http://localhost:3902/', {}, 'lighthouse@12.0.0')]);
+  assert.equal(exitCodeOf([page]), 3);
+  assert.deepEqual(page.findings, []);
+});
+
+test('readLighthouse: failing audits without the metrics; --compare implies Lighthouse and needs a readable file', () => {
+  const report = {
+    audits: { a: { score: 0 }, b: { score: 1 }, lcp: { score: 0.2 }, n: { score: null } },
+    categories: { accessibility: { auditRefs: [{ id: 'a' }, { id: 'b' }], score: 0.9 }, performance: { auditRefs: [{ group: 'metrics', id: 'lcp' }, { id: 'n' }], score: 0.8 } },
+  };
+  assert.deepEqual(readLighthouse(report).failing, ['a']);
+  assert.equal(parseArgs(['https://a.test', '--compare=x.json']).lighthouse, true);
+  assert.throws(() => parseArgs(['https://a.test', '--compare']));
+  assert.equal(spawnSync(process.execPath, [SCRIPT, 'http://localhost:9/', '--compare=missing.json'], { encoding: 'utf8' }).status, 3);
 });
