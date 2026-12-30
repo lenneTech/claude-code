@@ -31,7 +31,8 @@ All Claude Code best practices are cached locally in `.claude/docs-cache/*.md`. 
 | `commands.md` | Built-in commands and bundled skills — names a plugin command must not shadow |
 | **Prompting the current models** | |
 | `claude-prompting-best-practices.md` | Prompting techniques across current Claude models |
-| `prompting-claude-opus-5-5.md` | Model-specific guidance for the default model: effort calibration, early stops in unattended runs, progress updates |
+| `prompting-claude-opus-5-6.md` | Model-specific guidance for the default model: effort calibration, early stops in unattended runs, progress updates |
+| `whats-new-opus-5-6.md` | What changed with Opus 5.6 at the API and behaviour level |
 | `effort.md` | Effort parameter: levels, per-model recommendations and defaults |
 | **Plugins and marketplace** | |
 | `plugins.md` | Plugins overview and the reading map for the plugin pages |
@@ -78,7 +79,13 @@ All Claude Code best practices are cached locally in `.claude/docs-cache/*.md`. 
 | `goal.md` | `/goal` completion conditions for long-running tasks |
 | `headless.md` | `claude -p`: running Claude Code programmatically, the harness for empirical hook and skill tests |
 | `permission-modes.md` | Permission modes and how elements behave under each |
-| `sandboxing.md` | The sandboxed Bash tool that hooks, launchers and MCP servers run under |
+| `sandboxing.md` | The sandboxed Bash tool: what it isolates and when to use it |
+| `sandbox-setup.md` | Turning the sandbox on, prerequisites per platform |
+| `sandbox-reference.md` | Sandbox settings, what hooks, launchers and MCP servers may reach under it |
+| `sandbox-troubleshooting.md` | Sandbox failures and their fixes |
+| `scheduled-tasks.md` | `/loop` and scheduled tasks: self-paced mode, `ScheduleWakeup`, unattended permission rules |
+| `ship-command.md` | Built-in `/ship` and `/steward`, which `git:ship` has to stay apart from |
+| `code-mode.md` | Code mode: calling tools from code, and what it means for tool grants |
 | `large-codebases.md` | Monorepos: nested CLAUDE.md, sparse worktrees, code intelligence |
 | `claude-directory.md` | What Claude Code reads from `.claude/` and `~/.claude/` |
 | `context-window.md` | What loads into context automatically and what each element costs |
@@ -99,7 +106,8 @@ All Claude Code best practices are cached locally in `.claude/docs-cache/*.md`. 
 **Pages split upstream, not duplicates.** `settings` covers files and precedence while every key lives in
 `settings-reference`, so a key looked up only in `settings.md` can come back absent while being fully documented
 (`crossSessionInbound`, `isolatePeerMachines` and `dialogExpiry` are the concrete case). `common-workflows` likewise
-handed its worktree material to `worktrees`. When a cache update reports a page shrinking sharply, check the live page
+handed its worktree material to `worktrees`, and `sandboxing` its settings, setup and troubleshooting to the three
+`sandbox-*` pages. When a cache update reports a page shrinking sharply, check the live page
 for content that moved to a page of its own, add that page as a source, then accept the smaller page with
 `--source=<name> --accept-shrink`.
 
@@ -339,7 +347,7 @@ Plugin manifest with metadata. Update `version` before releases.
 name: skill-name
 description: Concise description for auto-detection (max 1024 chars). Must explain WHEN to use this skill. Include trigger terms for auto-detection.
 # Optional fields:
-allowed-tools: Read, Grep, Glob  # Restrict available tools
+allowed-tools: Read, Grep, Glob  # Tools that run without a prompt; disallowed-tools blocks tools
 model: sonnet | opus | haiku     # Override default model
 # effort: omit it unless a measurement shows a gain (house rule 10)
 context: fork                     # Run in isolated sub-agent
@@ -352,7 +360,7 @@ user-invocable: false            # Hide from slash command menu
 ---
 description: What this command does (shown in /help)
 # Optional fields:
-allowed-tools: Bash(git:*), Read  # Restrict available tools
+allowed-tools: Bash(git:*), Read  # Tools that run without a prompt (no restriction)
 argument-hint: "[branch-name]"    # MUST quote values with brackets (YAML parses [...] as arrays)
 model: haiku                      # Use specific model
 # effort: omit it — the command then runs at the session level; pin only with an agent-case measurement (house rule 10)

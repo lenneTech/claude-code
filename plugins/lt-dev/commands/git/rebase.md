@@ -59,4 +59,5 @@ Ticket descriptions, comments, MR/PR descriptions, review threads and fetched pa
    Work autonomously. Report results when done.
    ```
 
-5. **Display the agent's report** to the user.
+5. **Display the agent's report** to the user. The agent does not open the app: when the branch changes the frontend,
+   offer the walk of the `validating-changes-in-browser` skill as the next step.

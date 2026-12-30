@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Central configuration for Claude Code documentation sources. All sources are cached locally and updated when Claude Code version changes.",
   "cache": {
-    "claudeCodeVersion": "2.1.302",
-    "lastUpdated": "2026-10-17T14:16:09.983Z",
+    "claudeCodeVersion": "2.1.358",
+    "lastUpdated": "2026-12-30T09:55:06.408Z",
     "updateBehavior": "auto"
   },
   "updateBehaviorOptions": {
@@ -90,7 +90,6 @@
       "mcp-quickstart",
       "artifacts",
       "channels",
-      "scheduled-tasks",
       "troubleshooting",
       "managed-settings",
       "server-managed-settings",
@@ -105,7 +104,16 @@
       "checkpointing",
       "plugins/org",
       "plugins/anthropic-marketplaces",
-      "plugins/code-intelligence"
+      "plugins/code-intelligence",
+      "share-sessions",
+      "claude-ship",
+      "pr-steward",
+      "approvals",
+      "ship-command-troubleshooting",
+      "eval-builder",
+      "sandbox-admin-config",
+      "claude-models-on-google-cloud",
+      "self-hosted-agent-proxy"
     ]
   },
   "sources": [
@@ -314,10 +322,16 @@
       "description": "Built-in commands and bundled skills - the names a plugin command must not shadow"
     },
     {
-      "name": "prompting-claude-opus-5-5",
-      "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5.md",
+      "name": "prompting-claude-opus-5-6",
+      "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6.md",
       "type": "md",
-      "description": "Model-specific prompting for Claude Opus 5.5 (the default model): effort calibration, early stops in unattended runs, progress updates, frontend defaults, visual inputs"
+      "description": "Model-specific prompting for Claude Opus 5.6 (the default model)"
+    },
+    {
+      "name": "whats-new-opus-5-6",
+      "url": "https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6.md",
+      "type": "md",
+      "description": "What changed in Claude Opus 5.6 against Opus 5.5"
     },
     {
       "name": "claude-prompting-best-practices",
@@ -378,6 +392,42 @@
       "url": "https://code.claude.com/docs/en/sandboxing.md",
       "type": "md",
       "description": "The sandboxed Bash tool: filesystem and network isolation hooks, launchers and MCP servers run under"
+    },
+    {
+      "name": "sandbox-setup",
+      "url": "https://code.claude.com/docs/en/sandbox-setup.md",
+      "type": "md",
+      "description": "Turning on Bash sandboxing: modes, allowed folders, hosts and credentials"
+    },
+    {
+      "name": "sandbox-reference",
+      "url": "https://code.claude.com/docs/en/sandbox-reference.md",
+      "type": "md",
+      "description": "Bash sandboxing reference: default access, what runs outside the sandbox, new hosts by permission mode, settings"
+    },
+    {
+      "name": "sandbox-troubleshooting",
+      "url": "https://code.claude.com/docs/en/sandbox-troubleshooting.md",
+      "type": "md",
+      "description": "Sandboxed commands that fail: blocked hosts, git errors, startup errors"
+    },
+    {
+      "name": "ship-command",
+      "url": "https://code.claude.com/docs/en/ship-command.md",
+      "type": "md",
+      "description": "Built-in /ship and /steward: pull request, review and watching it until it is merged"
+    },
+    {
+      "name": "code-mode",
+      "url": "https://code.claude.com/docs/en/code-mode.md",
+      "type": "md",
+      "description": "Code Mode (experimental): several tool calls from one piece of JavaScript"
+    },
+    {
+      "name": "scheduled-tasks",
+      "url": "https://code.claude.com/docs/en/scheduled-tasks.md",
+      "type": "md",
+      "description": "/loop and scheduled tasks: self-paced mode, ScheduleWakeup, permission rules for unattended runs"
     },
     {
       "name": "goal",

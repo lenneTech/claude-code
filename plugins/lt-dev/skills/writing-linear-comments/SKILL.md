@@ -56,17 +56,17 @@ decide what that is.
   the ticket, it is posted when the first such entry arises during the implementation. With no such
   entry by the end there is no decisions comment, and the completion comment says so in its line.
 - **Kept current, never posted twice.** Every later change (an assumption taken, a blocking stop, the
-  scope round, a correction at the approval gate) updates the same comment via `save_comment` with
-  its `id`. When the completion comment is written, the decisions comment is brought to its final
+  scope round, a correction at the approval gate) updates the same comment in place
+  (`EditComment`, or `save_comment` with its `id`). When the completion comment is written, the decisions comment is brought to its final
   state in the same pass, including the step numbers its `Prüfen:` lines point at. A ticket that
   comes back for rework keeps its decisions comment: the new run starts from it and updates it. Find
-  it with `list_comments`: the comment lt-dev wrote that starts with `## Entscheidungen und Annahmen`;
+  it among the ticket's comments: the comment lt-dev wrote that starts with `## Entscheidungen und Annahmen`;
   when there are several, the newest is the current one.
 - **Only your own comment is edited.** Compare the decisions comment's `author` with the current user
-  (`get_user` with `me`) before updating it. When a colleague's run posted it (the ticket came back
+  (`GetCurrentUser`, or `get_user` with `me`) before updating it. When a colleague's run posted it (the ticket came back
   to somebody else), leave it as it is: its author owns it, and Linear may not let anybody else edit
   it. Post a new decisions comment with the whole current state instead, and reply to the old one
-  (`save_comment` with `parentId`) with `Überholt, aktueller Stand im Kommentar vom <TT.MM.JJJJ>.`
+  (`PostComment` with the comment as target, or `save_comment` with `parentId`) with `Überholt, aktueller Stand im Kommentar vom <TT.MM.JJJJ>.`
   From then on the new comment is the one kept current. The questions document is shared by the
   workspace and is updated in place as before.
 - **`[Entwickler]` and `[Claude]` entries go in; `[Ticket <ID>]` entries stay out.** An entry the
@@ -221,13 +221,12 @@ its number ("Zu E1: …"), so the two halves are easy to read side by side>
 ```
 
 The comment links the document from its `## Details` line; the document only mentions the
-comment in text, because the Linear MCP returns no URL for a comment (a `save_comment` result
-carries `id`, `body` and `author`, but no link — checked against a real result on 2026-10-08). An
+comment in text, because the document is written first and a comment's link does not exist yet. An
 entry number is named in the document only where it adds something technical about that entry.
 
 Title conventions: `<Ticket-ID> — Fragen und Antworten` and `<Ticket-ID> — Technische Details`.
-One document of each kind per ticket. A later run **updates** the existing one via `save_document`
-with its `id` (or the `patch` operations) instead of attaching a second one, so the ticket never
+One document of each kind per ticket. A later run **updates** the existing one (`UpdateDocument`, or `save_document`
+with its `id`) instead of attaching a second one, so the ticket never
 accumulates a stack of near-identical documents. Updating means bringing it to the current state,
 not appending a changelog.
 
@@ -278,21 +277,21 @@ needs them finds them there or in the code.
 
 ## Part 3 — The mechanics
 
-Verified against the Linear MCP on 2026-09-07 with a throwaway issue.
-All four calls below were executed and their results confirmed, so the flow is known to work rather
-than assumed to.
+Linear offers its tools in two families with different names and parameters. [reference/linear-tools.md](reference/linear-tools.md)
+lists the call for every step in both; the examples here use the `PascalCase` family. Read it before the first Linear
+write of a session: writing takes UUIDs, and a status name counts only in the team's exact spelling.
 
 **Attach the document to the ticket:**
 
 ```
-mcp__plugin_lt-dev_linear__save_document
-  issue:   "<TICKET-ID>"                       # the issue is a valid document parent
+CreateDocument
+  parent:  { type: "Issue", id: "<TICKET-ID>" }
   title:   "<TICKET-ID> — Technische Details"
-  icon:    ":robot:"                           # emoji code, not a raw Unicode emoji
+  icon:    { type: "emoji", emoji: ":robot:" }
   content: "<markdown>"                        # literal newlines, no escape sequences
 ```
 
-The response carries `id`, `slugId` and `url`. Put that `url` in the comment's `## Details` line.
+The response carries `id` and `url`; when the `url` is missing, read the document once. Put that `url` in the comment's `## Details` line.
 
 **Link it from the comment:**
 
@@ -304,41 +303,40 @@ Technische Details und bekannte Einschränkungen: [<TICKET-ID> — Technische De
 ```
 
 The questions document is attached with the same call, `title: "<TICKET-ID> — Fragen und Antworten"`
-and `icon: ":speech_balloon:"`.
+and the emoji `:speech_balloon:`.
 
-**Read it back in a later session:** `get_issue` lists every attached document under `documents`
-as `{id, title}`, and `get_document` with that `id` returns the full markdown in `content`. So a
-future run picks up the reasoning without the user having to re-explain it — which is the whole
-reason to write the document rather than a comment nobody can query.
+**Read it back in a later session:** the ticket's `documents` field lists every attached document, and reading the
+document returns the full markdown (field `body`, in the `snake_case` family `content`). So a future run picks up the
+reasoning without the user having to re-explain it — which is the whole reason to write the document rather than a
+comment nobody can query.
 
 ```
-mcp__plugin_lt-dev_linear__get_issue      id: "<TICKET-ID>"        -> documents[]
-mcp__plugin_lt-dev_linear__get_document   id: "<document-id>"      -> content (markdown)
+RetrieveEntities  entities: [{ type: "Issue", id: "<TICKET-ID>" }]      selectByType: { Issue: { documents: true } }
+RetrieveEntities  entities: [{ type: "Document", id: "<document-id>" }]  selectByType: { Document: { title: true, body: true } }
 ```
 
-**Update it instead of adding another:** `save_document` with the existing `id` plus either a full
-`content` or a list of `patch` operations.
+**Update it instead of adding another:** `UpdateDocument` with `document: { id }` and `content` as a list of `replace` or
+`patch` operations.
 
 ### When a real file has to travel
 
 A document covers text. For an artefact that must stay a **file** — a k6 result JSON, a Lighthouse
 report, a log excerpt, a screenshot — upload it as an issue attachment:
 
-1. `prepare_attachment_upload` with `issue`, `filename`, `contentType`, exact `size` in bytes.
+1. `PrepareFileUpload` with `filename`, `contentType`, exact `size` in bytes and `issue: { id: <UUID> }`.
 2. `PUT` the raw bytes to `uploadRequest.url`, sending **every** header from `uploadRequest.headers`
-   verbatim, casing included. The signed URL expires after 60 seconds, so prepare and upload one
+   verbatim, casing included. The signed URL expires after `expiresInSeconds`, so prepare and upload one
    file at a time.
-3. `create_attachment_from_upload` with the returned `assetUrl`.
+3. `CreateAttachmentFromUpload` with the issue and the returned `assetUrl`.
 
-`get_attachment` with the attachment id returns the file's content directly — a `.md` or other text
-file comes back as readable text, so this path is also machine-readable, just clumsier than a
-document. `delete_attachment` removes one.
+`ReadFile` with the asset URL returns a text file as readable text and an image as an image, so this path is also
+machine-readable, just clumsier than a document.
 
 Prefer the document for anything that is prose or a table: it renders inside Linear, while an
 attachment has to be downloaded before anybody can read it.
 
 **A file a test step uploads goes into the completion comment itself**, next to the step that
-uses it, because that is where the tester reads: `prepare_file_upload` with `filename`,
+uses it, because that is where the tester reads: `PrepareFileUpload` with `filename`,
 `contentType` and exact `size` (no issue), the same `PUT` with every header verbatim, then the
 returned markdown link in the `Vorbereitete Daten` line of
 [`writing-qa-test-instructions`](../writing-qa-test-instructions/SKILL.md). The file name says what
@@ -347,10 +345,10 @@ the comment in place keeps the link.
 
 ### Limits worth knowing
 
-- **The MCP cannot delete a document.** `save_document` creates and updates; removal is a manual
-  step in the Linear UI. One more reason to update the existing document rather than attach a new one.
-- **`list_issues` search is fuzzy.** A `query` returns loosely related titles, not matches. Never
-  treat a search hit as proof that a ticket is the same one; read it before concluding anything.
+- **Update the existing document, do not delete it.** Removing one is the user's decision, also where the server offers a
+  delete tool; lt-dev grants none.
+- **Search is loose.** It returns related tickets, not matches. Never treat a hit as proof that a ticket is the same one;
+  read it before concluding anything.
 
 ## Hard Rules
 

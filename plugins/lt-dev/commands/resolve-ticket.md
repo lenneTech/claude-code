@@ -1,7 +1,7 @@
 ---
 description: Resolve a Linear ticket or story file with TDD-based implementation
 argument-hint: "[issue-id | story-file]"
-allowed-tools: Agent, Read, Grep, Glob, Bash(git:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, AskUserQuestion, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__list_documents, mcp__plugin_lt-dev_linear__get_attachment, mcp__plugin_lt-dev_linear__extract_images, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__list_projects
+allowed-tools: Agent, Read, Grep, Glob, Bash(git:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__ListIssues, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__ListDocuments, mcp__plugin_lt-dev_linear__ReadFile, mcp__plugin_lt-dev_linear__ExtractImages, mcp__plugin_lt-dev_linear__CreateIssue, mcp__plugin_lt-dev_linear__UpdateIssue, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__ListIssueLabels, mcp__plugin_lt-dev_linear__CreateIssueLabel, mcp__plugin_lt-dev_linear__ListProjects, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__list_documents, mcp__plugin_lt-dev_linear__get_attachment, mcp__plugin_lt-dev_linear__extract_images, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__list_projects, AskUserQuestion
 disable-model-invocation: false
 ---
 
@@ -63,9 +63,8 @@ Parse `$ARGUMENTS` to determine the input source:
 ### Source Detection
 
 1. **Linear Issue ID** (e.g., `LIN-123`, `DEV-456`, or just `123`):
-   - Fetch issue via `mcp__plugin_lt-dev_linear__get_issue`
-   - Fetch comments via `mcp__plugin_lt-dev_linear__list_comments`
-   - Read the context around it before acting: parent issue and sub-issues (`list_issues` filtered by parent), related and blocking issues, attached documents (`list_documents` / `get_document`) and attachments (`get_attachment`); look at images in the description and comments with `extract_images`
+   - Read the ticket with its description and comments ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
+   - Read the context around it before acting: parent issue and sub-issues, related and blocking issues, attached documents and attachments; look at images in the description and comments (`ExtractImages`)
    - Extract: title, description, acceptance criteria
 
 2. **Ticket file path** (e.g., `stories/my-story.md`, `bugs/login-fix.md`, `STORY.md`):

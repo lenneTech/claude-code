@@ -542,27 +542,36 @@ name: string;
 
 ## Input Validation
 
-### CreateInput — class-validator Decorators
+### Inputs — CreateInput extends the Update Input
+
+`<Name>CreateInput` extends `<Name>Input`, as `lt server module` generates it. The update input holds every property as
+optional; the create input redeclares only the required ones with `override`. Everything else, field restrictions
+included, is inherited and lives in one place. A redeclared property repeats its `roles` / `@Restricted`.
 
 ```typescript
-@InputType({ description: 'Product create input' })
-export class ProductCreateInput {
-
-  @IsNotEmpty()
-  @IsString()
-  @UnifiedField({ description: 'Product name (Produktname)' })
-  name: string;
-
-  @IsNotEmpty()
-  @IsNumber()
-  @Min(0)
-  @UnifiedField({ description: 'Product price (Produktpreis)' })
-  price: number;
-
+// product.input.ts
+@Restricted(RoleEnum.ADMIN)
+@InputType({ description: 'Product update input' })
+export class ProductInput extends CoreInput {
   @IsOptional()
   @IsString()
-  @UnifiedField({ description: 'Product description (Produktbeschreibung)' })
-  description?: string;
+  @UnifiedField({ description: 'Product name (Produktname)', isOptional: true, roles: RoleEnum.S_USER })
+  name?: string = undefined;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  @UnifiedField({ description: 'Product price (Produktpreis)', isOptional: true, roles: RoleEnum.ADMIN })
+  price?: number = undefined;
+}
+
+// product-create.input.ts
+@Restricted(RoleEnum.ADMIN)
+@InputType({ description: 'Product create input' })
+export class ProductCreateInput extends ProductInput {
+  @IsString()
+  @UnifiedField({ description: 'Product name (Produktname)', roles: RoleEnum.S_USER })
+  override name: string = undefined;
 }
 ```
 
@@ -692,7 +701,7 @@ export enum UserStatusEnum {
 1. Analysis & Planning    — Parse spec, identify dependencies, lay out the phase plan
 2. SubObject Creation     — Create in dependency order (if A uses B, create B first)
 3. Module Creation        — Create with all properties, alphabetical order
-4. Inheritance Handling   — Update extends, ensure CreateInput has parent fields
+4. Inheritance Handling   — CreateInput extends the module's Input; with a custom parent model, add its required fields
 5. Description Management — Extract from comments, apply to ALL 3 files + class decorators
 6. Enum File Creation     — Manual creation in src/server/common/enums/
 7. API Test Creation      — Analyze permissions first, least privileged user, cleanup

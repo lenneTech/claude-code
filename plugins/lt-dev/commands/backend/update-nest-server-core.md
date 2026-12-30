@@ -122,6 +122,9 @@ If the project is NOT vendored (no VENDOR.md), abort immediately and tell
 the user to use /lt-dev:backend:update-nest-server instead.
 ```
 
+**Pause:** the agent ends its turn with the curation proposal and its question. Show both to the user and pass the
+answer to the same agent through `SendMessage`, so it resumes with what it already worked out.
+
 **Cleanup:** the agent removes its run directory before its final message. When
 it pauses for review and the sync ends there (the user rejects it or does not
 continue), remove the directory its pause message names, by that exact path

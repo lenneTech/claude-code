@@ -352,7 +352,7 @@ Fix = **per-worker DB isolation**: `tests/setup.ts` (a `setupFiles` entry, runs 
 ```typescript
 if (process.env.MONGODB_URI && !/-w\d+(\?|$)/.test(process.env.MONGODB_URI)) {
   const poolId = process.env.VITEST_POOL_ID || process.env.VITEST_WORKER_ID || '0';
-  process.env.MONGODB_URI = process.env.MONGODB_URI.replace(/(\/[^/?]+)(\?|$)/, `$1-w${poolId}$2`);
+  process.env.MONGODB_URI = process.env.MONGODB_URI.replace(/(?<db>\/[^/?]+)(?<rest>\?|$)/, `$<db>-w${poolId}$<rest>`);
 }
 ```
 
@@ -442,7 +442,7 @@ promotions dev → test → main and needs a token with write access.
 1. **Analysis & Planning** - Parse spec, derive the ordered work plan (these phases)
 2. **SubObject Creation** - Create in dependency order
 3. **Module Creation** - Create with all properties
-4. **Inheritance Handling** - Update extends, CreateInput must include parent fields
+4. **Inheritance Handling** - `<Name>CreateInput` extends `<Name>Input` and redeclares only required fields with `override`; with a custom parent model it includes the parent's required fields
 5. **Description Management** - Extract from comments, apply everywhere
 6. **Enum File Creation** - Manual creation in `src/server/common/enums/`
 7. **API Test Creation** - Analyze permissions first, use least privileged user

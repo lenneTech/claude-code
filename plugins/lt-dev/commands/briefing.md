@@ -1,7 +1,7 @@
 ---
 description: Refreshes this session's work from its sources (repositories, pipelines, deployments, tickets, peer sessions), finishes what Claude can still do, then briefs the user in plain language on what is open, which decisions are theirs and what only they can do
 argument-hint: "[focus: ticket, repository or topic]"
-allowed-tools: Read, Grep, Glob, ListAgents, SendMessage, AskUserQuestion, Bash(git status:*), Bash(git log:*), Bash(git diff:*), Bash(git fetch:*), Bash(git branch:*), Bash(git worktree:*), Bash(git rev-parse:*), Bash(git ls-remote:*), Bash(gh run:*), Bash(gh pr:*), Bash(gh release:*), Bash(glab ci:*), Bash(glab mr:*), Bash(curl:*), Bash(jq:*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-push-channel.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-push-channel.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
+allowed-tools: Read, Grep, Glob, ListAgents, SendMessage, AskUserQuestion, Bash(git status:*), Bash(git log:*), Bash(git diff:*), Bash(git fetch:*), Bash(git branch:*), Bash(git worktree:*), Bash(git rev-parse:*), Bash(git ls-remote:*), Bash(gh run:*), Bash(gh pr:*), Bash(gh release:*), Bash(glab ci:*), Bash(glab mr:*), Bash(curl:*), Bash(jq:*), mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__ListIssues, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__list_issues, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-push-channel.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/check-push-channel.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
 disable-model-invocation: false
 ---
 
@@ -72,7 +72,7 @@ Memory is a hypothesis; the source decides. Check each item now:
 | Pipeline, deploy job | CI | the job, not the pipeline aggregate: `glab ci get --pipeline-id <id> --with-job-details --output json` / `gh run view <id> --json jobs` |
 | npm release | registry | `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/<pkg>/<version>` (200 = installable) |
 | Git tag / remote branch | remote | `git ls-remote`, with the exit code checked |
-| Ticket | Linear | `get_issue` (state, assignee), `list_comments` since the session last looked |
+| Ticket | Linear | state, assignee, and comments since the session last looked (`RetrieveEntities`, or `get_issue` and `list_comments`) |
 | Background task | its output file | finished or still running, and its result |
 | Peer session work | `ListAgents`, `peer-ledger.sh read` | live or gone, claims `[held]` or `[stale]`, notes |
 | Deployed app | its URL | `curl` on the health endpoint or the page the change affects |

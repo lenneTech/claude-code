@@ -6,6 +6,7 @@ import {
   cacheLayout,
   describeChanges,
   installRecordIn,
+  isTemporaryRefusal,
   scheduledScriptFor,
   snapshotOf,
   updateDue,
@@ -131,6 +132,13 @@ test('describeChanges groups plugins that moved the same way', () => {
   expect(describeChanges(snapshotOf(RELEASE_A), snapshotOf(RELEASE_C))).toBe(
     'lt-dev, lt-tools 8.40.5 → 8.40.6; lt-time 0.14.3 → 0.14.4',
   )
+})
+
+test('isTemporaryRefusal separates a stopped session from a real refusal', () => {
+  expect(isTemporaryRefusal('refused: the session was stopped and nobody has sent input since')).toBe(true)
+  expect(isTemporaryRefusal('/reload-plugins was removed from the queue before it ran')).toBe(true)
+  expect(isTemporaryRefusal('unknown command')).toBe(false)
+  expect(isTemporaryRefusal(undefined)).toBe(false)
 })
 
 test('an idle session reloads once after a release and logs what changed', async ($, on) => {

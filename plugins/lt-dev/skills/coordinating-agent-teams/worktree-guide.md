@@ -134,8 +134,8 @@ Use descriptive session names for `--resume` identification:
 
 Subagents spawned with `isolation: "worktree"` handle cleanup automatically:
 - No changes → worktree removed silently
-- Changes exist → user prompted (keep for review / remove)
-- Stale worktrees from interrupted runs are auto-cleaned
+- Changes exist → the worktree stays, nobody is asked: merge its branch, then remove it with `git worktree remove`
+- Leftovers of interrupted runs go with the periodic sweep once they qualify
 
 ### Manual Cleanup (Agent Teams)
 
@@ -186,7 +186,7 @@ No lt-dev agent carries a static `isolation` field. The caller passes `isolation
 
 ### Teammates and agent types
 
-Agent-team teammates cannot use a plugin agent type such as `lt-dev:branch-rebaser`; the type and its `skills:` field are not applied. The lead writes the role into the spawn prompt and names the lt-dev skill the teammate invokes via the `Skill` tool (for example `rebasing-branches`). A teammate needing its own worktree gets one the lead creates manually (Setup Protocol above).
+A teammate can take a plugin agent type such as `lt-dev:branch-rebaser`: its tools, model and body apply, its `skills:` field does not. The spawn prompt therefore names the lt-dev skill the teammate invokes via the `Skill` tool (for example `rebasing-branches`). A teammate needing its own worktree gets one the lead creates manually (Setup Protocol above).
 
 ### Agents WITHOUT worktree
 

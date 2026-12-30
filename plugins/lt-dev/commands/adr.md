@@ -1,7 +1,7 @@
 ---
 description: Set up, check and maintain the repository's Architecture Decision Records (docs/adr) - reconstruct historical decisions, check a ticket, plan or text for conflicts with them, record a decision, lint the log
 argument-hint: "[init | check <ticket-id|plan-file|text> | record <decision> | lint]"
-allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git:*), Bash(ls:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_comment
+allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git:*), Bash(ls:*), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs:*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/adr.mjs":*), mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_comment
 disable-model-invocation: true
 ---
 
@@ -64,7 +64,7 @@ ADRs: continue with **init**.
 
 ### check `<ticket-id | plan-file | text>`
 
-1. **Source:** a Linear ID (`ABC-123`) is fetched with `get_issue` and `list_comments`; a path is
+1. **Source:** a Linear ID (`ABC-123`) is read with its description and comments ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely)); a path is
    read; anything else is the text to check. No log: say so, offer `init`, and stop.
 2. Run the skill's [check](${CLAUDE_PLUGIN_ROOT}/skills/maintaining-architecture-decisions/SKILL.md#checking-a-change-against-the-log):
    screen, read the candidates in full, classify every hit.

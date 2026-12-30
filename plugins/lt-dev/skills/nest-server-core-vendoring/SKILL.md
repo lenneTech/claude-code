@@ -298,8 +298,8 @@ Nothing renews `bin/` afterwards, `lt fullstack update` included, so **every syn
 A project vendored before cli 1.58.5 whose sync has not brought the file yet runs the check once through `npx` instead
 of from `check` (running-check-script, Step 6.10).
 
-Tests: ts-jest does not map `./x.js` either (`moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$':
-'$1' }`, or move to vitest), and every vitest config needs `resolve.extensions` with
+Tests: ts-jest does not map `./x.js` either (add a `moduleNameMapper` entry `'^(\\.{1,2}/.*)\\.js$'`
+that maps to its first capture group, or move to vitest), and every vitest config needs `resolve.extensions` with
 `.js` before `.mjs`, or Vite loads a second graphql copy (`modernizing-toolchain`).
 The `lt` CLI wires the dev start itself when it converts a project to vendor mode
 with a 12.x core; a project already vendored needs the edits above on its sync.

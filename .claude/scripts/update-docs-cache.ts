@@ -408,6 +408,12 @@ function convertRelativeLinks(content: string, sourceUrl: string): string {
 function normalizeDocsMarkdown(content: string): string {
   let text = content.replace(/^﻿/, "");
 
+  // Machine-readable hints for crawlers come as a frontmatter block without a title, before the quote.
+  const hints = text.match(/^---\n([\s\S]*?)\n---\n\s*/);
+  if (hints && !/^title:/m.test(hints[1])) {
+    text = text.slice(hints[0].length);
+  }
+
   if (/^> ## Documentation Index/.test(text)) {
     text = text.replace(/^(?:>.*\n)+\s*/, "");
   }

@@ -18,10 +18,17 @@
 # production") and showroom detectors on words in the report, although the user had
 # asked for none of it.
 #
+# A subagent that reports to the session that started it arrives as <agent-message from="...">,
+# and the notice that a peer session went idle as "[Cross-session idle notice]". Measured
+# 2026-12-30 over ten days: 156 agent messages drew 63 skill hints, against 29 for 1,971
+# prompts typed by the user.
+#
 # Identical copies live in each lt-* plugin (lt-dev, lt-offers, lt-showroom):
 # plugins run in isolation and cannot source each other's helpers.
 
 case "${PROMPT:-}" in
   *"<task-notification>"*) exit 0 ;;
   *"<cross-session-message"*) exit 0 ;;
+  *"<agent-message"*) exit 0 ;;
+  "[Cross-session idle notice]"*) exit 0 ;;
 esac

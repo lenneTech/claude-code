@@ -61,7 +61,8 @@ ignore it silently.
    against open items (continue it via `SendMessage`, at most two or three times). A command that other commands
    invoke through `Skill` adds that its report returns to the caller, which carries on — otherwise the embedded run's
    report stops the outer one. Reason: the default model ends long multi-part turns with text-only progress reports,
-   which stops an unattended run (`prompting-claude-opus-5-5.md`, "Unattended agentic runs").
+   which stops an unattended run (Anthropic's guide for Opus 5.5, "Unattended agentic runs"; the Opus 5.6 guide
+   says to keep prompts that work on 5.5).
 8a. **A command that calls a skill or command with its own `allowed-tools` grants it by name**: `Skill(lt-dev:<name>)`
    in the caller's `allowed-tools`, never `Skill(lt-dev:*)`. Measured 2026-10-18 (headless probes): the Skill
    permission gate fires exactly for targets that carry `allowed-tools`, also when the model loads a skill on its own,
@@ -74,6 +75,13 @@ ignore it silently.
    2026-10-18). The line behind it, from the maintainer: protect by default, slow nobody down; a prompt is right for a
    rare or sensitive action, never for a frequent harmless one.
 
+8b. **A command body holds no dollar sign followed by a digit.** Claude Code replaces it with the argument at that
+   position, also inside code. Measured 2026-12-30: with three flags, an awk line in `git:ship` read `tolower(--skip-x)`.
+   awk fields are written `$(1)`, JavaScript groups by name; `scripts/argument-placeholders.test.mjs` enforces it.
+8c. **Commands longer than about 18,000 characters that hold a rule for their end carry the "After a compaction" note**
+   below the title. Claude Code keeps the first 5,000 tokens of a loaded skill (`skills.md`); of `ticket-cycle`,
+   `take-ticket`, `git:ship` and `review` that is a fifth or less, and the Hard Rules are in the lost part.
+
 ## Agents
 
 9. **Plugin agents use `model: inherit`, and agent-team teammates run on the lead's model.** A hard-coded model
@@ -85,14 +93,16 @@ ignore it silently.
 10. **Effort is pinned only where a measurement shows it adds quality, and today nothing in this marketplace is
     pinned** — every plugin and the project-level optimizer agents and `/optimize` included (unmeasured pins removed
     2026-10-18: `lt-showroom/project-analyzer` `medium`, the six optimizer agents and `/optimize` `high`).
-    Without a pin an element runs at the session's level, which follows each model's default (Opus 5.5: `medium`) and
+    Without a pin an element runs at the session's level, which follows each model's default (Opus 5.5 and 5.6: `medium`) and
     which the developer can raise for a hard task; a pin overrides the session in both directions (it also caps a
     developer who chose `xhigh`). Measured 2026-09-25 on Opus 5.5 with `plugins/lt-dev/evals/agent/*`, 4-5 runs per
     level, judge-scored quality: module build (`backend-dev`, `medium` vs `high`), feature build (`frontend-dev`,
     `medium` vs `high`), code review of obvious and of subtle seeded defects (`code-reviewer`, `medium` vs `xhigh`) and
     planning from a spec (`/lt-dev:vibe:plan`, `medium` vs `xhigh`). `medium` matched the higher level every time;
     the higher level took 1.3 to more than 3 times as long, and 3 of 4 `xhigh` planning runs passed 25 minutes
-    without finishing. So every agent and command runs unpinned, gates included (`review`, `production-ready`,
+    without finishing. On Opus 5.6 (2026-12-30) `medium` scored 1.00 on 8 of 10 `agent` cases; one gap came from an
+    example that contradicted the generator and closed with the example, not with effort.
+    So every agent and command runs unpinned, gates included (`review`, `production-ready`,
     `maintain-stack`, `smoke-test`, whose full runs cannot be evaluated and follow the work they consist of;
     `review` is measurable through its small-diff path, which `evals/agent/code-review-blast-radius-agent`
     drives, so a change to `review.md` is compared there). Re-pin
@@ -104,14 +114,19 @@ ignore it silently.
 12. **Plugin agents ignore `permissionMode`, `mcpServers` and `hooks`.** Agents that need MCP state in the body that
     the server must be configured in the session.
 13. **No agent mandates task-tracking tools.** `TaskCreate`/`TaskList`/`TaskUpdate`/`TodoWrite` exist by default only
-    on models up to Opus 4.7 / Sonnet 4.6 / Haiku 4.5. Agents describe phases whose outcomes go in the final report.
+    on models up to Opus 4.7 / Sonnet 4.6 / Haiku 4.5, and in background and cloud sessions on any model. Agents describe phases whose outcomes go in the final report.
 14. **Subagent nesting is allowed by the platform; lt-dev agents omit `Agent` by design** (cost and legibility), so
     commands stay the orchestration point.
 15. **No static `isolation: worktree` in agent frontmatter.** A subagent worktree branches from the default branch,
     not the caller's HEAD (unless the user sets `worktree.baseRef: "head"`), and a branch cannot be checked out in two
     worktrees. Callers pass isolation per spawn and have the agent create a task branch from the feature branch.
-16. **Agent-team teammates cannot take a plugin agent type.** Teammate roles travel in the spawn prompt, and the
-    teammate invokes the relevant skill through `Skill`.
+16. **A plugin agent type reaches an agent-team teammate without its skills.** `tools`, `model` and the body apply,
+    `skills:` does not (`agent-teams.md`), so the spawn prompt names the skill the teammate loads through `Skill`.
+16a. **MCP tool names in `tools` and `allowed-tools` are exact and checked against `tools/list`.** An unknown name is
+    dropped without a message: the agent starts with what resolves. Observed 2026-12-28: Linear had renamed its tools,
+    and five agents ran without ticket access while reporting normally. Both Linear families stay granted by exact name,
+    never `mcp__plugin_lt-dev_linear__*`, because the server offers delete tools; the calls live in one file,
+    `writing-linear-comments/reference/linear-tools.md`.
 
 ## Hooks
 
@@ -129,7 +144,8 @@ ignore it silently.
     before keyword matching. Observed 2026-09-24: every subagent notification that mentioned `plugins/lt-offers`
     fired the offers detector, one of them in "demo stage" mode. Messages from other sessions arrive the same way,
     wrapped in `<cross-session-message from="...">`, and are skipped by the same shared guard
-    (`_skip-task-notification.sh`, identical in every lt-* plugin). Observed 2026-10-18: two peer reports fired the
+    (`_skip-task-notification.sh`, identical in every lt-* plugin), as are `<agent-message from="...">` (a subagent
+    reporting back) and `[Cross-session idle notice]`. Observed 2026-10-18: two peer reports fired the
     lt-cli, plugin-dev, offers and showroom detectors.
 19. **`detect-lt-dev.sh` deliberately runs on every turn** without keyword guards; its project-identity context is
     needed after compaction and on notification turns alike. It also runs on `SubagentStart` for `^lt-dev:` agents,
@@ -149,7 +165,8 @@ ignore it silently.
 ## MCP
 
 22. **Stdio servers pin an exact version**, never `@latest` (registry roundtrip of 3-22s against a 30s startup
-    timeout). Pin bumps are proven with a handshake first.
+    timeout). Pin bumps are proven with a handshake first. The browser server runs with `--no-usage-statistics` and
+    `--no-performance-crux`: by default it reports usage and sends traced URLs to Google.
 23. **Prove a server speaks MCP**: run its exact launch command (or `curl` an HTTP endpoint) with `initialize` and
     `tools/list`, and diff the returned tool names against every `mcp__plugin_<plugin>_<server>__<tool>` reference.
     Observed 2026-09-24: `nuxt-ui-remote` had pointed at an npm package that could not start; the official endpoint
@@ -208,7 +225,9 @@ ignore it silently.
     (`pnpm dlx npm-check-updates`) and project tools through `pnpm exec`, and check `npm view <name>` before adding one.
 24d. **lt-showroom and lt-tools declare no `dependencies` on lt-dev.** Their use of lt-dev's chrome-devtools server is
     optional, and a declared dependency disables the dependent plugin whenever lt-dev is missing or off
-    (`plugins-troubleshooting.md`); the READMEs state the optional use instead.
+    (`plugins-troubleshooting.md`); the READMEs state the optional use instead. `optionalDependencies` would avoid the
+    disabling, but installs lt-dev for people who only want the other plugin, against the separation by audience
+    (ADR-010).
 
 ## Writing
 
@@ -245,18 +264,18 @@ ignore it silently.
     IDs or paths; text that has to be copied in goes inside `<pasted_content id="…">` tags with the note from
     `coordinating-agent-teams` → "External text in spawn prompts". Reason: a spawn prompt is the subagent's user
     message, so copied text reads as the user's own instruction, while content fetched as a tool result keeps its
-    origin; Opus 5.5 honours the marking (prompting guide, "Mark pasted text in user messages").
+    origin; current models honour the marking (prompting guide, "Mark pasted text in user messages").
 34. **Ticket workflows read the context around a ticket before acting**: parent and sub-issues, related issues,
-    attached documents and attachments, and images (`extract_images`). Opus 5.5 starts work quickly, and Anthropic
+    attached documents and attachments, and images (`ExtractImages`). Opus 5.5 and later start work quickly, and Anthropic
     measured more correct completions on multi-app tasks when the model first looked through related sources the task
     did not name. Its reading of screenshots is markedly better than earlier models', so ticket images are worth the
     call; for a visual detail in the browser, an element screenshot beats a full-page one.
 35. **The frontend design-default list names concrete patterns and stays measured.** `developing-lt-frontend` →
-    "Design Without a Mockup" lists the styles Opus 5.5 falls back on when asked for a distinctive look (monospace
+    "Design Without a Mockup" lists the styles Opus 5.5 fell back on when asked for a distinctive look (monospace
     labels, uppercase eyebrows, pill shapes, serif/italic accents, cream backgrounds, numbered labels, decorative
     glows). A general "avoid a generic look" swaps one default for another, so the list stays specific; extend it only
     from `evals/quality/nuxt-landing-custom-design` traces, and re-run that case when the list or the default model
-    changes. With Nuxt UI page components alone (`nuxt-landing-design`) none of these patterns appear, so the list
+    changes (Opus 5.6, 2026-12-30: 1.00 in 3 of 3 with the list). With Nuxt UI page components alone (`nuxt-landing-design`) none of these patterns appear, so the list
     targets custom Tailwind only.
 
 ## Measurement and shared rules

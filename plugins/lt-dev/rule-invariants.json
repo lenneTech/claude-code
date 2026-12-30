@@ -184,6 +184,16 @@
       ]
     },
     {
+      "name": "the duplicate search selects its fields, so candidates of all phrases fit into one answer",
+      "phrase": "selectByType: { Issue: { identifier: true, title: true, status: true, labels: true, team: true, url: true } }",
+      "files": [
+        "skills/filing-ai-proposed-tickets/SKILL.md",
+        "commands/create-story.md",
+        "commands/create-task.md",
+        "commands/create-bug.md"
+      ]
+    },
+    {
       "name": "the duplicate search lists candidates with a field projection; without it list_issues returns full issues with descriptions, about 14,500 chars per call and often truncated, which can hide candidates (measured 2026-11-15)",
       "phrase": "fields: [\"id\", \"title\", \"status\", \"labels\", \"url\"]",
       "files": [

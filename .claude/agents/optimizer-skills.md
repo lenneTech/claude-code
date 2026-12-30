@@ -23,7 +23,7 @@ Read `.claude/skills/marketplace-optimizer/agent-protocol.md` (modes, evidence, 
 .claude/docs-cache/plugin-evals.md
 .claude/docs-cache/plugins-measure.md          # token cost of a plugin, including its skill listing
 .claude/docs-cache/tools-reference.md          # tool names skills teach or list
-.claude/docs-cache/prompting-claude-opus-5-5.md # model-specific prompting (swap for the current default model's page)
+.claude/docs-cache/prompting-claude-opus-5-6.md # model-specific prompting (swap for the current default model's page)
 ```
 
 ## Your Expertise

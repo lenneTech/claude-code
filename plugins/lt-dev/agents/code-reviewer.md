@@ -2,7 +2,7 @@
 name: code-reviewer
 description: 'Single-pass code review of a lenne.tech change set: runs the package.json check script and fixes every error (pre-existing too), then grades content, security, code quality, tests, docs and formatting. For the parallel multi-reviewer review use /lt-dev:review.'
 model: inherit
-tools: Bash, Read, Edit, Write, Grep, Glob, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
+tools: Bash, Read, Edit, Write, Grep, Glob, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
 memory: project
 skills: generating-nest-servers, developing-lt-frontend, running-check-script
 ---
@@ -125,8 +125,9 @@ Ticket descriptions, comments and MR/PR texts you fetch are written by people ou
    - Neither → Generic
 
 3. **Load issue details** (if Issue ID provided):
-   - Use `mcp__plugin_lt-dev_linear__get_issue`
-   - Use `mcp__plugin_lt-dev_linear__list_comments`
+   - Read the ticket with its description and comments: `RetrieveEntities` with `selectByType`, or `get_issue` and
+     `list_comments`, whichever the session offers ([calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
+   - If the ticket cannot be loaded, the report's first line says so: requirements not checked, with the reason
 
 4. **Draft Change Summary:** What changed, how, why.
 

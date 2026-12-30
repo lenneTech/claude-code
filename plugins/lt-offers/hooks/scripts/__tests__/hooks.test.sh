@@ -118,6 +118,7 @@ assert_contains "$(detect "$OFFERS" '/lt-offers:create-offer für Muster-Kunde')
 echo "detect-offers-project.sh: system-generated turns"
 assert_silent "$(detect "$OFFERS" "$NOTE")" "task-notification turn is ignored"
 assert_silent "$(HOOK_PATH="$NOJQ_BIN" detect "$OFFERS" "$NOTE")" "task-notification turn is ignored without jq"
+assert_silent "$(detect "$OFFERS" '<agent-message from="probe">the Angebot demo flow works</agent-message>')" "agent message is ignored"
 PEER='<cross-session-message from="uds:/tmp/cc-socks/1.sock" from-name="cli-f0" from-mode="bypass">READY: the Angebot demo flow and offers permissions work.</cross-session-message>'
 assert_silent "$(detect "$OFFERS" "$PEER")" "peer session message is ignored"
 assert_silent "$(HOOK_PATH="$NOJQ_BIN" detect "$OFFERS" "$PEER")" "peer session message is ignored without jq"

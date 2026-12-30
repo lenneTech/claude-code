@@ -285,7 +285,7 @@ For skills > 500 lines, perform extraction:
 # Analyze section sizes in oversized SKILL.md
 awk '/^## / {
   if (prev) print prev " " NR-start " lines"
-  prev=$0
+  prev=$(0)
   start=NR
 }
 END {

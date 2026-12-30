@@ -2,9 +2,9 @@
 name: branch-rebaser
 description: 'Rebases a feature branch onto the development branch: resolves conflicts, loads the Linear ticket, optimizes the code, lints (oxfmt/oxlint), tests and reviews. Batch mode also commits and force-pushes with lease.'
 model: inherit
-tools: Bash, Read, Grep, Glob, Write, Edit, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
+tools: Bash, Read, Grep, Glob, Write, Edit, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
 memory: project
-skills: generating-nest-servers, developing-lt-frontend, rebasing-branches, running-check-script, validating-changes-in-browser
+skills: generating-nest-servers, developing-lt-frontend, rebasing-branches, running-check-script
 maxTurns: 100
 ---
 
@@ -53,8 +53,7 @@ Phase 6.5: Check script validation & auto-fix
 Phase 7: Run tests
 Phase 8: Urgency check for critical optimizations
 Phase 9: Iterate (re-lint, re-test if needed)
-Phase 10: Code review via /lt-dev:review
-Phase 10.5: Browser validation walk via validating-changes-in-browser skill
+Phase 10: Inline code review (criteria from rebasing-branches)
 ```
 
 For batch mode, add:
@@ -194,8 +193,8 @@ git rebase origin/<base-branch>
    ```
 
 2. **If ticket ID found:**
-   - Load issue via `mcp__plugin_lt-dev_linear__get_issue`
-   - Load comments via `mcp__plugin_lt-dev_linear__list_comments`
+   - Read the ticket with its description and comments: `RetrieveEntities` with `selectByType`, or `get_issue` and
+     `list_comments`, whichever the session offers ([calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
    - Use title, description, and acceptance criteria as context
 
 3. **If no ticket ID found:** Log warning, continue without ticket context.
@@ -327,27 +326,6 @@ Apply the `rebasing-branches` skill review guidelines (loaded via `skills:` fron
 4. Document Medium/Low issues in the report
 5. Re-run tests after fixes
 
-### Phase 10.5: Browser Validation Walk
-
-After Phase 10 reports green, run the manual-style end-to-end browser pass. The rebase often surfaces latent integration issues that no test covered.
-
-Follow the `validating-changes-in-browser` skill end-to-end (loaded via `skills:` frontmatter):
-
-1. Boot `lt dev up` (or fallback per `managing-dev-servers`).
-2. Seed `@test.com` accounts covering every role present in the rebased branch.
-3. Derive a step-by-step test list from the full feature-branch delta against the updated base. Every step explicitly names the account it uses.
-4. Walk the list yourself via Chrome DevTools MCP. Fix every finding, including pre-existing ones, in the same loop.
-5. The skill renders the walked list and closes with its own AskUserQuestion ship-or-optimize gate.
-
-Skill verdict drives the outcome:
-
-- READY-TO-SHIP: continue to Phase 11 (batch mode) or report the rebase as complete (single mode).
-- OPTIMIZE: loop back to Phase 5 with the user notes. Cap iterations at 3.
-- WAITING-FOR-USER: leave `lt dev up` running and stop. Do NOT force-push in batch mode.
-- CANCELLED: tear the stack down. Do NOT force-push in batch mode.
-
-If the skill returns `boot_failed` or `stall_guard_triggered`, the rebase is NOT considered done. Surface the diagnosis and stop.
-
 ---
 
 ## Batch Mode Extensions (Phases 11-12)
@@ -417,6 +395,9 @@ Generate a structured report:
 ### Review Findings
 - [Summary of review results]
 
+### Browser Walk
+Not run: a subagent cannot ask for the closing decision, so the walk belongs to the caller.
+
 ### Remaining Issues (if any)
 - [Issues that could not be resolved automatically]
 ```
@@ -450,5 +431,4 @@ If blocked during any phase:
 | `Glob` | Locate project files, test files |
 | `Write` | Create reports |
 | `Edit` | Resolve conflicts, apply optimizations |
-| `mcp__plugin_lt-dev_linear__get_issue` | Load Linear ticket details |
-| `mcp__plugin_lt-dev_linear__list_comments` | Load ticket comments |
+| Linear read tools | Load the ticket with its comments (Phase 4) |

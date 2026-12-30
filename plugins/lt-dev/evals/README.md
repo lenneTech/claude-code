@@ -1,7 +1,7 @@
 # lt-dev eval suite
 
 Measures what lt-dev does on the current default model instead of assuming it. Run with `claude plugin eval`
-(Claude Code 2.1.280 or newer for Opus 5.5), from the repository root:
+(Claude Code 2.1.358 was used for the Opus 5.6 reference), from the repository root:
 
 ```bash
 # Skill triggering: does the right skill fire on natural phrasing? One arm, no baseline needed.
@@ -13,12 +13,12 @@ claude plugin eval plugins/lt-dev --tag quality --scaffold --allow-tools Write E
 
 # Multi-step agent work (slow: minutes per run). Run it when agents or their effort policy change.
 # Its judge-scored graders review security logic, so use a strong judge.
-claude plugin eval plugins/lt-dev --tag agent --scaffold --allow-tools Write Edit --judge-model claude-opus-5-5 --trust-plugin --no-publish -j 2
+claude plugin eval plugins/lt-dev --tag agent --scaffold --allow-tools Write Edit --judge-model claude-opus-5-6 --trust-plugin --no-publish -j 2
 
 # Judge self-test: do the judge-scored rubrics tell a good reference output from a bad one? Run it with the judge the
 # measurement uses, before trusting a new or changed rubric (see "Judge self-test" below).
 node plugins/lt-dev/evals/selftest/selftest.mjs sync
-claude plugin eval plugins/lt-dev --tag selftest --scaffold --ablation none --judge-model claude-opus-5-5 --trust-plugin --no-publish -j 2
+claude plugin eval plugins/lt-dev --tag selftest --scaffold --ablation none --judge-model claude-opus-5-6 --trust-plugin --no-publish -j 2
 node plugins/lt-dev/evals/selftest/selftest.mjs verify
 
 # Effort comparison: the environment variable overrides session and frontmatter effort for every run,
@@ -102,7 +102,7 @@ Results land in `evals/results/`, which is git-ignored.
 
 ## Reference measurement (2026-09-25, `claude-opus-5-5`; 3 runs per case and arm with judge `sonnet` unless a row says otherwise)
 
-Compare new runs against these; a drop is a finding.
+Compare new runs against these; a drop is a finding. The runs on `claude-opus-5-6` are in the section after this one.
 
 | Suite | Result |
 |---|---|
@@ -130,6 +130,19 @@ choices are decided on the `agent` cases, whose judge-scored graders check the l
 as a tiebreaker). On Opus 5.5 every `agent` case scored the same at `medium` as at `high` or `xhigh`, which is why no
 lt-dev agent or command pins an effort level; a case that scores 1.0 at both levels cannot show a gain, so a new case
 needs defects or requirements that leave headroom.
+
+## Measurement on `claude-opus-5-6` (2026-12-30, effort `medium`, judge `claude-opus-5-6`)
+
+| Suite | Result |
+|---|---|
+| `trigger` (3 runs) | 23/23 cases at 1.00; 331 s, $19.60 |
+| `quality` (3 runs, plugin arm) | 8/8 cases at 1.00; 214 s, $9.33 |
+| `agent` (3 runs) | 8 of 10 cases at 1.00, the other two in the rows below; 1520 s, $52.26. `vibe-plan-agent` takes 219-263 s against 409-501 s on Opus 5.5 |
+| `nest-module-agent` | 0.94: `ProductCreateInput` did not extend `ProductInput` in 3/3, because the example in `backend-dev` showed the class without `extends` and no rule named the inheritance. With rule and example in line with the `lt server module` generator 1.00 in 5/5 (125-143 s). Guard `bugfix-shared-helper-agent`, which runs the same agent, 1.00 in 5/5 |
+| `code-review-blast-radius-agent` | 0.95: the broken `CartService` caller was found in 3/3; one run also reported the deprecated `centsOf` as High, with an overflow at `net: 1e308` as proof. Three runs are too few to tell a model trait from chance; measure this case first when the reporting bar changes |
+| `selftest` (1 run per reference) | 106 of 106 verdicts as expected, no split vote; $5.26 |
+
+`medium` reaches the maximum wherever the plugin states the rule, so no higher level was compared and nothing is pinned.
 
 ## Judge self-test
 
@@ -178,7 +191,7 @@ for ARM in main candidate; do
   if [ "$ARM" = main ]; then PLUGIN="$SCRATCH/lt-dev-main/plugins/lt-dev"; else PLUGIN=plugins/lt-dev; fi
   for CASE in code-review-blast-radius-agent code-review-subtle-agent; do
     claude plugin eval "$PLUGIN" --case "$CASE" --runs 5 --ablation none --scaffold \
-      --model claude-opus-5-5 --judge-model claude-opus-5-5 --trust-plugin --no-publish -j 2 \
+      --model claude-opus-5-6 --judge-model claude-opus-5-6 --trust-plugin --no-publish -j 2 \
       --output-dir "$SCRATCH/ab/$ARM/$CASE"
   done
 done

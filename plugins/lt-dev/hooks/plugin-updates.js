@@ -160,6 +160,16 @@ async function startDueUpdate($, state) {
   }
 }
 
+/**
+ * True for a refusal that ends with the user's next input: after Esc, Claude Code refuses calls that start work.
+ * Such a reload stays pending instead of counting as declined.
+ */
+export function isTemporaryRefusal(message) {
+  return /the session was stopped and nobody has sent input since|was removed from the queue before it ran/.test(
+    String(message),
+  )
+}
+
 async function reload($, state) {
   const target = state.pending
   state.pending = null
@@ -168,6 +178,10 @@ async function reload($, state) {
   try {
     output = (await $.command.run({ command: 'reload-plugins', args: '' }))?.text ?? ''
   } catch (error) {
+    if (isTemporaryRefusal(error?.message ?? error)) {
+      state.pending = target // the next finished turn or the next check tries again
+      return
+    }
     state.declined = idOf(target)
     await $.ui.log(`plugins not reloaded (${changed}): ${error?.message ?? error}. Run /reload-plugins.`)
     return

@@ -5,7 +5,7 @@
 # Skills
 
 > **Source:** https://raw.githubusercontent.com/anthropics/skills/main/README.md
-> **Generated:** 2026-10-17T14:11:31.479Z
+> **Generated:** 2026-12-30T09:35:23.452Z
 
 ---
 
@@ -23,7 +23,7 @@ This repository contains skills that demonstrate what's possible with Claude's s
 
 Each skill is self-contained in its own folder with a `SKILL.md` file containing the instructions and metadata that Claude uses. Browse through these skills to get inspiration for your own skills or to understand different patterns and approaches.
 
-Many skills in this repo are open source (Apache 2.0). We've also included the document creation & editing skills that power [Claude's document capabilities](https://www.anthropic.com/news/create-files) under the hood in the [`skills/docx`](https://github.com/anthropics/skills/tree/main//skills/docx), [`skills/pdf`](https://github.com/anthropics/skills/tree/main//skills/pdf), [`skills/pptx`](https://github.com/anthropics/skills/tree/main//skills/pptx), and [`skills/xlsx`](https://github.com/anthropics/skills/tree/main//skills/xlsx) subfolders. These are source-available, not open source, but we wanted to share these with developers as a reference for more complex skills that are actively used in a production AI application.
+Many skills in this repo are open source (Apache 2.0). We've also included the document creation & editing skills that power [Claude's document capabilities](https://www.anthropic.com/news/create-files) under the hood in the [`skills/docx`](https://github.com/anthropics/skills/tree/main//skills/docx), [`skills/pdf`](https://github.com/anthropics/skills/tree/main//skills/pdf), [`skills/pptx`](https://github.com/anthropics/skills/tree/main//skills/pptx), and [`skills/xlsx`](https://github.com/anthropics/skills/tree/main//skills/xlsx) subfolders. These are also open source (Apache 2.0), and we wanted to share them with developers as a reference for more complex skills that are actively used in a production AI application.
 
 ## Disclaimer
 

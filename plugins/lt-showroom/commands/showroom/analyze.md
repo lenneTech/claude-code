@@ -71,7 +71,8 @@ from `slug <source>` and belongs to another project of the same name: take the p
 
 ### Step 3: Run the Analysis
 
-Spawn `project-analyzer` in the foreground (`run_in_background: false`):
+Spawn `project-analyzer` in the foreground (`run_in_background: false`). Where the session starts it in the background anyway, go on when its completion
+notice arrives, and report nothing as finished before that.
 
 ```
 Analyze the project for a showcase.

@@ -4,7 +4,9 @@
       "type": "stdio",
       "command": "${CLAUDE_PLUGIN_ROOT}/scripts/chrome-devtools-mcp-launcher.sh",
       "args": [
-        "--isolated"
+        "--isolated",
+        "--no-usage-statistics",
+        "--no-performance-crux"
       ]
     },
     "linear": {

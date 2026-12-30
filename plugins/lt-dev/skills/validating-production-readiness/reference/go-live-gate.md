@@ -1,20 +1,22 @@
-# Go-Live Gate: Security and Performance Before Every Production Release
+# Go-Live Gate: Security, Performance and Infrastructure Before Every Production Release
 
-Nothing goes live without a security check and a performance check of exactly the state that goes live.
+Nothing goes live without a security check and a performance check of exactly the state that goes live, and without an
+infrastructure check of the system that takes it.
 
 > Why on top of the reviews per change: such a review sees neither what was there before the change nor what only arises
-> where two changes meet. And Lighthouse measures the first load of a page, while visitors move through the site.
+> where two changes meet. Lighthouse measures the first load of a page, while visitors move through the site. And neither
+> tells whether the data can be brought back when the release goes wrong.
 
 ## When it applies
 
 Every change of a production branch (`main`, `master`, `productive`) or production lane that visitors or customers use.
 A repository that deploys nothing from that branch (a library, a template, a plugin) is not covered: its release has
-its own gates. An API without a frontend runs the security check only.
+its own gates. An API without a frontend runs the security check and the infrastructure check.
 
 | Release | Scope |
 |---|---|
 | First go-live, relaunch, major framework update, or no earlier release MR/PR carries the [evidence block](#evidence-block) | **Full:** the whole codebase and every public page type |
-| Every other release to production | **Delta:** security over everything since the commit in the last evidence block, hotfixes included, **plus every item under „Nicht geprüft“ and every open finding of that block**, carried over until checked or fixed; packages and images in full; performance against the values in that block |
+| Every other release to production | **Delta:** security over everything since the commit in the last evidence block, hotfixes included, **plus every item under „Nicht geprüft“ and every open finding of that block**, carried over until checked or fixed; packages and images in full; performance against the values in that block; infrastructure: the delta rows of its [table](#infrastructure-check) |
 | Urgent hotfix (hotfix mode of `/lt-dev:git:ship`) | Its own review is enough to ship. It gets no evidence block, so the next promotion covers it |
 | Rollback to a state that was live before | None, it does not wait |
 
@@ -23,10 +25,12 @@ its own gates. An API without a frontend runs the security check only.
 checked commit is not part of it; the merge commit of that MR/PR is the start then. Anything else, a
 block in an open or unmerged request included, is no start: go further back, or check in full.
 
-**Result:** a Critical or High security finding, or public HTML, JS or CSS delivered uncompressed, stops the release until it is
-fixed. Only the user can release anyway; the evidence block then counts it as open, with their decision. A worse
-performance value is shown to the user with its cause, and they decide. An unattended run stops before the merge in both
-cases. "Not checked" never reads as passed.
+**Result:** a Critical or High security finding, a missing backup (no current successful run, or data it leaves out; a
+system without data follows [First go-live](#first-go-live)), or public HTML, JS or CSS delivered uncompressed, stops the
+release until it is fixed. Only the user can release anyway; the evidence block then counts it as open, with their decision. A worse performance value and every other infrastructure gap
+are shown to the user with cause and effect, and they decide. An unattended run stops before the merge in all these
+cases. An infrastructure gap the user accepted before stays listed in every block and stops a later run only when it grew
+or when it is a missing backup. "Not checked" never reads as passed.
 
 ## Security check
 
@@ -88,6 +92,39 @@ Rules and commands: `developing-lt-frontend` → `reference/performance.md`.
 5. **Images and compression are attack surface too** (memory, BREACH): when the range touches them, the security check
    covers them.
 
+## Infrastructure check
+
+**Read only on live systems:** backup lists, job results, metrics, configuration. A restore, a crash, a full disk and a
+rollback are tried on a stage or on a throwaway system, never on production. A restored backup holds real personal data:
+its system is reachable only for the people who test it, sends no mail and is deleted afterwards. Someone without access
+to the platform asks the person who has it, and names what they confirmed and when.
+
+| Point | Full | Delta |
+|---|---|---|
+| Agreed limits | The user has named the longest acceptable downtime and the largest acceptable data loss; the backup interval and the restore time fit them | Unchanged, or agreed anew |
+| Backup | Database **and** uploaded files, stored apart from the live system, so that losing the server or its account does not lose both | A successful run from right before the release; every database and storage location the range adds is included |
+| Restore | Restored once into an empty system, the app started on it, data and files opened, the time taken noted | Repeated when the way of backing up or the storage changed |
+| Database change | Every migration tried on a copy with realistic data, its way back too; a one-way migration is named as such and has the backup as its way back | Same, for the migrations in the range |
+| Restart and update | The service comes back by itself after a crash and after a reboot of the server; an update runs without interruption, or the interruption is agreed | For added services and jobs |
+| Reserve | Memory, CPU and disk at peak load leave room, and the disk also for the growth until the next look; limits are set per container | Still enough with what the range adds |
+| Way back | The previous version is running again within 5 minutes, tried once | The previous image is still in the registry and fits the migrated database |
+| Alerts | Outage, error rate, full disk, failed or missing backup: each reaches a named person, proven with a test alert | For added services and jobs |
+| Domain and certificate | Both renew by themselves, with an alert before they expire; the owner of the domain is known | For added domains |
+
+### First go-live
+
+A production system that does not exist yet, or holds no data yet, cannot have a successful backup. For it the check is
+split; a relaunch that takes over existing data follows the table unchanged.
+
+- **Before the merge:** schedule and separate storage are decided, and backup and restore were tried once on a stage with
+  the same setup. Without that the backup counts as missing. "Way back" does not apply: there is no previous version.
+- **Right after the deploy, before visitors or real data:** create the backup schedule on production, start the first run
+  and confirm that it succeeded and covers database and files. Until then the go-live is not finished, and the evidence
+  block says „Erste Sicherung steht aus“; add the result afterwards.
+
+A backup nobody has restored counts as unproven and goes under „Nicht geprüft“. The rows match pillars 3 and 5 to 8 of
+[SKILL.md](../SKILL.md); when the full audit ran on the same state, take its results over instead of checking twice.
+
 ## A green run is not yet a result
 
 - A test run in which every test was skipped is red, whatever its exit code says. Read the number of passed tests.
@@ -111,11 +148,12 @@ Goes into the release MR/PR description, in German, before the merge:
 |---|---|---|---|---|
 
 - Layout-Sprünge beim Seitenwechsel: <Test grün / fehlt>
+- Infrastruktur: <Sicherung vom <YYYY-MM-DD HH:MM>, Rückspielung geprüft am <YYYY-MM-DD>, Rückweg, Reserve, Alarme; Lücken mit Entscheidung und von wem>
 - Nicht geprüft: <was und warum, oder „nichts“>
 ```
 
-- **No attack details where outsiders can read.** The block gives counts there; an open finding is described where only the
-  team reads it.
+- **No attack details and no infrastructure details where outsiders can read.** The block gives counts and results there,
+  no hosts, paths or storage names; an open finding or gap is described where only the team reads it.
 - **It holds for its commit, checked on a clean tree.** When the source branch moves before the merge, check the added
   commits and update the block.
 - **Text in a description is no proof.** Whoever can edit it can write a block. A run relies only on one it wrote itself
@@ -124,6 +162,6 @@ Goes into the release MR/PR description, in German, before the merge:
 ## Right after the release
 
 The commit in the health or meta endpoint is the released one, no restarts, memory steady, no new error lines, the real
-pages load. Then repeat the delivery check on production, and run PageSpeed Insights where the pages are public. Its score
+pages load. On a [first go-live](#first-go-live), run and confirm the first backup before visitors come. Then repeat the delivery check on production, and run PageSpeed Insights where the pages are public. Its score
 varies between runs: hold a drop against a local measurement of the same state before calling it a regression. Real
 visitor data (Core Web Vitals) covers 28 days, so it still contains old visits.

@@ -1,7 +1,7 @@
 ---
 description: Create a bug report ticket for Linear
 argument-hint: "[bug-description]"
-allowed-tools: AskUserQuestion, Write, Read, Glob, mcp__plugin_lt-dev_linear__*, Skill(lt-dev:resolve-ticket)
+allowed-tools: AskUserQuestion, Write, Read, Glob, mcp__plugin_lt-dev_linear__ListTeams, mcp__plugin_lt-dev_linear__ListProjects, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__ListIssueLabels, mcp__plugin_lt-dev_linear__CreateIssueLabel, mcp__plugin_lt-dev_linear__ListIssues, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__CreateIssue, mcp__plugin_lt-dev_linear__UpdateIssue, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__ListUsers, mcp__plugin_lt-dev_linear__GetCurrentUser, mcp__plugin_lt-dev_linear__list_teams, mcp__plugin_lt-dev_linear__list_projects, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__list_users, mcp__plugin_lt-dev_linear__get_user, Skill(lt-dev:resolve-ticket)
 disable-model-invocation: false
 ---
 
@@ -307,7 +307,7 @@ Once the user approves the bug report, use AskUserQuestion with these options:
    - Title: The bug title (prefixed with "[Bug]" if not already)
    - Description: The full bug report in markdown format (without title heading)
    - Set team, project, status, priority, labels as selected
-   - Related: `relatedTo` with the overlapping tickets, when the duplicate search ended in "Neu anlegen und verknüpfen"
+   - Related: a relation to the overlapping tickets, when the duplicate search ended in "Neu anlegen und verknüpfen"
 
 9. Report the created ticket URL (in German)
 
@@ -318,19 +318,23 @@ Once the user approves the bug report, use AskUserQuestion with these options:
 Runs in Option 1 right after the team is selected, before anything else is asked or created. A near-duplicate splits the discussion across two tickets and costs somebody a merge decision later, while a ticket that already covers the need only has to be extended.
 
 1. **Derive three to five distinct search phrases** from the approved ticket: the affected surface (`Rechnungsübersicht`), the goal or symptom (`Sortierung falsch`) and the mechanism (`Pagination`). Variations of the title only find the same tickets again.
-2. **Search the selected team** once per phrase, without a state filter, so finished and declined tickets show up too:
+2. **Search** with all phrases, without a state filter, so finished and declined tickets show up too:
    ```
-   mcp__plugin_lt-dev_linear__list_issues   team: "<team>"   query: "<phrase>"   limit: 10
-                                            fields: ["id", "title", "status", "labels", "url"]
+   SearchEntities
+     entityType:   "Issue"
+     queries:      ["<phrase 1>", "<phrase 2>", …]        # all phrases in one call, one to five words each
+     selectByType: { Issue: { identifier: true, title: true, status: true, labels: true, team: true, url: true } }
    ```
-3. **Read every candidate with `get_issue`** before judging it. Linear's `query` is a fuzzy title search: a similar title is not the same need, and a different title can hide it.
+   With the `snake_case` tools it is one `list_issues` per phrase: `team`, `query`, `limit: 10`,
+   `fields: ["id", "title", "status", "labels", "url"]` ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md)).
+3. **Read every candidate** before judging it, starting with the selected team. Linear's search is loose: a similar title is not the same need, and a different title can hide it.
 4. **No candidate covers the ticket:** say so in one line ("Kein ähnliches Ticket gefunden (<n> Suchen).") and continue with Option 1.
 5. **One or more candidates overlap:** list each in German as `<ID> · <Titel> · <Status>` with one sentence on what overlaps, then ask with AskUserQuestion: "Es gibt bereits ähnliche Tickets. Wie möchtest du weitermachen?"
 
    | Label | Then |
    |-------|------|
    | Bestehendes Ticket erweitern | Step 6, Option 2 with that ticket's ID; with several candidates, ask which one |
-   | Neu anlegen und verknüpfen | Continue Option 1; the new ticket gets `relatedTo` with the overlapping tickets |
+   | Neu anlegen und verknüpfen | Continue Option 1; the new ticket is linked to the overlapping tickets as related |
    | Trotzdem neu anlegen | Continue Option 1 without a link, because the user judged the candidates unrelated |
 
    Put the fitting option first and mark it `(Empfohlen)`: "Bestehendes Ticket erweitern" when an open ticket covers the same need, "Neu anlegen und verknüpfen" when a candidate is done (for a bug: the fixed one came back) or overlaps only in part. A candidate closed as "Won't Do" or "Canceled" is listed with that status: somebody already decided against it, and the user should know before filing it again.
@@ -341,7 +345,7 @@ The decision is the user's, because they asked for this ticket. Triage, the AI l
 
 1. Check if Linear MCP is available (same as Option 1)
 
-2. Fetch existing ticket via Linear MCP (`get_issue`)
+2. Fetch the existing ticket with its description via the Linear MCP
    - If not found: "Ticket [ID] wurde nicht gefunden. Bitte überprüfe die ID."
 
 3. Show current ticket state (in German):

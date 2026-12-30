@@ -26,7 +26,6 @@ Activates at the end of these workflows (invoked from each):
 - `/lt-dev:debug` — after Step 7 (fix implementation) succeeded
 - `/lt-dev:production-ready` — as the final phase, after CI validation
 - `building-stories-with-tdd` skill — at the end of Step 5b (Final Validation)
-- `branch-rebaser` agent — after Phase 10 (Code Review) succeeded
 - `/lt-dev:dev-review` — as its Phase 5, on the deployed stage ([Walking a deployed stage](#walking-a-deployed-stage))
 
 ## NOT for

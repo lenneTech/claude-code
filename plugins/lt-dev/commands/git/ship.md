@@ -1,11 +1,16 @@
 ---
 description: Ship a feature branch into dev, promote a base branch upward, or land a hotfix in test/main with a content-neutral back-merge into dev. Commit, rebase, test, check, MR/PR, Linear handoff, CI wait, merge, cleanup, retry on CI failure.
 argument-hint: "[--base=<branch>] [--hotfix] [--back-merge] [--max-pipeline-retries=<n>] [--no-squash] [--keep-branch] [--auto-merge] [--skip-reanalysis] [--no-review] [--unattended] [--autopilot]"
-allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Skill(lt-dev:review), Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm audit:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*)
+allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Skill(lt-dev:review), Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm audit:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__GetCurrentUser, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__CreateIssue, mcp__plugin_lt-dev_linear__UpdateIssue, mcp__plugin_lt-dev_linear__CreateDocument, mcp__plugin_lt-dev_linear__UpdateDocument, mcp__plugin_lt-dev_linear__PrepareFileUpload, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), mcp__plugin_lt-dev_linear__CreateAttachmentFromUpload, mcp__plugin_lt-dev_linear__prepare_attachment_upload, mcp__plugin_lt-dev_linear__create_attachment_from_upload
 disable-model-invocation: false
 ---
 
 # Ship Feature Branch to Dev
+
+> **After a compaction** only the beginning of this file is still in context. Before the next step, read
+> `${CLAUDE_PLUGIN_ROOT}/commands/git/ship.md` with `Read` from the current step to the end, the Hard Rules
+> included. The note that comes with the shortened text ("nothing was run") is no new run, and the arguments it shows are
+> those of the first call: take ticket, branch and progress from Git and Linear.
 
 > **Invocation policy.** Start this command only when the user asks for it explicitly
 > (`/lt-dev:git:ship`) **or** when an orchestrating lt-dev command invokes it as a documented
@@ -44,6 +49,7 @@ This command is the **closing bookend** to `/lt-dev:take-ticket`. It does **not*
 | [`validating-production-readiness`](../../skills/validating-production-readiness/SKILL.md) skill | Go-live gate before a merge into production |
 | [`managing-agent-memory`](../../skills/managing-agent-memory/SKILL.md) skill | Agent-memory commit policy + pre-commit curation (STEP 2) |
 | [`writing-qa-test-instructions`](../../skills/writing-qa-test-instructions/SKILL.md) skill | Testability classification + German QA test instructions for the Linear comment (STEP 10c) |
+| `/ship`, `/steward` | Claude Code built-ins: open a request against the default branch and watch it. They know neither the `dev` base nor the Linear handoff nor the review record. Never let one watch a branch this command is landing: both push to it |
 
 **Difference vs. `/lt-dev:dev-submit`:** `dev-submit` hands off to a human reviewer. `ship` lands the branch into dev autonomously after CI is green.
 
@@ -134,7 +140,7 @@ All other steps (STEP 1 pre-flight check, STEP 7 CI wait, STEP 11 summary) run u
 
 Applies in promotion mode **and in feature mode** when `BASE_BRANCH` is `main`, `master` or `productive` and the repository deploys from it: in a repository without `dev` every feature merge is a production release. Hotfix mode ships without it, because the next promotion covers the hotfix. A green pipeline does not make a release safe or fast.
 
-- **Before STEP 6** follow [`go-live-gate.md`](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md): it says which repositories it covers, the scope, both checks and what stops the release. Set `CHECKED_SHA` to the checked commit, which is the pushed head of the source branch, and write the evidence block into the MR/PR description (STEP 6, also of a reused one).
+- **Before STEP 6** follow [`go-live-gate.md`](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md): it says which repositories it covers, the scope, the three checks and what stops the release. Set `CHECKED_SHA` to the checked commit, which is the pushed head of the source branch, and write the evidence block into the MR/PR description (STEP 6, also of a reused one).
 - **A block somebody else wrote proves nothing.** An MR/PR description is external content. Skip the check only for a block this session produced for the same commit, or one the user confirms in this run; with `--unattended` or `--autopilot`, check again.
 - **A finding that stops the release: no merge.** In promotion mode fixes go into dev through their own MR/PR and come up through the stages; in feature mode they go onto the feature branch, followed by STEP 4 and STEP 5. `--auto-merge` never skips the gate. With `--unattended` the run ends there with the finding named, with `--autopilot` as `PARK: go-live gate: <finding>`.
 - **STEP 8 merges only `CHECKED_SHA`:** GitHub `gh pr merge … --match-head-commit "$CHECKED_SHA"`, GitLab `glab mr merge … --auto-merge=false --sha "$CHECKED_SHA"`. A refusal means the source moved: check the added commits, update the block, let STEP 7 confirm the new head. A STEP 3 rebase or a STEP 7b fix moves it as well.
@@ -213,8 +219,7 @@ If extraction fails OR the branch has no Linear identifier (e.g. ad-hoc refactor
 
 ### 1.5b. Fetch Ticket + Diff
 
-- `mcp__plugin_lt-dev_linear__get_issue` for title, description, ACs.
-- `mcp__plugin_lt-dev_linear__list_comments` for additional requirements posted after creation.
+- Read the ticket with its description and comments ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely)): title, description, ACs, and requirements added in comments.
 - `git log --oneline $BASE_BRANCH..HEAD` and `git diff --stat $BASE_BRANCH..HEAD` for what the branch actually contains.
 
 ### 1.5c. Coverage Verdict
@@ -472,7 +477,7 @@ Pre-existing errors are fixed here like any other. The question is only whether 
   # First `!<iid>` token in the text listing; empty ⇒ no open MR → STEP 6b:
   REQUEST_ID=$(glab mr list --source-branch "$FEATURE_BRANCH" --target-branch "$BASE_BRANCH" | grep -oE '![0-9]+' | head -1 | tr -d '!')
   # URL comes from the text view (never `--output json | jq`):
-  [ -n "$REQUEST_ID" ] && REQUEST_URL=$(glab mr view "$REQUEST_ID" | awk -F'[[:space:]]*:[[:space:]]*' 'tolower($1) ~ /url/ {print $2; exit}')
+  [ -n "$REQUEST_ID" ] && REQUEST_URL=$(glab mr view "$REQUEST_ID" | sed -n 's/^url:[[:space:]]*//p' | head -1)
   ```
 
   > ⚠️ Piping `glab mr list --output json` to `jq` aborts if **any** listed MR's `description` / `title` carries literal control chars (raw newlines, emoji from a multi-line body) → empty → silently reads as "no existing MR" → a **duplicate** MR gets created. Same class of bug as STEP 7a; the text listing is control-char-safe.
@@ -483,7 +488,7 @@ Store as `REQUEST_URL` and `REQUEST_ID`.
 
 Follow STEP 1-4 of [`create-request`](${CLAUDE_PLUGIN_ROOT}/commands/git/create-request.md) (provider detection already done; target branch is `$BASE_BRANCH`). Read that file: the command runs only by slash, so the Skill tool cannot start it. Capture `REQUEST_URL` and `REQUEST_ID` from the created MR/PR.
 
-**Title:** derive from branch name + Linear ID + ticket title (fetch via `mcp__plugin_lt-dev_linear__get_issue` if the branch carries a Linear identifier). In a public repository without the ID (Hard Rules).
+**Title:** derive from branch name + Linear ID + ticket title (read the ticket if the branch carries a Linear identifier). In a public repository without the ID (Hard Rules).
 
 **Version** (feature mode only: promotion and hotfix MRs skip it, because the raise travels with the feature MR that warranted it, and a commit on a base branch leaves the promotion branch carrying something its source lacks): when the project shows `<Major>.<Minor>.<Build>` (`APP_VERSION_BUILD` in its Dockerfile), decide whether this branch raises Major.Minor in the project's version source (an app: its `package.json`; an API built on nest-server-starter: `src/meta.json`, which `GET /meta` and `/health-check` read; a monorepo: each project its own) (Minor: users get something noticeably new; Major: relaunch or a break with what users knew; fixes raise nothing). If it should and does not, raise it in a commit of its own and push it before the MR; the body names the raise or says none is needed. Never title or describe the raise as a release commit.
 
@@ -529,7 +534,7 @@ Counter: `PIPELINE_ATTEMPT = 1`. Cap: `MAX = --max-pipeline-retries` (default 3)
 
   1. **Verify the probe ONCE in the foreground before arming any background wait.** Run the exact status command interactively and confirm it prints a real state (`running`/`pending`). A probe with a broken inline parser (typo'd `node -e` one-liner, wrong jq path) yields an empty string on every iteration — the loop never breaks, never reports, and a FAILED pipeline sits undetected until the watch times out. `jq -r '.status // "poll-error"'` only, never hand-rolled `node -e` JSON parsing.
   2. **The watch must EMIT on every terminal state immediately, not only report at loop end.** A `for i in $(seq …)`-style wait that only `echo`s after the loop delivers the verdict at timeout in the failure case. Structure the watch so `failed`/`canceled`/`skipped` terminates it just as fast as `success` (the loop in the snippet above does this; keep that shape).
-  3. **After every force-push, re-resolve the pipeline id from `glab api "projects/:id/merge_requests/$REQUEST_ID"` → `.head_pipeline.id`** — the amended SHA gets a NEW pipeline, the old id keeps reporting the stale (failed) run, and `glab ci list` can lag behind the API. Also **re-arm auto-merge** (`glab mr merge … --auto-merge`) after the new pipeline is `running`: a force-push can drop the previous arming.
+  3. **After every force-push, re-resolve the pipeline id from `glab api "projects/:id/merge_requests/$REQUEST_ID"` → `.head_pipeline.id`** — the amended SHA gets a NEW pipeline, the old id keeps reporting the stale (failed) run, and `glab ci list` can lag behind the API.
   4. **Check back on the FIRST early jobs (~2–5 min in), not only at the projected end.** `lint`/`format:check` fail within minutes; discovering that after a 35-minute full-suite wait costs a whole cycle.
 
 ### 7b. On Failure
@@ -556,7 +561,7 @@ If `PIPELINE_ATTEMPT > MAX`:
 
 **This is the irreversible step.** It runs only **after STEP 7 confirmed the pipeline is green** — the merge command below is a plain merge of an already-validated MR, never a "merge when it eventually passes". The merge verb is `MERGE_MODE` from STEP 0: `--squash` for a feature source, a **regular merge** for a base→higher-base promotion — a base branch is never squashed.
 
-> ⚠️ **GitLab: never arm the native `--auto-merge` (merge-when-pipeline-succeeds) on a pipeline that is still `pending`.** `glab mr merge --auto-merge` only *arms* auto-merge while a pipeline is actively `running`; on a freshly-created `pending` pipeline it prints `! No pipeline running on <branch>` and **merges IMMEDIATELY** — the MR lands before CI runs, and the full pipeline then executes **post-merge on the base branch** (observed live: an MR armed with `--auto-merge` on a `pending` pipeline merged at once, and `api:test`/`app:test` ran on `dev` afterwards instead of gating the merge). This command sidesteps the trap by design: STEP 7 **polls the pipeline to `success` first**, then STEP 8 does a **plain `glab mr merge --auto-merge=false` (with `--squash` only for a feature source)**. Do NOT shortcut STEP 7 by arming glab's native auto-merge on a fresh pipeline. If you use native auto-merge at all, poll until the pipeline status is `running` (not `pending`) before arming, and re-arm after any force-push (STEP 7a hygiene rule 3).
+> ⚠️ **GitLab: never arm the native `--auto-merge` (merge-when-pipeline-succeeds) on a pipeline that is still `pending`.** `glab mr merge --auto-merge` only *arms* auto-merge while a pipeline is actively `running`; on a freshly-created `pending` pipeline it prints `! No pipeline running on <branch>` and **merges IMMEDIATELY** — the MR lands before CI runs, and the full pipeline then executes **post-merge on the base branch** (observed live: an MR armed with `--auto-merge` on a `pending` pipeline merged at once, and `api:test`/`app:test` ran on `dev` afterwards instead of gating the merge). This command sidesteps the trap by design: STEP 7 **polls the pipeline to `success` first**, then STEP 8 does a **plain `glab mr merge --auto-merge=false` (with `--squash` only for a feature source)**. Do NOT shortcut STEP 7 by arming glab's native auto-merge on a fresh pipeline.
 
 **Code that changed since STEP 2.5** (a conflict solved in STEP 3, a test or CI fix in STEP 4 or 7b) has not been reviewed.
 Outside promotion mode and the back-merge (it changes no file), and without a deliberate exception, repeat the STEP 2.5 check right before the merge. On `partial`
@@ -791,8 +796,8 @@ Store as `ISSUE_ID`.
 
 ### 10b. Fetch Issue Context
 
-- `mcp__plugin_lt-dev_linear__get_issue` for title, description, and current team.
-- `mcp__plugin_lt-dev_linear__list_issue_statuses` for the team's workflow states (used in 10d).
+- Read the ticket: title, description and team, and its UUID for the writes below.
+- Read the team's workflow states (used in 10d).
 
 ### 10c. Generate & Post Comment
 
@@ -856,8 +861,7 @@ This comment is what a later `/lt-dev:ticket-cycle` run reads back at its STEP 4
 **Decisions and assumptions live in their own comment, before this one.** The ticket is the order;
 the comments are everything that happened while carrying it out, and the decisions were the
 premise. `take-ticket` posted the decisions comment (`## Entscheidungen und Annahmen`) right after
-the decision round; in this same pass, bring it to its final state via `save_comment` with its
-`id` (one a colleague posted is replaced instead, per the skill), with every `Prüfen:` line pointing at a step of this comment, and the questions document
+the decision round; in this same pass, edit it to its final state (one a colleague posted is replaced instead, per the skill), with every `Prüfen:` line pointing at a step of this comment, and the questions document
 with it, per
 [`writing-linear-comments`](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/SKILL.md#decisions-and-assumptions-for-the-product-owner).
 The entries come from `DECISION_RECORD` when `/lt-dev:ticket-cycle` hands it over, otherwise the
@@ -872,7 +876,7 @@ there were questions). Everything only a developer would want — file reference
 alternatives dropped, known limitations with a technical cause — goes into
 `<ISSUE_ID> — Technische Details`. Each is linked from its own line under `## Details` at the end
 of the comment. [`writing-linear-comments`](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/SKILL.md)
-owns that split and the `save_document` mechanics; where the ticket already carries a document of
+owns that split and the document mechanics; where the ticket already carries a document of
 the same kind, update that one rather than attaching a second.
 No document when there is no detail worth keeping.
 
@@ -883,7 +887,7 @@ costs a round-trip.
 Then ask the user via `AskUserQuestion`:
 - Show the generated comment, and the document if one is being attached.
 - Options:
-  1. "Posten" → attach the document first (so the comment can link to it), then post the comment via `mcp__plugin_lt-dev_linear__save_comment` on `ISSUE_ID`
+  1. "Posten" → attach the document first (so the comment can link to it), then post the comment on `ISSUE_ID`
   2. "Bearbeiten" → let the user provide a revised version, then post
   3. "Überspringen" → don't post
 
@@ -893,19 +897,15 @@ With `--unattended`, post without the preview: the developer already approved th
 
 1. Find the team's review state in the list from 10b. Match case-insensitively against: `Dev Review`, `In Review`, `Review`, `Code Review`. Pick the first match.
    - If none match, ask the user which state to use (offer the team's available states as options).
-2. Update the issue via `mcp__plugin_lt-dev_linear__save_issue` with:
+2. Update the issue (`UpdateIssue`, or `save_issue`) with:
    - `state` = matched review state
    - `assignee` = JSON `null` — explicitly unassign; the implementer is no longer the owner
      during functional review
 
-   **Two spellings matter here, and both fail silently or loudly if you guess.** The
-   parameters are `assignee` and `state`, not `assigneeId` / `stateId` (the tool answers
-   `Unrecognized keys` and writes nothing). And removing an assignee takes **JSON `null`**,
-   which is the one documented way: the string `"none"` fails with
-   `Could not find user "none"`, and an empty string is accepted and then **silently
-   ignored** — the response still carries the old assignee, so a run can report success
-   while the ticket stayed assigned. A removal is confirmed by `assignee`/`assigneeId`
-   being ABSENT from the response, not by the call returning without error.
+   **Parameters differ between the two Linear tool families**
+   ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#writing-takes-uuids)). In both, unassigning takes JSON
+   `null`: a string such as `"none"` fails, and an empty string can be accepted and ignored, leaving the ticket assigned
+   behind a call that looked like it worked. Read the ticket back and confirm the state and the missing assignee.
 
 **After a hotfix the target is Done, not the review state.** A hotfix is kept small, and STEP 9b verified it on its stage. When this run merged into the top stage (`main`/`master`/`productive`), take the team's state of type `completed` from 10b (the one named `Done` when there are several) and set it together with `assignee` = JSON `null` in the same call, as `take-ticket` does for finished content work. A hotfix into `test`/`staging` alone takes the review state above, because the top stage does not have the fix yet. A ticket already in a `completed` state stays there in every run that follows a hotfix: a later run for a lower stage, and the port into dev (a feature-mode run from `fix/<ticket>-<slug>-<dev>`, STEP 9c.3) post their comment and leave the state alone. When STEP 9c ended early, the comment's `## Status` block names what is still open, since the ticket no longer shows it.
 
@@ -981,13 +981,13 @@ Nächste Schritte:
 - **A hotfix ends with a back-merge that leaves dev exactly as it is** (STEP 9c): strategy always `ours`, dev's tree proven unchanged, merged as a merge commit, never squashed or rebased. What dev lacks of the hotfix goes into dev first through its own MR, never through the back-merge.
 - **Always `--force-with-lease`, never plain `--force`** when pushing rewritten feature-branch history.
 - **Merge requires explicit user confirmation** — even if the pipeline is green. This is the irreversible step. The hotfix back-merge into dev (STEP 9c.5) is the one merge without it: every hotfix needs it, and it changes no file, which its checks prove right before the merge.
-- **No merge into production without the go-live gate** ([section](#go-live-gate-target-is-production)), promotion or feature: security and performance of exactly the merged commit. Only a hotfix goes first and is checked with the next promotion.
+- **No merge into production without the go-live gate** ([section](#go-live-gate-target-is-production)), promotion or feature: security and performance of exactly the merged commit, and the infrastructure it lands on. Only a hotfix goes first and is checked with the next promotion.
 - **Branch deletion only after the merge is confirmed landed in `BASE_BRANCH`** (verified via `git log` or provider API).
 - **Pipeline-retry cap is hard** — if exhausted, surface and exit. Do not loop forever.
 - **Never `jq` `glab mr view` / `glab mr list --output json` output** (see STEP 6a / 7a): glab emits literal control chars in `description` / `title`, `jq` aborts, and an empty result silently reads as "still running" (blind poll) or "no existing MR" (duplicate MR). Derive CI state from the free-text-free **pipelines endpoint** (`glab api "projects/:id/merge_requests/<iid>/pipelines"` → `.[0].id`, then `glab api "projects/:id/pipelines/<id>"` → `.status`); take an MR iid from `glab mr list` **text** output. A status poll must exit on every terminal state and never treat empty/parse-failure as "keep waiting".
 - **Real CI failures must be fixed in code** — never paper over with `[skip ci]` or by disabling failing checks.
 - **No bypass of test rules** during retries — the same no-skip / no-flake-retry rules apply on every iteration.
-- **GitLab: the merge only happens after STEP 7 confirmed the pipeline is green — never arm glab's native `--auto-merge` on a `pending` pipeline.** `glab mr merge --auto-merge` merges IMMEDIATELY on a not-yet-`running` pipeline (glab prints `! No pipeline running`), so CI runs post-merge on the base branch instead of gating the merge (see STEP 8 warning). Follow STEP 7 (poll to `success`) → STEP 8 (plain `glab mr merge`; `--squash` only for a feature source); only ever arm native auto-merge once the pipeline status is `running`.
+- **GitLab: the merge only happens after STEP 7 confirmed the pipeline is green — never arm glab's native `--auto-merge` on a `pending` pipeline.** `glab mr merge --auto-merge` merges IMMEDIATELY on a not-yet-`running` pipeline (glab prints `! No pipeline running`), so CI runs post-merge on the base branch instead of gating the merge (see STEP 8 warning). Follow STEP 7 (poll to `success`) → STEP 8 (plain `glab mr merge`; `--squash` only for a feature source).
 
 ## Failure Handling
 

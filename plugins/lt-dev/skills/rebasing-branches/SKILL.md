@@ -108,7 +108,7 @@ git branch --show-current | grep -oE '[A-Z]+-[0-9]+'
 
 ### Using Ticket Context
 
-Once extracted, load via `mcp__plugin_lt-dev_linear__get_issue`:
+Once extracted, load the ticket with its description and comments ([calls](../writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely)):
 - **Title & description**: Understand the feature intent
 - **Acceptance criteria**: Verify rebase didn't break requirements
 - **Comments**: Additional context for conflict resolution

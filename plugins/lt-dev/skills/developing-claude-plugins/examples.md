@@ -15,7 +15,7 @@ Complete, copy-paste-ready examples for each element type.
 
 ## Skill Example: Code Review Standards
 
-A read-only skill that provides code review expertise with restricted tool access.
+A read-only skill that provides code review expertise and cannot change files.
 
 **File:** `skills/code-review-standards/SKILL.md`
 
@@ -24,6 +24,7 @@ A read-only skill that provides code review expertise with restricted tool acces
 name: code-review-standards
 description: Use when reviewing code or discussing code quality. Applies company coding standards and best practices for TypeScript, NestJS, and Angular projects.
 allowed-tools: Read, Grep, Glob
+disallowed-tools: Write, Edit
 ---
 
 # Code Review Standards Expert
@@ -152,7 +153,6 @@ name: documentation-generator
 description: Generates comprehensive documentation from code. Use when creating or updating API docs, README files, or code documentation.
 model: inherit
 tools: Read, Grep, Glob, Write
-permissionMode: default
 ---
 
 You are a documentation specialist. Generate clear, accurate documentation.
@@ -217,25 +217,25 @@ Automatic formatting hook that runs after file writes.
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path' | xargs pnpm dlx prettier --write",
+            "command": "jq -r '.tool_input.file_path' | xargs pnpm exec prettier --write",
             "if": "Write(**/*.ts)",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path' | xargs pnpm dlx prettier --write",
+            "command": "jq -r '.tool_input.file_path' | xargs pnpm exec prettier --write",
             "if": "Edit(**/*.ts)",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path' | xargs pnpm dlx eslint --fix",
+            "command": "jq -r '.tool_input.file_path' | xargs pnpm exec eslint --fix",
             "if": "Write(src/**/*.ts)",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path' | xargs pnpm dlx eslint --fix",
+            "command": "jq -r '.tool_input.file_path' | xargs pnpm exec eslint --fix",
             "if": "Edit(src/**/*.ts)",
             "timeout": 15
           }
@@ -266,12 +266,13 @@ Automatic formatting hook that runs after file writes.
 
 ## Hook Script Example: Frontmatter Validation
 
-TypeScript validation script for PreToolUse hooks.
+TypeScript validation script for a PreToolUse hook with `"matcher": "Write"`. An `Edit` carries only the changed text, so its
+frontmatter cannot be judged from the input.
 
 **File:** `hooks/scripts/validate-frontmatter.ts`
 
 ```typescript
-#!/usr/bin/env pnpm dlx ts-node
+// Run with Node 24 or later: node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/validate-frontmatter.ts"
 
 import * as fs from 'fs';
 
@@ -318,6 +319,11 @@ function validate(input: HookInput): ValidationResult {
   }
 
   if (!filePath.match(/\/(skills|commands|agents)\//)) {
+    return { decision: 'allow' };
+  }
+
+  // Supporting files next to a SKILL.md need no frontmatter
+  if (filePath.includes('/skills/') && !filePath.endsWith('/SKILL.md')) {
     return { decision: 'allow' };
   }
 
@@ -371,7 +377,15 @@ const input: HookInput = JSON.parse(inputData);
 const result = validate(input);
 
 if (result.decision === 'block') {
-  console.log(JSON.stringify(result));
+  console.log(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: result.reason,
+      },
+    }),
+  );
 }
 
 process.exit(0);

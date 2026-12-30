@@ -210,7 +210,7 @@ See [worktree-guide.md](${CLAUDE_SKILL_DIR}/worktree-guide.md) for complete oper
 
 ### Team Creation Template
 
-Teammates cannot take the plugin agent type `lt-dev:branch-rebaser`, so the role travels in the prompt and the teammate loads the skill itself.
+A plugin agent type such as `lt-dev:branch-rebaser` applies to a teammate without its `skills:`, so the prompt carries the role and the teammate loads the skill itself.
 
 ```
 Create an agent team with N teammates (one per branch):

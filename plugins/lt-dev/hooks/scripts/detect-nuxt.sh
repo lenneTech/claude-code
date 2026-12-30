@@ -135,7 +135,7 @@ emit_context() {
   else
     # Default: only inject context when prompt contains frontend-related terms
     if [ -n "$PROMPT" ]; then
-      echo "$PROMPT" | grep -iqE '(vue|component|composable|page|nuxt|frontend|layout|plugin|middleware|css|tailwind|style|template|ui)' || return 0
+      echo "$PROMPT" | grep -iqE '(vue|component|composable|page|nuxt|frontend|layout|plugin|middleware|css|tailwind|style|template|(^|[^a-z])ui([^a-z]|$))' || return 0
     fi
     echo "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"${detection_prefix}.${framework_hint} Use the developing-lt-frontend skill for frontend tasks (.vue files, components, composables, pages).${vendor_workflow_hint}\"}}"
   fi

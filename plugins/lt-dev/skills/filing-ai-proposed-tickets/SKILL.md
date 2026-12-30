@@ -84,27 +84,32 @@ the affected surface (`Rechnungsübersicht`), the symptom (`Sortierung falsch`),
 **2. Run the searches:**
 
 ```
-mcp__plugin_lt-dev_linear__list_issues   team: "<team>"   query: "<phrase>"   limit: 10
-                                         fields: ["id", "title", "status", "labels", "url"]
+SearchEntities
+  entityType:   "Issue"
+  queries:      ["<phrase 1>", "<phrase 2>", …]        # all phrases in one call, one to five words each
+  selectByType: { Issue: { identifier: true, title: true, status: true, labels: true, team: true, url: true } }
 ```
+
+With the `snake_case` family it is one `list_issues` per phrase: `team`, `query`, `limit: 10`,
+`fields: ["id", "title", "status", "labels", "url"]` ([calls](../writing-linear-comments/reference/linear-tools.md)).
 
 Plus one pass over the team's existing AI proposals, which are where a previous run would have put
 the same idea:
 
 ```
-mcp__plugin_lt-dev_linear__list_issues   team: "<team>"   label: "<the AI label>"   limit: 50
+ListIssues   view: { type: "Team", teamId, facet: "all" }   filter: { labels: { $any: ["<the AI label>"] } }   limit: 50
 ```
 
-**3. Read the candidates before judging them.** Linear's `query` is a fuzzy title search: it
-returns loosely related tickets, and a plausible-looking title is not evidence. Open each candidate
-with `get_issue` and decide against its actual content.
+**3. Read the candidates before judging them.** Linear's search is loose: it
+returns related tickets, also from other teams, and a plausible-looking title is not evidence. Open each
+candidate and decide against its actual content.
 
 **4. Act on the outcome:**
 
 | Outcome | Action |
 |---------|--------|
-| A ticket already covers the same need | **Do not create anything.** Add what is new as a comment on that ticket (per [`writing-linear-comments`](../writing-linear-comments/SKILL.md)), or sharpen its description via `save_issue` with `patch`. Report which ticket you extended. |
-| A ticket covers part of it | Extend that one with the overlapping part; file the genuinely new remainder as its own proposal and link the two with `relatedTo`. |
+| A ticket already covers the same need | **Do not create anything.** Add what is new as a comment on that ticket (per [`writing-linear-comments`](../writing-linear-comments/SKILL.md)), or sharpen its description via `UpdateIssue` with a `patch` operation. Report which ticket you extended. |
+| A ticket covers part of it | Extend that one with the overlapping part; file the genuinely new remainder as its own proposal and link the two as related. |
 | A ticket covers it but was closed as "Won't Do" / "Won't Fix" | **Do not re-file.** Somebody already decided. Say so in the report instead. |
 | Nothing matches | File the proposal per Part 2. |
 
@@ -117,11 +122,11 @@ information, and it is what makes the duplicate check checkable rather than clai
 That decision is the point of the whole routing, so a proposal never lands in a working state.
 
 ```
-mcp__plugin_lt-dev_linear__list_issue_statuses   team: "<team>"
+RetrieveEntities   entities: [{ type: "Team", id: "<team key>" }]   selectByType: { Team: { issueStates: true } }
 ```
 
-- An entry with `type: "triage"` exists → create the issue with `state: "triage"`. The type string
-  resolves directly; you do not need the state id.
+- An entry with `stateType: "triage"` exists → create the issue with `state: { type: "triage" }` (`save_issue`:
+  `state: "triage"`). The type resolves directly; you do not need the state id.
 - No triage state (the team has Triage disabled) → use the **unstarted** state, usually `Open`, and
   say in one line that the team has no Triage so the ticket landed in `Open` instead. **Never
   `Backlog`**: the auto-pick pool of `take-ticket` and `ticket-cycle` excludes it, so a backlog
@@ -131,25 +136,25 @@ mcp__plugin_lt-dev_linear__list_issue_statuses   team: "<team>"
 `KI-Vorschlag`, `KI-Idee`, `KI`, `AI-Suggestion`, `AI Suggestion`, `ai-suggested`, `AI`, `Claude`.
 
 ```
-mcp__plugin_lt-dev_linear__list_issue_labels   team: "<team>"   limit: 250
+ListIssueLabels   view: { type: "Team", team: { key: "<team key>" } }   limit: 50   # page.hasMore: continue with skip
 ```
 
 No match → create the default once, scoped to the team, and mention it in one line so the user
 knows a new label now exists in their workspace:
 
 ```
-mcp__plugin_lt-dev_linear__save_issue_label
+CreateIssueLabel
   name:        "KI-Vorschlag"
   color:       "#8B5CF6"
   description: "Von Claude Code automatisch vorgeschlagenes Ticket — vor der Umsetzung fachlich prüfen"
-  teamId:      "<team uuid>"
+  team:        { key: "<team key>" }
 ```
 
 A team that prefers a different name creates a label with any of the recognised names once; every
 later run finds it and uses it.
 
-**3. Create the ticket** with `save_issue`: `team`, `title`, `description` (Part 3), `state` from
-step 1, `labels` including the AI label, and `relatedTo` where a related ticket was found. Leave it
+**3. Create the ticket** with `CreateIssue`: `team`, `title`, `description` (Part 3), `state` from
+step 1, `labels` including the AI label, and `relationships: [{ isRelatedTo: <UUID> }]` where a related ticket was found. Leave it
 **unassigned** — assigning a machine's proposal to a person hands them work they never accepted.
 Set no priority; priority is the triaging human's call.
 

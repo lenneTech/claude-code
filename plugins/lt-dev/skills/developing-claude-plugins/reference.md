@@ -70,13 +70,14 @@ If URLs return 404 or fail to load:
 name: string          # Required. Kebab-case identifier
 description: string   # Required. Max 1,024 chars (Agent Skills spec). WHEN to use; key use case first
 when_to_use: string   # Optional. Extra trigger phrases, appended to description in the listing
-allowed-tools: string # Optional. Restrict tools: Read, Grep, Glob, etc.
+allowed-tools: string # Optional. Tools that run without a prompt; does not restrict the others
+disallowed-tools: string # Optional. Tools that are blocked while the skill is active
 ---
 ```
 
 **Listing cap:** Claude Code truncates `description` plus `when_to_use` at 1,536 characters in the skill listing (`skillListingMaxDescChars`), so put the key use case first.
 
-**Note on `allowed-tools`:** Use this to restrict which tools Claude can use when the skill is active. Useful for read-only skills or skills that should not modify files.
+**Note on `allowed-tools`:** It approves the listed tools for the turn; every other tool stays available under the user's permissions. A read-only skill says `disallowed-tools: Write, Edit` instead.
 
 ### Commands
 
@@ -84,15 +85,15 @@ allowed-tools: string # Optional. Restrict tools: Read, Grep, Glob, etc.
 ---
 description: string              # Required. WHAT it does (for /help)
 argument-hint: string            # Optional. Shows expected args, e.g., "[message]" or "[pr-number] [priority]". MUST quote values containing brackets: '"[arg]"'
-allowed-tools: string            # Optional. Restrict tools, e.g., "Bash(git:*), Read, Grep"
-model: string                    # Optional. Alias (opus | sonnet | haiku | fable) or inherit; a full ID such as "claude-opus-5-5" only to pin a model
+allowed-tools: string            # Optional. Tools that run without a prompt, e.g., "Bash(git:*), Read, Grep"
+model: string                    # Optional. Alias (opus | sonnet | haiku | fable) or inherit; a full ID such as "claude-opus-5-6" only to pin a model
 disable-model-invocation: bool   # Optional. Prevent the Skill tool from invoking this command
 ---
 ```
 
 **Argument variables:**
 - `$ARGUMENTS` - All arguments as single string
-- `$1`, `$2`, `$3` - Positional arguments
+- `$0`, `$1`, `$2` - Single arguments, counted from 0 (`$ARGUMENTS[N]` from the tenth on); in code write awk fields as `$(1)` and regex groups by name, so no argument replaces them
 
 ### Agents
 
@@ -132,7 +133,7 @@ skills: string            # Optional. Comma-separated skill names, preloaded int
 
 - Top-level key `hooks` holds an object keyed by event name (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, ...).
 - `matcher` is a string that filters a per-event field: the tool name on tool events (`"Edit|Write"`), the source on `SessionStart` (`startup`, `resume`, `clear`, `compact`, `fork`), the agent type on `SubagentStart` / `SubagentStop` (`^my-plugin:` for plugin agents). Omit it to match everything; events without matcher support (`UserPromptSubmit`, `Stop`) ignore it.
-- Path or argument filtering uses the optional `if` field on the individual hook object, in permission-rule syntax (`"Edit(**/*.ts)"`, `"Bash(git *)"`). It holds exactly one rule; to cover both tools, add a `Write(...)` handler next to the `Edit(...)` one. `if` is evaluated on tool events only (`PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PermissionDenied`); on any other event a hook with `if` never runs.
+- Path or argument filtering uses the optional `if` field on the individual hook object, in permission-rule syntax (`"Edit(**/*.ts)"`, `"Bash(git *)"`). It holds exactly one rule; to cover both tools, add a `Write(...)` handler next to the `Edit(...)` one. `if` is evaluated on tool events only (`PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PermissionDenied`, `PreSkillShellCommand`); on any other event a hook with `if` never runs.
 - `type` is `"command"`, `"http"`, `"mcp_tool"`, `"prompt"` or `"agent"`. `timeout` is in seconds and defaults to 600 for `command` / `http` / `mcp_tool` (30 on `UserPromptSubmit`), 30 for `prompt` and 60 for `agent`.
 - A command hook receives the event data as JSON on stdin (for example `tool_input.file_path`); read it with `jq`. There is no `CLAUDE_FILE_PATH` environment variable.
 
@@ -157,7 +158,7 @@ Available tools that can be specified in agent `tools` field:
 | `LSP` | Code intelligence via language servers |
 | `AskUserQuestion` | Get user input |
 
-**Task-tracking tools are not a portable choice.** `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` and `TodoWrite` exist by default only on Claude 3.x, Opus 4 to 4.7, Sonnet 4 to 4.6 and Haiku 4.5; on Opus 5.5, Opus 5, Sonnet 5 and Fable they are absent unless the user sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, and a subagent gets them only when its session has them. Describe multi-step work as a phase list whose outcomes the final report states. Source: https://code.claude.com/docs/en/tools-reference#task-tool-availability
+**Task-tracking tools are not a portable choice.** `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` and `TodoWrite` exist by default only on Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier models, and in background and cloud sessions on any model. Elsewhere they are absent unless the user sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, and a subagent gets them only when its session has them. Describe multi-step work as a phase list whose outcomes the final report states. Source: https://code.claude.com/docs/en/tools-reference#task-tool-availability
 
 ---
 
@@ -175,6 +176,10 @@ Available tools that can be specified in agent `tools` field:
 | `SessionStart` | Session begins, resumes, `/clear`, compaction | Environment setup, project rules | At the start, main thread only |
 | `SessionEnd` | Session ends | Cleanup | No |
 | `PreCompact` | Before compacting | Context preservation | No |
+| `UserPromptExpansion` | A slash command or skill expands into its text | Context for one command | With the prompt |
+| `PostToolUseFailure` | A tool call failed | Hint about the failure | With the tool result |
+| `PostToolBatch` | A batch of parallel tool calls finished | One hint for the whole batch | With the results |
+| `PostModelSwitch` | The session changes its model | Rules that depend on the model | At the switch |
 | `PermissionRequest` | Permission dialog | Auto-approve/deny | No |
 
 `SessionStart` context never reaches a subagent: a rule every agent must follow needs `SubagentStart` as well. The JSON is `{"hookSpecificOutput": {"hookEventName": "<Event>", "additionalContext": "..."}}`, capped at 10,000 characters.
@@ -188,9 +193,9 @@ Available tools that can be specified in agent `tools` field:
 | `inherit` | Follows the session model. The default for plugin agents. |
 | `opus` / `sonnet` / `haiku` / `fable` | Pins that model family for every user. Only where the pinned model is measurably as good for the job. |
 
-The aliases resolve to the latest model per provider. Pin a full ID such as `claude-opus-5-5` only when a specific model is required. Model choice optimizes quality and time per completed task, not per-token price: a pin chosen to save tokens silently downgrades every user who runs a stronger session model.
+The aliases resolve to the latest model per provider. Pin a full ID such as `claude-opus-5-6` only when a specific model is required. Model choice optimizes quality and time per completed task, not per-token price: a pin chosen to save tokens silently downgrades every user who runs a stronger session model.
 
-**Effort:** pin it only where a measurement shows it adds quality; unpinned, the element runs at the session's level and the developer can raise it per task. A pin overrides the session both ways. Any pin needs an "Effort policy" note naming the measurement behind it; `xhigh` and `max` in particular run much longer turns (on Opus 5.5 the lt-dev evals found `medium` equal to `high` and `xhigh` for builds, reviews and planning). The scale is calibrated per model (Opus 5.5 defaults to `medium`, other effort-capable models to `high`), so the same name is not the same amount of thinking across models.
+**Effort:** pin it only where a measurement shows it adds quality; unpinned, the element runs at the session's level and the developer can raise it per task. A pin overrides the session both ways. Any pin needs an "Effort policy" note naming the measurement behind it; `xhigh` and `max` in particular run much longer turns (on Opus 5.5 the lt-dev evals found `medium` equal to `high` and `xhigh` for builds, reviews and planning). The scale is calibrated per model (Opus 5.5 and later, Sonnet 5.5 and later, Haiku 5.5 and Fable 5.2 default to `medium`, most others to `high`), so the same name is not the same amount of thinking across models.
 
 ---
 
@@ -199,7 +204,8 @@ The aliases resolve to the latest model per provider. Pin a full ID such as `cla
 ```
 plugins/
 └── plugin-name/
-    ├── plugin.json              # Plugin manifest
+    ├── .claude-plugin/
+    │   └── plugin.json          # Plugin manifest
     ├── agents/
     │   └── agent-name.md        # One file per agent
     ├── commands/

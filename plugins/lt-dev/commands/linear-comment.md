@@ -1,7 +1,7 @@
 ---
 description: Generate and post a short, testable comment on a Linear issue — plain-language summary plus complete test steps, with the technical detail moved into an attached Linear document
 argument-hint: "[issue-id]"
-allowed-tools: Read, Bash(git:*), mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), AskUserQuestion
+allowed-tools: Read, Bash(git:*), mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__GetCurrentUser, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__CreateDocument, mcp__plugin_lt-dev_linear__UpdateDocument, mcp__plugin_lt-dev_linear__PrepareFileUpload, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, Bash(curl:*), AskUserQuestion, mcp__plugin_lt-dev_linear__CreateAttachmentFromUpload, mcp__plugin_lt-dev_linear__prepare_attachment_upload, mcp__plugin_lt-dev_linear__create_attachment_from_upload
 disable-model-invocation: true
 ---
 
@@ -105,15 +105,16 @@ Present the decisions comment, the completion comment, and the documents being a
 ### STEP 5: Post to Linear
 
 1. **Decisions comment first**, because the decisions were the premise: find the lt-dev comment
-   that starts with `## Entscheidungen und Annahmen` (`list_comments`) and bring it to the current
-   state via `save_comment` with its `id`, its `Prüfen:` lines pointing at the steps of the
+   that starts with `## Entscheidungen und Annahmen` among the ticket's comments and edit it to the current
+   state, its `Prüfen:` lines pointing at the steps of the
    completion comment; with entries to report and no such comment yet, post it now. A decisions
    comment a colleague posted is replaced, not edited, as `writing-linear-comments` describes.
 2. **Attach the documents**, those that have content, so the completion comment can link to them:
-   `save_document` with `issue: ISSUE_ID` and `title: "<ISSUE_ID> — Fragen und Antworten"` or
+   a document on the issue titled `"<ISSUE_ID> — Fragen und Antworten"` or
    `"<ISSUE_ID> — Technische Details"`. Where the ticket already carries a document of that kind
-   (check `get_issue` → `documents`), **update that one** via its `id` instead of attaching a second.
-3. **Post the completion comment** via `save_comment` with `issueId: ISSUE_ID`, including one
-   `## Details` link line per attached document.
+   (check the ticket's `documents`), **update that one** instead of attaching a second.
+3. **Post the completion comment** on the issue, including one `## Details` link line per attached document.
+
+The calls for each step are in [Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md).
 
 Confirm in one line: which comments were posted or updated, and which documents they link to.

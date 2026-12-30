@@ -100,6 +100,16 @@ cd "$(dirname <package.json path>)"
 <package manager> run check
 ```
 
+**A root wrapper covers the whole monorepo.** When the root `package.json` runs the lt wrapper (`scripts/check.mjs` with an
+`@lt-check-wrapper` line), run only the root `check`: it runs every workspace project's chain, in parallel, so a run per
+project on top would do everything twice. While fixing one project, `<pm> run check --project=<name>` (npm:
+`npm run check -- --project=<name>`) repeats only that one; the run that counts as green is the full root `check`, and
+Step 8 takes each project's result from its report.
+
+**Give it time.** Pass `timeout: 600000` to the Bash call; the default of two minutes is shorter than many chains. When the
+result says the command moved to the background, it is still running: wait for its completion notice, then read exit code
+and output there. A second `check` beside it competes for ports and the test database.
+
 Capture stdout, stderr, and exit code. Track an iteration counter starting at 1.
 
 ### Step 3 — Auto-fix loop (iterate until truly green)

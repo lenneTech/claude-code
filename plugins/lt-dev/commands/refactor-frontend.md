@@ -154,7 +154,7 @@ Create an **Agent Team** with all batches as parallel teammates. Max 5 teammates
 
 **Create ALL teammates in a single Agent Team:**
 
-**The frontend-dev role travels in the spawn prompt.** Teammates apply agent types only from the project, user or managed scope, so a plugin type such as `lt-dev:frontend-dev` would be ignored for a teammate, together with its `skills:` preload. Every teammate prompt therefore opens with this role block:
+**The frontend-dev role travels in the spawn prompt.** A teammate gets a plugin agent type such as `lt-dev:frontend-dev` without its `skills:` preload. Every teammate prompt therefore opens with this role block:
 
 ```
 ## Role

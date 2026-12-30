@@ -25,7 +25,7 @@ reason; findings that would reverse one are dropped unless fresh documentation d
 | `optimizer-marketplace` | structure, cross-references, permissions.json, manifests | plugins, plugins-components, plugins-reference, plugins-marketplace-reference, plugins-host-marketplace, plugins-loading, plugins-cli-reference, plugin-dependencies, plugin-relevance, plugin-hints, github-*, changelog delta |
 
 All six inherit the session model. Prompt-level guidance for the default model lives in
-`prompting-claude-opus-5-5.md`, `claude-prompting-best-practices.md` and `effort.md`; every agent that judges prompt
+`prompting-claude-opus-5-6.md`, `claude-prompting-best-practices.md` and `effort.md`; every agent that judges prompt
 text reads the model-specific page.
 
 ## Execution Protocol
@@ -85,7 +85,7 @@ Relay new live signals to the running agent with `SendMessage` as they appear.
 **Model signal pass (coordinator, while the agents run).** Quote the globs — zsh expands an unquoted `*.md`:
 ```bash
 P=plugins
-grep -rEoc '\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b' $P --include='*.md' | awk -F: '$2>0{print $2, $1}' | sort -rn | head -12
+grep -rEoc '\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b' $P --include='*.md' | awk -F: '$(2)>0{print $(2), $(1)}' | sort -rn | head -12
 grep -rnE 'TodoWrite|TaskCreate|SlashCommand' $P | wc -l
 grep -rnE '^effort:' $P .claude/agents .claude/commands   # any pin needs an Effort policy note (house rule 10)
 grep -rniE 'think step by step|think (hard|harder|carefully)|ultrathink|<scratchpad>' $P --include='*.md'
@@ -142,7 +142,7 @@ surfaces after approval (house rule 31) gets its own question.
    skill description or a command changed, and the `quality` suite, with and without the plugin, when skill bodies or
    agents changed. When the default model or an effort policy is in question, run `quality` once per effort level with
    `CLAUDE_CODE_EFFORT_LEVEL`. Compare against the previous run's `aggregate-result.json`; a drop is a finding. The
-   `claude` on PATH must support the default model (Opus 5.5 needs 2.1.280+); if it lags, use a newer binary such as
+   `claude` on PATH must support the default model (`model-config.md` names the minimum version); if it lags, use a newer binary such as
    the IDE extension's rather than changing the global install mid-run. Run the eval commands under `bash` with flag
    arrays — zsh does not word-split a `$FLAGS` variable, so the run dies on "unknown option". Before blaming the
    plugin for a low score, rerun the case once with `--keep-temp` and read its trace and output: a grader that

@@ -133,6 +133,17 @@ assert_silent "$(run_hook detect-nest-server.sh "$NEST" "$PEER")" "nest-server i
 assert_silent "$(run_hook detect-nuxt.sh "$NUXT" "$PEER")" "nuxt ignores a peer message"
 assert_silent "$(HOOK_PATH="$NOJQ_BIN" run_hook detect-plugin-dev.sh "$MARKET" "$PEER")" "peer message is ignored without jq"
 
+# A subagent reporting to the session that started it, and the idle notice of a peer (2026-12-30).
+AGENT="<agent-message from=\"probe\">${NOTE_RESULT}</agent-message>"
+IDLE="[Cross-session idle notice] cli-f0 is idle. Last message: ${NOTE_RESULT}"
+echo "subagent messages and idle notices"
+for turn in "$AGENT" "$IDLE"; do
+  assert_silent "$(run_hook detect-plugin-dev.sh "$MARKET" "$turn")" "plugin-dev ignores ${turn:0:22}"
+  assert_silent "$(run_hook detect-security-context.sh "$WEB" "$turn")" "security-context ignores ${turn:0:22}"
+  assert_silent "$(run_hook detect-npm-maintenance.sh "$WEB" "$turn")" "npm-maintenance ignores ${turn:0:22}"
+  assert_silent "$(HOOK_PATH="$LT_BIN:$PATH" run_hook detect-lt-cli.sh "$WEB" "$turn")" "lt-cli ignores ${turn:0:22}"
+done
+
 echo "plugin-dev: genuine plugin-dev prompts fire"
 for p in 'add a new skill' 'fix the hook' 'SKILL.md frontmatter' 'plugin.json' 'create a command' \
          'Erstelle einen neuen Hook' 'Passe den Agent an' 'den Hook anpassen' 'the hook does not fire' \

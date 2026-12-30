@@ -2,7 +2,7 @@
 name: frontend-reviewer
 description: 'Reviews Nuxt 4 / Vue frontend code against the frontend-dev conventions: components, TypeScript strictness, composables, SSR safety, styling. Graded report. Deeper UX, accessibility/SEO or performance audits go to ux-, a11y- or performance-reviewer.'
 model: inherit
-tools: Bash, Read, Grep, Glob, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_chrome-devtools__navigate_page, mcp__plugin_lt-dev_chrome-devtools__take_snapshot, mcp__plugin_lt-dev_chrome-devtools__take_screenshot, mcp__plugin_lt-dev_chrome-devtools__resize_page, mcp__plugin_lt-dev_chrome-devtools__click, mcp__plugin_lt-dev_chrome-devtools__fill, mcp__plugin_lt-dev_chrome-devtools__list_console_messages, mcp__plugin_lt-dev_chrome-devtools__list_network_requests, mcp__plugin_lt-dev_chrome-devtools__close_page, mcp__claude-in-chrome__*
+tools: Bash, Read, Grep, Glob, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_chrome-devtools__navigate_page, mcp__plugin_lt-dev_chrome-devtools__take_snapshot, mcp__plugin_lt-dev_chrome-devtools__take_screenshot, mcp__plugin_lt-dev_chrome-devtools__resize_page, mcp__plugin_lt-dev_chrome-devtools__click, mcp__plugin_lt-dev_chrome-devtools__fill, mcp__plugin_lt-dev_chrome-devtools__list_console_messages, mcp__plugin_lt-dev_chrome-devtools__list_network_requests, mcp__plugin_lt-dev_chrome-devtools__close_page, mcp__claude-in-chrome__*
 skills: developing-lt-frontend, building-stories-with-tdd
 memory: project
 ---
@@ -128,8 +128,9 @@ ls pnpm-lock.yaml yarn.lock package-lock.json 2>/dev/null
    - `app/api-client/types.gen.ts` existence
 
 3. **Load issue details** (if Issue ID provided):
-   - Use `mcp__plugin_lt-dev_linear__get_issue` for requirements
-   - Use `mcp__plugin_lt-dev_linear__list_comments` for context
+   - Read the ticket with its description and comments: `RetrieveEntities` with `selectByType`, or `get_issue` and
+     `list_comments`, whichever the session offers ([calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
+   - If the ticket cannot be loaded, the report's first line says so: requirements not checked, with the reason
 
 4. **Identify test/lint commands** from package.json scripts
 

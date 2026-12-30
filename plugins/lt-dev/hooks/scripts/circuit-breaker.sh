@@ -25,11 +25,13 @@ if command -v jq &>/dev/null; then
   TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty')
   ERROR=$(echo "$INPUT" | jq -r '.error // empty')
   SESSION_ID=$(echo "$INPUT" | jq -r '.session_id // empty')
+  AGENT_ID=$(echo "$INPUT" | jq -r '.agent_id // empty')
   AGENT_TYPE=$(echo "$INPUT" | jq -r '.agent_type // empty')
 else
   TOOL_NAME=$(echo "$INPUT" | grep -o '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"tool_name"[[:space:]]*:[[:space:]]*"//;s/"$//')
   ERROR=$(echo "$INPUT" | grep -o '"error"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"error"[[:space:]]*:[[:space:]]*"//;s/"$//')
   SESSION_ID=$(echo "$INPUT" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"session_id"[[:space:]]*:[[:space:]]*"//;s/"$//')
+  AGENT_ID=$(echo "$INPUT" | grep -o '"agent_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"agent_id"[[:space:]]*:[[:space:]]*"//;s/"$//')
   AGENT_TYPE=$(echo "$INPUT" | grep -o '"agent_type"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"agent_type"[[:space:]]*:[[:space:]]*"//;s/"$//')
 fi
 
@@ -43,8 +45,9 @@ HARD_LIMIT=$((THRESHOLD * 2))
 STATE_DIR="/tmp/.claude-circuit-breaker"
 mkdir -p "$STATE_DIR" 2>/dev/null
 
-# Session-scoped state key
-SESSION_KEY="${SESSION_ID:-$$}"
+# One counter per session, agent and tool: agents running in parallel share the session ID, so a
+# shared counter would add up their failures and stop an agent after a single one of its own.
+SESSION_KEY="${SESSION_ID:-$$}-${AGENT_ID:-main}"
 STATE_FILE="${STATE_DIR}/${SESSION_KEY}-${TOOL_NAME}"
 ERROR_FILE="${STATE_DIR}/${SESSION_KEY}-${TOOL_NAME}-last-error"
 

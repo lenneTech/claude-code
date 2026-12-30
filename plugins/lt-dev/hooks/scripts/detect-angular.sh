@@ -95,7 +95,7 @@ emit_context() {
   else
     # Default: only inject context when the prompt contains frontend-related terms
     if [ -n "$PROMPT" ]; then
-      echo "$PROMPT" | grep -iqE '(angular|component|signal|service|page|route|routing|frontend|layout|form|directive|pipe|css|tailwind|style|template|ui|spartan|ssr)' || return 0
+      echo "$PROMPT" | grep -iqE '(angular|component|signal|service|page|route|routing|frontend|layout|form|directive|pipe|css|tailwind|style|template|(^|[^a-z])ui([^a-z]|$)|spartan|ssr)' || return 0
     fi
     echo "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"${detection_prefix}.${framework_hint} Use the developing-lt-angular-frontend skill for frontend tasks (components, services, routes, forms).${vendor_workflow_hint}\"}}"
   fi

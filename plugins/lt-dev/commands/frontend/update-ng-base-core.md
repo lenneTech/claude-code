@@ -106,6 +106,9 @@ If the app is NOT vendored (no src/core/VENDOR.md naming @lenne.tech/ng-base), s
 user to raise the exact pin with pnpm add @lenne.tech/ng-base@<version> instead.
 ```
 
+**Pause:** the agent ends its turn with the curation proposal and its question. Show both to the user and pass the
+answer to the same agent through `SendMessage`, so it resumes with what it already worked out.
+
 **Cleanup:** the agent removes its run directory before its final message. When it pauses for review and the
 sync ends there (the user rejects it or does not continue), remove the directory its pause message names, by
 that exact path (`rm -rf /tmp/ng-base-sync.k3J9aQ`). Never by a pattern: a parallel session may be syncing

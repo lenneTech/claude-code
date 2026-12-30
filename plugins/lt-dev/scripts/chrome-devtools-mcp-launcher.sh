@@ -24,7 +24,7 @@
 # if it exits abnormally, it is respawned while the stdio pipe to Claude Code
 # stays open, so the session never notices the crash (chrome-devtools-mcp
 # answers tool calls without requiring a fresh initialize handshake; verified
-# against v1.4.0, not individually re-verified against every later pin —
+# against v1.4.0 and v1.17.0, not against every pin in between —
 # reconfirm this assumption if the supervisor starts requiring a fresh
 # handshake after a version bump). A clean exit (EOF on stdin = session
 # closed) ends the launcher, and rapid crash loops abort after 5 attempts.
@@ -48,7 +48,7 @@
 
 set -eu
 
-CHROME_MCP_PINNED_VERSION="${CHROME_MCP_VERSION:-1.11.0}"
+CHROME_MCP_PINNED_VERSION="${CHROME_MCP_VERSION:-1.17.0}"
 
 # ensure_node_on_path — make `npx`/`node` resolvable before we exec npx.
 #

@@ -326,8 +326,8 @@ The loss comes from `--fix-lockfile`, and an update before it widens it; the che
    the tree is not listed. Empty output is the pass:
 
    ```bash
-   hasbin() { awk '/^packages:/{p=1;next} /^[^ ]/{p=0} p&&/^  [^ ]/{k=$1} p&&/^    hasBin: true/{print k}' | sort -u; }
-   entries() { awk '/^packages:/{p=1;next} /^[^ ]/{p=0} p&&/^  [^ ]/{print $1}' | sort -u; }
+   hasbin() { awk '/^packages:/{p=1;next} /^[^ ]/{p=0} p&&/^  [^ ]/{k=$(1)} p&&/^    hasBin: true/{print k}' | sort -u; }
+   entries() { awk '/^packages:/{p=1;next} /^[^ ]/{p=0} p&&/^  [^ ]/{print $(1)}' | sort -u; }
    comm -23 <(git show HEAD:./pnpm-lock.yaml | hasbin) <(hasbin < pnpm-lock.yaml) | comm -12 - <(entries < pnpm-lock.yaml)
    ```
 

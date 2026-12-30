@@ -1,7 +1,7 @@
 #!/bin/bash
 # StopFailure / SessionEnd hook: clear THIS session's circuit-breaker state.
 #
-# The breaker keys its state files as "${SESSION_ID}-${TOOL_NAME}" (see
+# The breaker keys its state files as "${SESSION_ID}-<agent>-${TOOL_NAME}" (see
 # circuit-breaker.sh), so cleanup has to be keyed the same way. A wildcard
 # delete over the whole state directory would reach into every other
 # concurrently running session — and parallel sessions are normal here

@@ -183,8 +183,9 @@ Agent tool with subagent_type "lt-dev:production-readiness-orchestrator":
   classify findings as Critical / Major / Minor with file:line evidence,
   apply the auto-remediation table where possible, re-check after each fix.
   k6 results from Phase 3 feed Pillar 6 — read the report, do not re-run.
-  Record the security check row of Pillar 4 as `open (Phase 5)`. It is no finding here and
-  counts neither in the pillar verdict nor in this phase's global verdict.
+  Record the security check row of Pillar 4 and the rows "Backup of database and uploaded
+  files" and "Restore tried" of Pillar 5 as `open (Phase 5)`. They are no finding here and
+  count neither in the pillar verdict nor in this phase's global verdict.
 
   Return:
   - The canonical Production Readiness Report block
@@ -192,7 +193,7 @@ Agent tool with subagent_type "lt-dev:production-readiness-orchestrator":
   - Blocking issues (Critical findings with file:line)
 ```
 
-If global verdict is `NOT-READY`, **stop the workflow** and surface the report (the open security check row alone never makes it `NOT-READY`; Phase 5 closes it). The user must decide whether to re-run earlier phases after manual fixes.
+If global verdict is `NOT-READY`, **stop the workflow** and surface the report (the rows left open for Phase 5 alone never make it `NOT-READY`; Phase 5 closes them). The user must decide whether to re-run earlier phases after manual fixes.
 
 ### Phase 5 — `/lt-dev:review` Iterate-Until-Clean
 
@@ -221,6 +222,13 @@ If the `Skill` tool is not available in this runtime, fall back to spawning the 
 check of [`go-live-gate.md`](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md)
 in the scope its table gives: a first go-live audits the whole codebase, not the diff. Its result closes the open row of
 Pillar 4, and an open Critical or High finding makes the global verdict `NOT-READY`.
+
+**Infrastructure check of the go-live gate.** This run works locally and cannot see a backup by itself. Read the state of
+the target system where this session has read access to the platform; ask the user once for the rest, in one question. The
+answers close the two open rows of Pillar 5: a missing backup makes the global verdict `NOT-READY`, an untried restore
+counts as Major. A production system without data yet follows the gate's "First go-live" rule: backup and restore tried on
+a stage close both rows. Without access and without an answer the rows stay open, the final global verdict is at best `PARTIAL`,
+and the report names them; `/lt-dev:git:ship` checks them again before the merge into production.
 
 ### Phase 6 — `pnpm run check` Iterate-Until-Green
 

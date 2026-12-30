@@ -125,6 +125,16 @@ out=$(run_hook "$PROJ" "what time is it")
 assert_silent "$out" "stays silent for unrelated prompt"
 cleanup
 
+# --- Case 5b: "ui" inside another word is no frontend term ---
+echo "Case 5b: ui as a word, not as letters"
+setup_tmp
+make_nuxt_app
+out=$(run_hook "$PROJ" "fix the build")
+assert_silent "$out" "'build' does not count as ui"
+out=$(run_hook "$PROJ" "improve the UI")
+assert_contains "$out" "developing-lt-frontend" "'UI' still counts"
+cleanup
+
 # --- Case 6: vendored at project root (non-monorepo) ---
 echo "Case 6: vendored nuxt at project root"
 setup_tmp

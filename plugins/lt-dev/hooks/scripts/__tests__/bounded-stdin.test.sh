@@ -25,7 +25,7 @@ TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 PROJ="$TMP_ROOT/proj"
 mkdir -p "$PROJ"
-LIMIT=6   # seconds; the read gives up after 2 s, the writer would hold for 30 s
+LIMIT=8   # seconds; the read gives up after 2 s (protect-files: 4 s), the writer would hold for 30 s
 # Git Bash starts processes several times slower, and the cases run in parallel: on the
 # v8.27.2 tag run (2026-10-19) windows-latest measured 2-7 s for hooks that all returned.
 # 12 s still sits far below the writer's 30 s, so a hook that waits for EOF still fails.
@@ -98,14 +98,14 @@ OUT=$(printf '{"session_id":"s","tool_name":"Bash","error":"boom"}\n\n' | hook_e
 
 echo "large payload"
 # A Write of a lockfile carries the whole file; the read must finish well inside the
-# 3 s protect-files timeout, or the confirmation is skipped.
+# 6 s protect-files timeout, or the confirmation is skipped.
 BIG=$(head -c 500000 /dev/zero | tr '\0' 'a')
 start=$SECONDS
 OUT=$(printf '{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"%s/pnpm-lock.yaml","content":"%s"}}' "$PROJ" "$BIG" |
   hook_env "$BASH" "$SCRIPT_DIR/protect-files.sh" 2>/dev/null)
 t=$((SECONDS - start))
 case "$OUT" in *'"permissionDecision":'*'"ask"'*) pass "a 500 KB Write payload is read in full" ;; *) fail "a 500 KB Write payload is read in full"; echo "    actual: ${OUT:0:200}" ;; esac
-if [ "$t" -le 2 ]; then pass "a 500 KB payload is read inside the hook timeout (${t}s)"; else fail "a 500 KB payload took ${t}s"; fi
+if [ "$t" -le 5 ]; then pass "a 500 KB payload is read inside the hook timeout (${t}s)"; else fail "a 500 KB payload took ${t}s"; fi
 
 echo ""
 echo "─────────────────────────────────────────"

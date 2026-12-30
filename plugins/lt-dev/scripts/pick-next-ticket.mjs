@@ -5,7 +5,7 @@
 // /lt-dev:ticket-cycle orchestrator that wraps it). Reproduces the STEP 1b
 // selection EXACTLY — same hard filter, same five-key ranking — but talks to
 // the Linear GraphQL API directly and requests ONLY the fields the ranking
-// needs. That turns a multi-hundred-KB MCP `list_issues` dump (whole team, all
+// needs. That turns a multi-hundred-KB MCP issue list (whole team, all
 // projects, full descriptions — enough to blow the model's token budget) into a
 // compact, pre-ranked candidate list.
 //

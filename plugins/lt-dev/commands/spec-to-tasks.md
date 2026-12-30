@@ -1,7 +1,7 @@
 ---
 description: Convert a PRD, specification, or Linear ticket into structured, prioritized tasks
 argument-hint: "[file-path | issue-id | URL]"
-allowed-tools: Read, Grep, Glob, Bash(git:*), WebFetch, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, AskUserQuestion
+allowed-tools: Read, Grep, Glob, Bash(git:*), WebFetch, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, AskUserQuestion
 disable-model-invocation: true
 ---
 
@@ -39,8 +39,7 @@ Parse `$ARGUMENTS` to determine the input source.
 ### Step 1: Source Detection & Content Extraction
 
 1. **Linear Issue ID** (e.g., `LIN-123`, `DEV-456`, or just a project prefix + number):
-   - Fetch issue via `mcp__plugin_lt-dev_linear__get_issue`
-   - Fetch comments via `mcp__plugin_lt-dev_linear__list_comments`
+   - Read the ticket with its description and comments ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
    - Extract: title, description, acceptance criteria, comments
 
 2. **File path** (e.g., `docs/prd.md`, `specs/feature.md`, `STORY.md`):

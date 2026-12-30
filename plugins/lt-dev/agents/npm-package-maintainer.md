@@ -234,8 +234,8 @@ The user may have uncommitted work in source files (`src/`, `tests/`, config fil
 # 1. Record git baseline AND inspect working tree state
 CURRENT_COMMIT=$(git rev-parse HEAD)
 echo "Baseline: $CURRENT_COMMIT"
-git status --short          # MUST be inspected — note any uncommitted user changes
-git stash list              # MUST be inspected — note any pre-existing stashes (do NOT add to this list)
+git status --short          # inspect: note any uncommitted user changes
+git stash list              # inspect: note any pre-existing stashes (do NOT add to this list)
 
 # 2. Establish test baseline (with user's working-tree changes IN PLACE)
 pnpm test
@@ -266,7 +266,7 @@ If `git status --short` shows modified files outside of `package.json`/lockfiles
 grep -r "from 'package-name'" src/ scripts/ extras/ tests/ lib/ app/ migrations-utils/ 2>/dev/null
 grep -r "require('package-name')" src/ scripts/ extras/ tests/ lib/ app/ migrations-utils/ 2>/dev/null
 
-# 2. Check usage in ROOT-LEVEL CONFIG FILES (CRITICAL!)
+# 2. Check usage in ROOT-LEVEL CONFIG FILES (a package used only there looks unused)
 grep -l "package-name" *.config.ts *.config.js *.config.mjs *.config.cjs 2>/dev/null
 grep -l "package-name" vite.config.* webpack.config.* rollup.config.* 2>/dev/null
 grep -l "package-name" jest.config.* vitest.config.* tsconfig.* 2>/dev/null
@@ -313,7 +313,7 @@ pnpm install && pnpm run build && pnpm test
 grep -r "from 'package-name'" src/
 grep -r "require('package-name')" src/
 
-# If found in src/ → MUST stay in dependencies
+# If found in src/ → stays in dependencies
 # If NOT found in src/ → Can be moved to devDependencies
 
 # Move packages
@@ -482,7 +482,7 @@ pnpm install
 ### Phase 5: Security Hardening & Validation
 
 ```bash
-# ALWAYS run after ANY package changes
+# Run after every package change
 pnpm audit --fix
 pnpm audit
 
@@ -644,16 +644,16 @@ pnpm dlx npm-check-updates
 ### Phase 8: Final Verification (required)
 
 ```bash
-# MANDATORY: Final build and test verification
-echo "=== FINAL VERIFICATION (MUST PASS) ==="
+# Final build and test verification
+echo "=== FINAL VERIFICATION ==="
 
 # Clean build
 pnpm run build
-# MUST exit with code 0 - NO EXCEPTIONS
+# Exit code 0 is required, otherwise the update is not done
 
 # Complete test suite
 pnpm test
-# MUST pass ALL tests - NO EXCEPTIONS
+# Every test passes, otherwise the update is not done
 ```
 
 **The task completes only once both `pnpm run build` and `pnpm test` pass.**

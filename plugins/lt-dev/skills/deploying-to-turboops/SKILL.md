@@ -258,7 +258,7 @@ without valid TLS. Get DNS in place first, confirm it resolves, then deploy.
 ### 6. Trigger the deploy via CI
 
 **Before the first push to `main`:** the go-live gate of `validating-production-readiness`, in full scope. No project goes
-live without its security and performance check, and every later promotion to production repeats it for what changed
+live without its security, performance and infrastructure check, and every later promotion to production repeats it for what changed
 ([go-live-gate.md](${CLAUDE_PLUGIN_ROOT}/skills/validating-production-readiness/reference/go-live-gate.md)).
 
 Push to the branch that gates the stage:
@@ -287,6 +287,8 @@ present in the deploy command.
   PROMOTE stage `commit` is the source stage's SHA, so after a `dev → test`
   promotion it never equals `test`'s merge commit: compare the trees instead
   (`git rev-parse <commit>^{tree}` against `git rev-parse origin/<stage>^{tree}`).
+- **First backup (production):** a new stage has no backup schedule. Create it (`create_backup_schedule`), start one run
+  (`create_backup`) and confirm that it succeeded and covers the uploaded files too, before visitors or real data come in.
 
 ## Root Cause + Fix: uploading the compose is what makes a stage multi-service
 

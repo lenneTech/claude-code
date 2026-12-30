@@ -25,7 +25,7 @@ Commands are skills: the command frontmatter lives on the skills page, and there
 .claude/docs-cache/model-config.md             # effort levels, per-model defaults, frontmatter effort
 .claude/docs-cache/goal.md                     # /goal completion conditions for long-running commands
 .claude/docs-cache/permission-modes.md         # how commands behave under each mode
-.claude/docs-cache/prompting-claude-opus-5-5.md # model-specific behaviour (swap for the current default model's page)
+.claude/docs-cache/prompting-claude-opus-5-6.md # model-specific behaviour (swap for the current default model's page)
 ```
 
 ## Your Expertise
@@ -53,7 +53,7 @@ for p in plugins/*/; do claude plugin validate "$p"; done
 grep -rnE 'SlashCommand|TodoWrite|TaskCreate' plugins/*/commands
 grep -rnE '^effort:' plugins/*/commands plugins/*/skills plugins/*/agents
 # commands that read external content but lack the section (house rule 33)
-for f in $(grep -rlE 'linear__(get_issue|list_comments)|glab mr view|gh pr view' plugins/*/commands); do grep -q '^## External Content' "$f" || echo "missing External Content: $f"; done
+for f in $(grep -rlE 'linear__(get_issue|list_comments|RetrieveEntities)|glab mr view|gh pr view' plugins/*/commands); do grep -q '^## External Content' "$f" || echo "missing External Content: $f"; done
 ```
 
 The validator catches the YAML traps a read-through misses: an `argument-hint` whose `[...]` value parses as a YAML array, and a `description` whose embedded `"` or mid-sentence `:` ends the scalar early. A frontmatter finding the validator contradicts is dropped. For each `effort:` hit, confirm an "Effort policy" note in the body names the agent-case measurement behind it.

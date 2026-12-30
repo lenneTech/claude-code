@@ -16,7 +16,8 @@
 
 # Read hook input from stdin, time-limited (see _read-stdin.sh)
 . "${0%/*}/_read-stdin.sh"
-read_hook_input 2
+# 4 s: a Write carries the whole file, and a busy machine needs more than the usual 2 s for a large one.
+read_hook_input 4
 INPUT=$HOOK_INPUT
 
 # ── Extract file_path from JSON input ──

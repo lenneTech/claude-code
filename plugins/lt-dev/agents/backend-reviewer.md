@@ -2,7 +2,7 @@
 name: backend-reviewer
 description: Reviews backend changes in NestJS / @lenne.tech/nest-server against the backend-dev conventions (security decorators, CrudService, models, controllers, validation, types, tests). Graded report. For a fullstack OWASP audit use security-reviewer.
 model: inherit
-tools: Bash, Read, Grep, Glob, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
+tools: Bash, Read, Grep, Glob, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments
 skills: generating-nest-servers, building-stories-with-tdd
 memory: project
 ---
@@ -105,8 +105,9 @@ ls pnpm-lock.yaml yarn.lock package-lock.json 2>/dev/null
 3. **Identify changed modules** from the diff (which `src/server/modules/*` are affected)
 
 4. **Load issue details** (if Issue ID provided):
-   - Use `mcp__plugin_lt-dev_linear__get_issue` for requirements
-   - Use `mcp__plugin_lt-dev_linear__list_comments` for context
+   - Read the ticket with its description and comments: `RetrieveEntities` with `selectByType`, or `get_issue` and
+     `list_comments`, whichever the session offers ([calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#read-a-ticket-completely))
+   - If the ticket cannot be loaded, the report's first line says so: requirements not checked, with the reason
 
 5. **Identify test/lint commands** from package.json scripts
 

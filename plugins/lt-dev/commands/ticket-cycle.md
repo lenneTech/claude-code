@@ -1,11 +1,16 @@
 ---
 description: Full ticket lifecycle in one command. Pick or take a ticket, settle decisions up front, implement test-driven, review, walk the browser, get developer approval, then MR/PR, CI, merge and Linear handoff. --autopilot runs it without questions, so /loop works a project ticket by ticket.
 argument-hint: "[issue-id | --project=<name> --team=<name> --status=<list> --base=<branch> --figma=<url> --flows=<path> --grill --no-grill --review --no-review --auto-merge --review-handoff[=<linear-user>] --post-merge-status=<dev-review|qa-testing[=<linear-user>]> --max-deploy-wait=<minutes> --max-pipeline-retries=<n> --no-squash --keep-branch --autopilot --in-batch=<dir> --stack-on=<ref>]"
-allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(wc:*), Bash(curl:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__list_teams, mcp__plugin_lt-dev_linear__list_projects, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__list_users, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_screenshot, Skill(lt-dev:take-ticket), Skill(lt-dev:review), Skill(lt-dev:git:ship), Skill(lt-dev:dev-submit), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh":*)
+allowed-tools: Agent, Read, Grep, Glob, Write, Edit, AskUserQuestion, ListAgents, SendMessage, Bash(git:*), Bash(gh:*), Bash(glab:*), Bash(echo:*), Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(jq:*), Bash(test:*), Bash(sleep:*), Bash(wc:*), Bash(curl:*), Bash(node:*), Bash(pnpm run check:*), Bash(npm run check:*), Bash(yarn run check:*), Bash(pnpm check:*), Bash(npm check:*), Bash(yarn check:*), Bash(pnpm run test:*), Bash(npm run test:*), Bash(yarn run test:*), Bash(pnpm test:*), Bash(npm test:*), Bash(yarn test:*), Bash(pnpm run lint:*), Bash(npm run lint:*), Bash(yarn run lint:*), Bash(pnpm run typecheck:*), Bash(npm run typecheck:*), Bash(yarn run typecheck:*), Bash(pnpm run build:*), Bash(npm run build:*), Bash(yarn run build:*), Bash(pnpm install:*), Bash(npm install:*), Bash(yarn install:*), Bash(npx playwright:*), Bash(pnpm exec playwright:*), mcp__plugin_lt-dev_linear__ListTeams, mcp__plugin_lt-dev_linear__ListProjects, mcp__plugin_lt-dev_linear__SearchEntities, mcp__plugin_lt-dev_linear__RetrieveEntities, mcp__plugin_lt-dev_linear__ListIssueLabels, mcp__plugin_lt-dev_linear__CreateIssueLabel, mcp__plugin_lt-dev_linear__ListIssues, mcp__plugin_lt-dev_linear__DescribeEntityTypes, mcp__plugin_lt-dev_linear__CreateIssue, mcp__plugin_lt-dev_linear__UpdateIssue, mcp__plugin_lt-dev_linear__PostComment, mcp__plugin_lt-dev_linear__EditComment, mcp__plugin_lt-dev_linear__GetCurrentUser, mcp__plugin_lt-dev_linear__ListUsers, mcp__plugin_lt-dev_linear__CreateDocument, mcp__plugin_lt-dev_linear__UpdateDocument, mcp__plugin_lt-dev_linear__PrepareFileUpload, mcp__plugin_lt-dev_linear__list_teams, mcp__plugin_lt-dev_linear__list_projects, mcp__plugin_lt-dev_linear__list_issue_statuses, mcp__plugin_lt-dev_linear__list_issue_labels, mcp__plugin_lt-dev_linear__save_issue_label, mcp__plugin_lt-dev_linear__list_issues, mcp__plugin_lt-dev_linear__get_issue, mcp__plugin_lt-dev_linear__list_comments, mcp__plugin_lt-dev_linear__save_issue, mcp__plugin_lt-dev_linear__save_comment, mcp__plugin_lt-dev_linear__get_user, mcp__plugin_lt-dev_linear__list_users, mcp__plugin_lt-dev_linear__save_document, mcp__plugin_lt-dev_linear__get_document, mcp__plugin_lt-dev_linear__prepare_file_upload, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_screenshot, Skill(lt-dev:take-ticket), Skill(lt-dev:review), Skill(lt-dev:git:ship), Skill(lt-dev:dev-submit), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/change-provenance.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/discover-check-scripts.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/find-vault-logins.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/peer-ledger.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/repo-expert.sh":*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh:*), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/vs-tab-title.sh":*)
 disable-model-invocation: false
 ---
 
 # Ticket Cycle — Full Pick→Implement→Land Orchestrator
+
+> **After a compaction** only the beginning of this file is still in context. Before the next step, read
+> `${CLAUDE_PLUGIN_ROOT}/commands/ticket-cycle.md` with `Read` from the current step to the end, the Hard Rules
+> included. The note that comes with the shortened text ("nothing was run") is no new run, and the arguments it shows are
+> those of the first call: take ticket, branch and progress from Git and Linear.
 
 > **Invocation policy.** Start this command only when the user asks for it explicitly
 > (`/lt-dev:ticket-cycle`, "arbeite das nächste Ticket ab") **or** when a `/loop` the user started fires it with
@@ -112,7 +117,7 @@ always runs the same way.
 2. Post a comment per [`writing-linear-comments`](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/SKILL.md): what
    stopped the run in plain words, the question as a short decision brief with options and Claude's recommendation,
    and the branch. The decisions comment and the questions document stay at the state reached.
-3. Set the ticket to **Blocked** and assign it to the user who started the run (`assignee: "me"`).
+3. Set the ticket to **Blocked** and assign it to the user who started the run.
 4. Check out the base branch, shut the stack down (`lt dev down`, close the browser pages this run opened), delete the
    STEP 3b session cookies.
 5. Print the result line and end the run.
@@ -135,6 +140,11 @@ AUTOPILOT-RESULT: <ISSUE_IDENTIFIER> | <gemergt | Dev Review | geparkt: <Grund> 
 
 When `take-ticket` finds no candidate and nothing in Blocked that the autopilot may release, the run prints
 `AUTOPILOT: NOTHING-LEFT` instead and ends; `/loop` stops on that line, and on `AUTOPILOT: HALT`.
+
+**In a self-paced `/loop` the run itself decides what follows.** After `gemergt`, `Dev Review` or `geparkt`, call
+`ScheduleWakeup` with the shortest delay (60 seconds) and the prompt of the loop, then print the result line. After
+`NOTHING-LEFT` or a halt, call it with `stop: true`. A turn that ends without the call ends the loop silently after this
+ticket. Outside a `/loop` there is nothing to schedule.
 
 ### Every question and its default
 
@@ -612,7 +622,7 @@ Set `QA_TESTABLE = true|false` and capture `QA_CLASSIFICATION_REASON` (one sente
 
 Who tests is a property of the *team*, not of this plugin — so the default lives in the plugin's persistent data directory on this machine, never in the plugin itself. Resolve `QA_ASSIGNEE` in this order and stop at the first hit:
 
-1. **Flag override** — `qa-testing=<linear-user>` resolves that identifier via `mcp__plugin_lt-dev_linear__list_users`; `qa-testing=none` means unassigned. A one-off override is **not** persisted: an explicit flag answers this run, it does not silently rewrite the team's default.
+1. **Flag override** — `qa-testing=<linear-user>` resolves that name or e-mail to a Linear user; `qa-testing=none` means unassigned. A one-off override is **not** persisted: an explicit flag answers this run, it does not silently rewrite the team's default.
 2. **Stored default** — read `${CLAUDE_PLUGIN_DATA}/qa-handover.json` (literal path: `~/.claude/plugins/data/lt-dev-lenne-tech/qa-handover.json`) and look up the ticket's Linear team key:
 
    ```json
@@ -626,7 +636,7 @@ Who tests is a property of the *team*, not of this plugin — so the default liv
    `"qaAssigneeId": null` is a **stored decision** to leave QA tickets unassigned — honour it and do not re-ask.
 3. **Ask once, then persist** — no entry for this team yet → `AskUserQuestion`:
    - Question: "Wer bekommt QA-Testing-Tickets im Team `<team-key>` zugewiesen? (wird gemerkt)"
-   - Options: up to 3 likely candidates from `mcp__plugin_lt-dev_linear__list_users` (e.g. recent assignees on this team's tickets), plus "Niemand — unassigned lassen". "Other" takes a name or e-mail.
+   - Options: up to 3 likely candidates from the workspace members (e.g. recent assignees on this team's tickets), plus "Niemand — unassigned lassen". "Other" takes a name or e-mail.
    - Write the answer back to `qa-handover.json` (creating the file if absent), keyed by team, and say so in one line: `QA-Assignee für <team-key> gemerkt: <name>. Änderbar via --post-merge-status=qa-testing=<user> oder durch Editieren von <pfad>.`
 
 The file is per-machine and outside every repository, so a team member's name never enters the marketplace or a customer repo. The question therefore costs one answer per Linear team, once — every later cycle on that team runs unprompted.
@@ -720,12 +730,12 @@ Steps 0 and 1 run for **every** `POST_MERGE_STATUS`, `dev-review` included: the 
 - Create every precondition `DEV_TEST_CONTEXT` lists as missing, through the application's regular API as the step's account with the STEP 3b session: additive, with a `Test <ISSUE_IDENTIFIER>` label, and never the outcome a step tests.
 - Request every deep link in the context once as its account, so no link in the comment leads to a 404 on the new version.
 - An expired session, a failed creation or a dead link does not stop the cycle: the record then becomes a `bitte vor Schritt <n> anlegen` line with its name and every value, and the Final Summary names it.
-- Where records or links changed, update the STEP 10c comment in place via `mcp__plugin_lt-dev_linear__save_comment` with its `id`, so the ticket carries one current instruction instead of two.
+- Where records or links changed, edit the STEP 10c comment in place, so the ticket carries one current instruction instead of two.
 
-**1. Testanleitung verifizieren — vor jeder Transition.** `git:ship` STEP 10c already posted the German "Umsetzung + Testanleitung" comment, following the same [`writing-qa-test-instructions`](${CLAUDE_PLUGIN_ROOT}/skills/writing-qa-test-instructions/SKILL.md) skill. Confirm via `mcp__plugin_lt-dev_linear__list_comments` that it is actually on the ticket, that its shape matches `QA_TESTABLE`, that the decisions comment (`## Entscheidungen und Annahmen`, posted earlier in the cycle) carries every entry of `DECISION_RECORD` with step numbers from this completion comment, and, where the record holds questions, that the `<ISSUE_IDENTIFIER> — Fragen und Antworten` document is attached and at the same state. A missing or outdated piece is fixed in place via `save_comment` / `save_document` with its `id` (a decisions comment a colleague posted is replaced, not edited, per `writing-linear-comments`), before any transition.
+**1. Testanleitung verifizieren — vor jeder Transition.** `git:ship` STEP 10c already posted the German "Umsetzung + Testanleitung" comment, following the same [`writing-qa-test-instructions`](${CLAUDE_PLUGIN_ROOT}/skills/writing-qa-test-instructions/SKILL.md) skill. Confirm by reading the ticket's comments that it is actually on the ticket, that its shape matches `QA_TESTABLE`, that the decisions comment (`## Entscheidungen und Annahmen`, posted earlier in the cycle) carries every entry of `DECISION_RECORD` with step numbers from this completion comment, and, where the record holds questions, that the `<ISSUE_IDENTIFIER> — Fragen und Antworten` document is attached and at the same state. A missing or outdated piece is fixed in place (a decisions comment a colleague posted is replaced, not edited, per `writing-linear-comments`), before any transition.
 
 - Comment present and matching → continue to step 2.
-- Comment missing (the user chose "Überspringen" at ship STEP 10c) or its shape contradicts the classification → generate it now per the skill and post it via `mcp__plugin_lt-dev_linear__save_comment`, then continue.
+- Comment missing (the user chose "Überspringen" at ship STEP 10c) or its shape contradicts the classification → generate it now per the skill and post it, then continue.
 - Posting fails (permissions, archived issue) → surface the error verbatim, **do not transition**. The ticket rests on "Dev Review" (unassigned) and the summary reports the merge as landed with the QA handover pending. A ticket sitting in a testing column without instructions is indistinguishable from one nobody has looked at.
 
 **2. Transition ausführen** — target depends on `POST_MERGE_STATUS`:
@@ -735,14 +745,13 @@ Steps 0 and 1 run for **every** `POST_MERGE_STATUS`, `dev-review` included: the 
 | `qa-testing` | QA Testing | `QA Testing`, `QA Test`, `QA`, `PO Review` | `QA_ASSIGNEE` from STEP 4b.2b (`null` → unassigned) |
 | `awaiting-release` | Awaiting Release | `Awaiting Release`, `Ready for Release`, `Release` | unassigned |
 
-1. Find the state via `mcp__plugin_lt-dev_linear__list_issue_statuses` on the ticket's team. If no name matches, surface the team's actual state list and ask the user via `AskUserQuestion` which one to use — the merge has already landed, so never guess and never silently skip.
-2. Call `mcp__plugin_lt-dev_linear__save_issue` with the resolved `state` and `assignee` (`QA_ASSIGNEE` was already resolved in STEP 4b.2b; JSON `null` where the table says unassigned).
+1. Find the state in the workflow states of the ticket's team, and pass it on exactly as the team spells it. If no name matches, surface the team's actual state list and ask the user via `AskUserQuestion` which one to use — the merge has already landed, so never guess and never silently skip.
+2. Set the resolved state and assignee in one call (`UpdateIssue`, or `save_issue`; `QA_ASSIGNEE` was already resolved in STEP 4b.2b; JSON `null` where the table says unassigned).
 
-   **The parameters are `state` and `assignee` — not `stateId` / `assigneeId`, which the tool
-   rejects with `Unrecognized keys` so that nothing is written at all.** Unassigning needs
-   JSON `null`: `"none"` errors, and an empty string is accepted and then ignored, leaving the
-   ticket assigned behind a call that looked like it worked. Verify by the ABSENCE of
-   `assignee` in the response.
+   **Parameters differ between the two Linear tool families**
+   ([Linear calls](${CLAUDE_PLUGIN_ROOT}/skills/writing-linear-comments/reference/linear-tools.md#writing-takes-uuids)). In both, unassigning takes JSON
+   `null`: a string such as `"none"` fails, and an empty string can be accepted and ignored, leaving the ticket assigned
+   behind a call that looked like it worked. Read the ticket back and confirm the state and the missing assignee.
 
 If `POST_MERGE_STATUS = dev-review`, no Linear override follows — `git:ship` already set "Dev Review" + unassigned. But the healthy-deploy verification (steps 3a → 3b → 3b-2) is **still mandatory**: the cycle is not complete until the new version runs healthy on dev, even though "Dev Review" is a developer/QA state. Do **not** skip the deploy wait + container-health check for `dev-review`.
 
@@ -752,8 +761,8 @@ Triggered when `MERGE_STRATEGY = reviewer-handoff`. The branch is **not** auto-m
 
 **1. Reviewer wählen.**
 
-- If `--review-handoff=<user>` provided an identifier → resolve it via `mcp__plugin_lt-dev_linear__get_user` or `list_users`. If resolution fails, fall through to the picker below.
-- Otherwise (STEP 1a's follow-up normally resolved it) → fetch the workspace members via `mcp__plugin_lt-dev_linear__list_users` and ask the user via `AskUserQuestion`:
+- If `--review-handoff=<user>` provided an identifier → resolve it to a Linear user. If resolution fails, fall through to the picker below.
+- Otherwise (STEP 1a's follow-up normally resolved it) → fetch the workspace members and ask the user via `AskUserQuestion`:
   - Question: "Wer soll vor dem Merge reviewen?"
   - Options: up to 3 most-likely candidates from the team (e.g. recent assignees on this team's tickets); the user can always pick "Other" and enter a name/email.
   - Resolve the chosen identifier to a Linear user object (`id`, `displayName`, `email`).
@@ -772,7 +781,7 @@ Right before it, create the missing preconditions from `DEV_TEST_CONTEXT` that t
 
 **3. Override Linear assignee.** `dev-submit` leaves the assignee as it was (its STEP 4). Override:
 
-- Call `mcp__plugin_lt-dev_linear__save_issue` with `assignee = REVIEWER.linearUserId` (the parameter is `assignee`, not `assigneeId`; keep status at "Dev Review" — `dev-submit` already set it).
+- Set the ticket's assignee to `REVIEWER.linearUserId` (`UpdateIssue`, or `save_issue` with `assignee`; keep status at "Dev Review" — `dev-submit` already set it).
 
 **4. Reviewer auf MR/PR eintragen.** Use the platform CLI corresponding to the host (detect from `REQUEST_URL`):
 

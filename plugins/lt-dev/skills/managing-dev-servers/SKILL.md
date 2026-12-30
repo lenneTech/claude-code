@@ -212,7 +212,11 @@ for i in $(seq 1 60); do
   esac
   sleep 30
 done
+[ "$ST" = success ] || [ "$ST" = failed ] || [ "$ST" = canceled ] || echo ">>> STILL RUNNING ($ST)"
 ```
+
+`STILL RUNNING` means: start the loop again. In a session nobody watches (headless, background, cloud) a background
+command ends after 30 minutes unless the Bash call passes a longer `timeout` (at most two hours).
 
 **Compare the commit, not only the status.** Right after a push the MR still carries the green pipeline of the
 previous commit, and a loop that reads only the status reports it. With merged results pipelines `p.sha` is a merge

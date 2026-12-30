@@ -109,7 +109,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/screenshot-session.mjs" analysis save <slug>
 JSON
 ```
 
-Spawn `project-analyzer` in the foreground:
+Spawn `project-analyzer` in the foreground (`run_in_background: false`). Where the session starts it in the background anyway, go on when its completion
+notice arrives, and report nothing as finished before that.
 
 ```
 Update the showcase analysis of <slug> for the changed paths.

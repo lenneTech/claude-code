@@ -17,13 +17,14 @@ This skill is the **single source of truth** for the production-readiness gate i
 | `/lt-dev:production-ready` | Phase 4 | Hard release gate |
 | `lt-dev:production-readiness-orchestrator` | Phase 4 | Owns the audit + remediation loop |
 | `lt-dev:devops-reviewer` | (cross-reference) | Cites this checklist when flagging deployment-relevant gaps |
-| `/lt-dev:git:ship` | Before a promotion to production | The [go-live gate](reference/go-live-gate.md): security and performance |
+| `/lt-dev:git:ship` | Before a promotion to production | The [go-live gate](reference/go-live-gate.md): security, performance and infrastructure |
 | Manual user invocation | Pre-deploy | Final sign-off before tagging a release |
 
 ## Go-Live Gate
 
-Every release to production passes a security check and a performance check of exactly the state that goes live, whether
-or not the full audit below runs. Scope per release, both procedures and the evidence block for the release MR/PR:
+Every release to production passes a security check and a performance check of exactly the state that goes live, and an
+infrastructure check (backup, restore, way back, reserve, alerts), whether or not the full audit below runs. Scope per
+release, the three procedures and the evidence block for the release MR/PR:
 [reference/go-live-gate.md](${CLAUDE_SKILL_DIR}/reference/go-live-gate.md). Read it before any promotion to a production branch or lane.
 
 ## Severity Classification
@@ -98,6 +99,8 @@ Each pillar lists the concrete checks to perform, the file paths to inspect, and
 |-------|-----|----------------------|
 | Indexes for hot queries | All queries seen in load-test profiler (Pillar 6 / k6 phase) hit an index | Major |
 | Migrations / seed scripts deterministic | `pnpm run migrate` is idempotent; replaying it on production data does not corrupt | Critical |
+| Backup of database and uploaded files | A current successful run exists, stored apart from the live system, and covers every database and storage location (a system without data yet: the "First go-live" rule there); per [go-live-gate.md](${CLAUDE_SKILL_DIR}/reference/go-live-gate.md#infrastructure-check) | Critical |
+| Restore tried | Restored once into an empty system, with date and time taken noted | Major |
 | Backup strategy documented | `README.md` or `docs/runbook.md` describes backup cadence + restore drill | Major |
 | No destructive migrations on boot | Server does NOT run `dropDatabase` / `dropCollection` on startup in production | Critical |
 | Soft-delete or audit trail where data loss matters | Models flagged as critical have `deletedAt` / version trail | Minor |
@@ -140,7 +143,7 @@ The k6 results from the `running-load-tests-with-k6` skill feed directly into th
 | On-call ownership clear | README or runbook names the responsible team / Slack channel | Minor |
 | Migration reversibility | Each migration has a documented rollback (or is annotated as one-way) | Major |
 | Feature flags for risky changes | Risky paths gated by env var or runtime flag | Minor |
-| Monitoring alerts configured | At least: API down, error rate > 5%, p95 > 1s, DB connection lost | Major |
+| Monitoring alerts configured | At least: API down, error rate > 5%, p95 > 1s, DB connection lost, disk full, backup failed or missing; each reaches a named person | Major |
 
 ### Pillar 9 — Page Speed & Web Vitals
 

@@ -130,7 +130,7 @@ Create an agent team with N teammates (one per branch):
 
 For each branch, create a teammate:
 
-Teammates cannot take the plugin agent type `lt-dev:branch-rebaser`, so the role travels in the prompt and each teammate loads the skill itself.
+A teammate gets a plugin agent type without its `skills:`, so the role travels in the prompt and each teammate loads the skill itself.
 
 **Teammate "rebase-`<branch-name>`":**
 Rebase branch `<branch-name>` onto `<base-branch>`.
@@ -193,6 +193,9 @@ Display unified report after all branches are processed:
 - 🎯 **Standard (Empfohlen)** — alle Konflikt-Branches auflösen + clean rebased Branches mergen — N Branches, ≈ X min
 - 💎 **Komplett** — zusätzlich Auto-Resolved Branches verifizieren (`git diff` Review pro Branch) — N Branches, ≈ X min
 - ⏭️ **Nichts** — Status melden, später kümmern, ≈ X min
+
+The agents do not open the app: name every rebased branch that changes the frontend as "not walked in the browser", and
+offer the walk of the `validating-changes-in-browser` skill for it.
 
 After printing the report, **ask via `AskUserQuestion`** which option to execute (skip if all clean). Then process selected branches: open conflict files, propose resolutions, push after confirmation. End with a "Result"-Block: chosen option, branches handled, branches remaining, suggested next step.
 

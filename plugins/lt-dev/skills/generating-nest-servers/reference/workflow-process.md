@@ -116,7 +116,7 @@ When a model extends another model (e.g., `Extends: Profile`):
    - Input files must include parent properties
 
 4. **Input/Output inheritance**:
-   - **CreateInput**: Must include ALL required properties from parent AND model
+   - **CreateInput**: Extends the module's own `<Name>Input` and redeclares only the required properties with `override`. Must include ALL required properties from parent AND model
    - **UpdateInput**: Include all properties as optional
    - Check parent's CreateInput for required fields
    - Copy required fields to child's CreateInput
@@ -288,7 +288,7 @@ Also add descriptions to the `@ObjectType()` and `@InputType()` decorators:
 export class Product extends PersistenceModel { ... }
 
 @InputType({ description: 'Product creation data (Produkt-Erstellungsdaten)' })
-export class ProductCreateInput { ... }
+export class ProductCreateInput extends ProductInput { ... }
 
 @InputType({ description: 'Product update data (Produkt-Aktualisierungsdaten)' })
 export class ProductInput { ... }
