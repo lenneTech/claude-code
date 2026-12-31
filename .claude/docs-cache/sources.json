@@ -3,7 +3,7 @@
   "description": "Central configuration for Claude Code documentation sources. All sources are cached locally and updated when Claude Code version changes.",
   "cache": {
     "claudeCodeVersion": "2.1.358",
-    "lastUpdated": "2026-12-30T09:55:06.408Z",
+    "lastUpdated": "2026-12-31T18:57:56.917Z",
     "updateBehavior": "auto"
   },
   "updateBehaviorOptions": {

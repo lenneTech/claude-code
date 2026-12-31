@@ -1,7 +1,7 @@
 # LT CLI Tool Reference
 
 > **Source:** https://raw.githubusercontent.com/lenneTech/cli/main/LT-CLI-Reference.md
-> **Generated:** 2026-12-30T09:35:23.452Z
+> **Generated:** 2026-12-31T18:57:56.759Z
 
 ---
 
@@ -46,7 +46,7 @@ lt fullstack init
 
 **What it creates:**
 - Clones the lt-monorepo template from GitHub
-- Sets up chosen frontend framework (Angular from ng-base-starter or Nuxt using create-nuxt-base)
+- Sets up chosen frontend framework (Angular from ng-base-starter or Nuxt from nuxt-base-starter)
 - Integrates NestJS server starter from nest-server-starter
 - Creates proper workspace structure with `/projects/app` and `/projects/api`
 - Configures meta.json and environment files
