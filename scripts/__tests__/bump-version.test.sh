@@ -31,7 +31,7 @@ check() {
 TMP_ROOT="$(mktemp -d)"; TMP_ROOT="$(cd "$TMP_ROOT" && pwd -P)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
-# A repo shaped like this one: root package.json + package-lock.json, the marketplace
+# A repo shaped like this one: root package.json, the marketplace
 # manifest, and two plugins. Pushed once, so the remote and HEAD agree.
 setup_repo() {
   local dir="$1"
@@ -45,7 +45,6 @@ setup_repo() {
   mkdir -p scripts .claude-plugin plugins/a/.claude-plugin plugins/b/.claude-plugin
   cp "$SCRIPT" scripts/bump-version.ts
   printf '{\n  "name": "x",\n  "version": "1.0.0"\n}\n' > package.json
-  printf '{\n  "name": "x",\n  "version": "1.0.0",\n  "packages": {\n    "": {\n      "version": "1.0.0"\n    }\n  }\n}\n' > package-lock.json
   printf '{\n  "description": "base",\n  "version": "1.0.0"\n}\n' > .claude-plugin/marketplace.json
   printf '{\n  "description": "plugin a",\n  "version": "1.0.0"\n}\n' > plugins/a/.claude-plugin/plugin.json
   printf '{\n  "description": "plugin b",\n  "version": "1.0.0"\n}\n' > plugins/b/.claude-plugin/plugin.json
@@ -76,11 +75,10 @@ remote_has_tag() { git ls-remote --tags origin "refs/tags/$1" | grep -q "$1"; }
 echo "release commit carries only the version bump"
 REPO="$TMP_ROOT/clean"; setup_repo "$REPO"; dirty_repo; run_bump
 check "script exits 0" test "$(git log -1 --format=%s)" = "chore: bump version to 1.0.1"
-check "commit touches exactly the five version files" test "$(git show --name-only --format= HEAD | sort | tr '\n' ' ')" = ".claude-plugin/marketplace.json package-lock.json package.json plugins/a/.claude-plugin/plugin.json plugins/b/.claude-plugin/plugin.json "
+check "commit touches exactly the four version files" test "$(git show --name-only --format= HEAD | sort | tr '\n' ' ')" = ".claude-plugin/marketplace.json package.json plugins/a/.claude-plugin/plugin.json plugins/b/.claude-plugin/plugin.json "
 check "committed marketplace.json has the new version" grep -q '"version": "1.0.1"' <(committed .claude-plugin/marketplace.json)
 check "committed marketplace.json keeps the BASE description, not the foreign edit" grep -q '"description": "base"' <(committed .claude-plugin/marketplace.json)
 check "committed plugin b keeps the BASE description" grep -q '"description": "plugin b"' <(committed plugins/b/.claude-plugin/plugin.json)
-check "committed package-lock.json bumps both version fields" test "$(committed package-lock.json | grep -c '"version": "1.0.1"')" = 2
 check "notes.md is not in the commit" test "$(committed notes.md)" = "original"
 check "scratch.txt is not in the commit" bash -c '! git cat-file -e HEAD:scratch.txt'
 

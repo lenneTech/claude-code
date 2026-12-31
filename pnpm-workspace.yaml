@@ -1,0 +1,8 @@
+# pnpm settings of this repository; its packages are development tools only, the plugins need none.
+
+# A new version waits one day before it can be installed
+minimumReleaseAge: 1440
+
+# Packages with an install script, each one decided. fsevents (macOS file watching) works without it.
+allowBuilds:
+  fsevents: false

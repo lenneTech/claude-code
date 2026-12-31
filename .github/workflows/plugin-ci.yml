@@ -25,8 +25,8 @@ jobs:
       # Git for Windows defaults to autocrlf=true. Setting it on every OS before the
       # checkout proves .gitattributes keeps scripts LF whatever the client's git config.
       - run: git config --global core.autocrlf true
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # Asks git what it wrote to the working tree (w/crlf) instead of grepping for \r:
@@ -107,7 +107,9 @@ jobs:
       - name: Validate plugin manifests
         if: ${{ !cancelled() }}
         run: |
-          npm install -g @anthropic-ai/claude-code
+          # Fixed version, so a run does not change on its own. Raise it together with the docs cache
+          # (claudeCodeVersion in .claude/docs-cache/sources.json).
+          npm install -g @anthropic-ai/claude-code@2.1.358
           for p in plugins/*/; do claude plugin validate "$p"; done
       # A plugin whose hooks.json loads a hooks module (a mod) carries *.test.ts files for it;
       # `claude plugin test` runs them without a session, sign-in or network.

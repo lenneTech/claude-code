@@ -89,15 +89,6 @@ const setVersion = (json: any) => {
 bumpJsonFile('package.json', setVersion);
 console.log(`✓ Updated package.json: ${oldVersion} → ${newVersion}`);
 
-// package-lock.json carries the version in the root and in packages[""]
-const lockBumped = bumpJsonFile('package-lock.json', (json) => {
-  json.version = newVersion;
-  if (json.packages?.['']) {
-    json.packages[''].version = newVersion;
-  }
-});
-if (lockBumped) console.log(`✓ Updated package-lock.json: ${oldVersion} → ${newVersion}`);
-
 // The marketplace manifest stays in lock-step with package.json
 if (bumpJsonFile('.claude-plugin/marketplace.json', setVersion)) {
   console.log(`✓ Updated .claude-plugin/marketplace.json: ${oldVersion} → ${newVersion}`);
